@@ -49,7 +49,7 @@ ChatGPT, Gemini, Cursor 같은 다른 AI에서도 씁니다(아래 [쓰는 곳](
 
 ## 견본
 
-견본 한글 파일 일곱 편(`sample-*.hwpx`)은 [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)에서 받아 한글에서 바로 열어 볼 수 있습니다. 모두 한글 2022에서 열어 쪽수, 쪽 시작, 쪽 아래 채움을 확인했습니다.
+견본 한글 파일 열 편(`sample-*.hwpx`: 계획서, 짧은 계획서, 결과 보고서, 기관 보고서, 도식 모음, 소식지, 가정통신문, 행사 안내, 주제 색, 글꼴 짝)은 [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)에서 받아 한글에서 바로 열어 볼 수 있습니다. 모두 한글 2022에서 열어 쪽수, 쪽 시작, 쪽 아래 채움을 확인했습니다.
 
 ### 사업 계획: 도식 모음(정제형, 2026 흐름 주제 색 `cool-persimmon`, 표지 + 5쪽)
 
