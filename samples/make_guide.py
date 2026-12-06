@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'engine'))
 from gosu import Book
 
 out = sys.argv[1] if len(sys.argv) > 1 else 'out/guide.hwpx'
-b = Book(preset=os.environ.get('GOSU_PRESET', 'casual'), running_head='2026 한글 책 잔치 안내(견본)', fit_state=os.path.join(HERE, 'guide.fit.json'), tight_state=os.path.join(HERE, 'guide.tight.json'),
+b = Book(preset=os.environ.get('GOSU_PRESET', 'casual'), theme='autumn', running_head='2026 한글 책 잔치 안내(견본)', fit_state=os.path.join(HERE, 'guide.fit.json'), tight_state=os.path.join(HERE, 'guide.tight.json'),
          images=os.environ.get('GOSU_IMAGES', os.path.join(HERE, 'images')))
 b.art_direction('초등학교 독서 행사(책 잔치) 안내', audience='학생과 학부모', setting='한국 초등학교 운동장, 도서관, 강당, 가을',
                 mood='밝고 즐거운 가을 행사 분위기, 정돈된')
@@ -20,7 +20,7 @@ b.cover('2026\n한글 책 잔치', subtitle='전교생 독서 행사 안내', or
 b.page(1)
 b.hero('행사 일시·장소와 참가 방법', '마당 여섯 곳(가족 마당 포함)과 신청 방법을 안내합니다', tag='한글 책 잔치', issue='2026. 10. 12. 한글초등학교 독서교육부',
        art=('festival-head', ('scene', 'books'), '가을 학교 도서관 앞 책 마당: 책이 쌓인 탁자와 단풍잎, 책을 고르는 아이 두세 명'))
-b.para('한글 책 잔치는 한 해 동안 읽은 책을 학년별로 소개하고 함께 즐기는 독서 행사입니다. 올해는 마당을 여섯 곳으로 늘리고, 그 가운데 가족이 함께하는 가족 마당을 새로 마련했습니다.')
+b.para('한글 책 잔치는 한 해 동안 읽은 책을 학년별로 소개하고 함께 즐기는 독서 행사입니다. 올해는 마당을 **여섯 곳**으로 늘리고, 그 가운데 가족이 함께하는 {b:' + b.series(1)[1:] + ':가족 마당}을 새로 마련했습니다.')
 b.tiles([('6', '곳', '마당', '가족 마당 포함'), ('24', '학급', '참여 학급', '1~6학년'), ('2', '명', '초청 작가', '그림책·동화'), ('30', '가족', '학년군별 가족 마당', '먼저 신청한 차례')])
 b.section(1, '일시와 장소')
 b.info([('calendar-days', '일시', '2026. 10. 23.(금) 09:30~15:00'), ('map-pin', '장소', '한글초등학교 운동장, 도서관(본관 2층), 강당'),
@@ -36,8 +36,8 @@ b.table([36, 88, 28, 28], ['마당', '하는 일', '장소', '시간'],
          ['가족 마당', '가족이 가져온 책 한 권을 아이와 함께 소리 내어 읽는다', '도서관', '13:00~14:30']],
         aligns=['CENTER', 'LEFT', 'CENTER', 'CENTER'], row_h=6.6, caption='오전에는 학년군별로 앞의 세 마당을 40분씩 돌아가며 참여합니다')
 b.section(3, '하루 일정')
-b.steps([('09:30 여는 마당', '운동장에서 학년별 책 소개'), ('10:00 오전 마당', '학년군별로 세 마당 40분씩'), ('12:00 점심과 장터', '장터는 12:30 중앙 현관'),
-         ('13:00 오후 마당', '아래 표의 시간에 이동'), ('14:30 닫는 마당', '교실에서 소감 나누기')])
+b.chevrons([('여는 마당', '09:30 운동장에서 학년별 책 소개'), ('오전 마당', '10:00 학년군별로 세 마당 40분씩'), ('점심과 장터', '12:00 점심, 12:30 중앙 현관 장터'),
+            ('오후 마당', '13:00 아래 표의 시간에 이동'), ('닫는 마당', '14:30 교실에서 소감 나누기')], icons=['flag', 'book-open', 'utensils', 'mic', 'smile'])
 b.page(2)
 b.sub('오후 학년군별 시간표')
 b.table([26, 52, 51, 51], ['오후', '1~2학년', '3~4학년', '5~6학년'],
@@ -49,7 +49,7 @@ b.section(4, '지난해 행사 모습')
 b.gallery([('festival-booth', '책 소개 마당', ('scene', 'books')), ('festival-craft', '책 속 장면 만들기', ('spot', 'scissors')),
            ('festival-author', '작가와의 만남', ('spot', 'mic'))], cols=3, kind='photo', h=36.0)
 b.section(5, '가족 마당 신청과 장터 준비')
-b.steps([('가족 마당 신청', '10. 16.(금)까지 신청서 내기'), ('확인', '10. 20.(화) 학급 알림'),
+b.steps([('가족 마당 신청', '10. 16.(금)까지 신청서 내기'), ('접수 안내', '10. 20.(화) 학급 알림'),
          ('장터 책 내기', '10. 21.~22. 도서관, 교환권 받기'), ('당일', '시간 10분 전 도서관 도착')])
 b.section(6, '준비물과 유의 사항')
 b.para('준비물: 장터에서 바꿀 책(세 권까지), 실내화, 물병, 가족 마당에서 함께 읽을 책 한 권(집에서 골라 오기)')

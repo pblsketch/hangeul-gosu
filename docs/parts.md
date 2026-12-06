@@ -87,6 +87,31 @@
 - `callout(label, text, size=None)`  
   알림 상자: 이름표 + 글. 프리셋의 callout: label(이름 칸 + 글 칸) | bar(왼쪽 굵은 선) | tint(옅은 바탕 + 색 이름표).
 
+## 과제 색 도식(engine/show.py)
+
+과제·영역마다 주제 색 4색을 나눠 칠한다(`b.series(i)`). 모두 한글 도형과 표라 받은 사람이 글자와 색을 고칠 수 있다.
+
+- `pillars(items, top=None, bottom=None, size=None, gap=3.0, arrow=True, mono=False)`  
+  과제 기둥형 모형: 주제 띠 → 기둥(큰 번호 원, 색 테 카드, 항목, 색 화살표, 결과 칸) → 성과 띠. items = [(제목, 부제, [항목…], 결과), …](2~4개). mono=True면 주색 하나(결재 문서처럼 과제를 색으로 가를 까닭이 없을 때).
+- `swot(S, W, O, T, strategy=None, style='petal')`, `swot_petal(...)`  
+  가운데로 모이는 꽃잎 네 장(큰 글자 S·W·O·T) + 양옆 항목 + 색 머리 전략 칸.
+- `chevrons(items, icons=None, size=None, h=13.0, shades=None)`  
+  화살 띠: items = [(이름, [항목…] 또는 글), …](3~5개). 옅은 색에서 짙은 색으로 가고, icons=['search', …]이면 띠 안에 아이콘.
+- `venn(items, center='', side=None, size=None, dia=None)`  
+  겹친 원 2~3개: items = [(이름, 짧은 글), …]. 겹친 곳은 두 색을 섞은 조각을 덮어 한글과 렌더러가 똑같이 그린다. side=[(머리, 글), …]이면 오른쪽 설명.
+- `radial(center, items, side=None, size=None, box=None)`  
+  가운데 원을 둘러싼 영역 원(3~8개): items = [(이름, 짧은 글[, 설명]), …]. side=True면 가운데 원 + 양옆 카드(왼쪽·오른쪽 카드 수가 달라도 두 줄 높이를 맞춰 한쪽이 비지 않는다).
+- `voices(items, cols=2, size=None)`  
+  면담·설문에서 들은 말: items = [(아이콘 이름, 누구, 말), …]. 얼굴 자리는 아이콘 원, 말은 말풍선 도형.
+- `keyline(text, mark='★', color=None, size=None, style=None)`  
+  핵심 문장 띠(한 문서에 한두 번). style: star(격식형, 별은 한글 도형) | rule(정제형, 위아래 선) | marker(캐주얼형, 형광 띠).
+- `stack(items, total=None, unit='', h=9.0, label='')`  
+  구성비 띠 막대(가로 100%): items = [(이름, 값), …]. 칸 너비가 값에 비례하는 한 줄 표, 아래 줄에 이름과 값. 예산·응답 구성비에 쓴다(도넛 여러 개보다 견주기 쉽다).
+- `logo(text, parts=None)` → 줄 안 표기  
+  프로그램 이름을 낱자마다 과제 색으로: `b.para(b.logo('READ') + ' 모형은 …')`. `b.running_head = b.logo('READ') + ' 운영 계획서'`처럼 머리말에도 쓴다.
+- `series(i)` → 색  
+  i번째 과제 색. 줄 안 표기에는 `{b:` + `b.series(0)[1:]` + `:글자}`.
+
 ## 숫자·그래프
 
 그래프·도식 부품(bars, likert, prepost, donuts, linechart, cycle, system, swot, acronym)은 `caption=`(아래 캡션 [그림 n] …)과 `source=`(자료 줄)를 받는다.

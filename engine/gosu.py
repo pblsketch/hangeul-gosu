@@ -15,7 +15,8 @@ from hwpx import Doc, Cell, mm, register_icons, register_badges
 import shapes as S
 from deco import Deco
 from blocks import Blocks
-from art import Art, tint as _tint2, shade as _shade
+from show import Show
+from art import Art, tint as _tint2, shade as _shade, deepen as _deepen, ink_on as _ink_on
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -47,15 +48,53 @@ def _src(t, head='자료'):
     return re.sub(r'^\s*(%s|출처)\s*[:：]\s*' % head, '', str(t))
 
 
-class Book(Deco, Blocks):
+
+# 주제 색. 주색(accent)과 강조색(pop) 두 가지에서 나머지를 끌어낸다. 이름 대신 ('#1D4E89', '#C8651B')처럼 두 색을 줘도 된다.
+THEMES = {      # (주색, 강조색, 셋째, 넷째): 과제·영역 색. 채도와 밝기를 맞춰 넷이 함께 놓여도 요란하지 않게 골랐다
+    'navy-amber': ('#1D4E89', '#C8651B', '#2F8560', '#7B4C9C'),
+    'teal-coral': ('#0F6E6E', '#D2593F', '#7C4F9A', '#3F64A8'),
+    'winter': ('#2C5F8A', '#D9822B', '#3C8C83', '#B5507A'),
+    'autumn': ('#B04A2C', '#2F6F5E', '#6A7425', '#55679E'),
+    'forest': ('#2E7D5B', '#D99A2B', '#3A72AE', '#C25A47'),
+    'indigo-vermilion': ('#33407A', '#D2462F', '#2B8579', '#B0507A'),
+    'plum-gold': ('#5B3A6E', '#C9962B', '#2E7A8A', '#BC5468'),
+    'slate-lime': ('#334E5C', '#7A9A2E', '#D08A2E', '#4C78B0'),
+}
+
+
+def apply_theme(T, theme):
+    """프리셋 T에 주제 색을 입힌다. theme: THEMES의 이름이나 (주색, 강조색)."""
+    import copy
+    T = copy.deepcopy(T)
+    cols = [_deepen(c) for c in (THEMES[theme] if isinstance(theme, str) else theme)]      # 흰 글자를 올려도 대비 4.6 이상
+    acc, pop = cols[0], cols[1]
+    if len(cols) < 4:      # 두 색만 주면 셋째·넷째는 두 색을 섞고 밝기를 바꿔 만든다
+        cols = [acc, pop, _shade(_tint2(acc, 0.2), 0.1), _tint2(pop, 0.15)]
+    C = T['color']
+    C.update(accent=acc, pop=pop, ink=_shade(acc, 0.45), accent2=_tint2(acc, 0.32), line=_tint2(acc, 0.55),
+             head_fill=_tint2(acc, 0.84), tint=_tint2(acc, 0.93), plate=_tint2(acc, 0.84))
+    if C.get('label_fill'):
+        C['label_fill'] = _tint2(acc, 0.86)
+    T['pop'] = pop
+    T['palette'] = cols[:4]
+    T['multi_hue'] = True      # 과제·영역·계열을 팔레트 색으로 나눈다(장 색은 주색 그대로)
+    T['flow_shades'] = [_tint2(acc, x) for x in (0.42, 0.3, 0.18, 0.0)] + [_shade(acc, 0.2)]
+    T['image_style'] = re.sub(r'[가-힣]+(과|와) [가-힣]+ 두 가지 색', '주제에 맞는 두 가지 색', T.get('image_style', ''))
+    return T
+
+
+class Book(Deco, Blocks, Show):
     def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None,
-                 images='images', art_dir=None):
+                 images='images', art_dir=None, theme=None, tabs=None):
         """preset: 프리셋 이름이나 json 경로. overrides: 문서별 조정({'color': {...}, 'size': {...}, 'font': {...}, 'palette': [...]}).
         images: 외부에서 만든 그림을 두는 폴더(그림 자리 b.slot()이 여기서 이름으로 찾는다). art_dir: 만든 그림 재료를 둘 폴더.
         fit_state / tight_state / toc_state: 쪽 채움·꼬리 줄 정리·차례 쪽 번호 결과 파일(<출력>.fit.json, .tight.json, .toc.json).
-        한 번 맞춘 문서를 렌더러 없이 같은 모양으로 다시 지을 때 준다.
+        한 번 맞춘 문서를 렌더러 없이 같은 모양으로 다시 만들 때 준다.
         (tools/autofit.py가 돌릴 때는 환경 변수 GOSU_FIT, HWPX_TIGHT가 먼저다.)"""
         self.T = load_preset(preset)
+        theme = theme or self.T.get('theme')
+        if theme:      # 주제 색: 이름(THEMES) 또는 (주색, 강조색). 두 색에서 표 머리·옅은 바탕·선·그래프 색을 모두 끌어낸다
+            self.T = apply_theme(self.T, theme)
         for k, v in (overrides or {}).items():      # 문서별 조정: {'color': {'accent': '#...'}, 'size': {...}}
             if isinstance(v, dict) and isinstance(self.T.get(k), dict):
                 self.T[k].update(v)
@@ -63,13 +102,15 @@ class Book(Deco, Blocks):
                 self.T[k] = v
         self.tpl = template or os.path.join(ROOT, 'template')
         self.C, self.Z = self.T['color'], self.T['size']
+        self.C.setdefault('pop', self.T.get('pop', '#C8651B'))      # 강조색: 핵심 숫자, 비교 계열, 이름표, 장 색인 탭에 쓴다
+        self.tabs = self.T.get('tabs', False) if tabs is None else tabs      # 장 색인 탭(쪽 바깥 여백에 장 번호)
         self.look = self.T.get('look', 'formal')      # 디자인 말투: formal | refined | casual (부품이 이걸 보고 생김새를 고른다)
         f = self.T.get('font', {})
         self.F = {'body': f.get('body', '고딕'), 'head': f.get('head', '고딕')}      # 글꼴 구실: 본문, 제목·이름 칸, 표지·큰 제목, 숫자, 표
         self.F.update(display=f.get('display', self.F['head']), num=f.get('num', self.F['head']), table=f.get('table'))
         self.P = list(self.T.get('palette') or [self.C['accent'], self.C['accent2'], '#F2B01E', '#364FC7'])      # 그림·장 색에 쓰는 색 목록
         self.art_dir = art_dir or os.path.join(tempfile.gettempdir(), 'gosu-art')
-        self.image_dir, self.slots, self._art, self._chap_i = os.environ.get('GOSU_IMAGES') or images, [], None, 0      # GOSU_IMAGES: 그림 폴더를 바꿔 지을 때
+        self.image_dir, self.slots, self._art, self._chap_i = os.environ.get('GOSU_IMAGES') or images, [], None, 0      # GOSU_IMAGES: 그림 폴더를 바꿔 만들 때
         d = self.D = Doc(self.tpl, base_font=self.F['body'], base_size=self.Z['body'])
         d.cell_font = self.F['table']      # 표 칸 글의 글꼴(정하지 않으면 본문 글꼴)
         d.bullet_glyph, d.bullet_scale = self.T['bullet'], self.T.get('bullet_scale', 0.7)
@@ -89,7 +130,7 @@ class Book(Deco, Blocks):
             self._fit.update(json.load(open(fp, encoding='utf8')))
         if not os.environ.get('HWPX_TIGHT') and tight_state and os.path.exists(tight_state):
             d.tight = dict(json.load(open(tight_state, encoding='utf8')))
-        d.rstress = float(os.environ.get('GOSU_RSTRESS', '1.0'))      # 점검용: 모든 글자를 이 배율만큼 넓혀 짓는다
+        d.rstress = float(os.environ.get('GOSU_RSTRESS', '1.0'))      # 점검용: 모든 글자를 이 배율만큼 넓혀 만든다
         self._pb_pending, self._mark_n, self.marks, self._n_added = False, None, {}, 0
         self.heads, self._toc, self._num_after_toc = [], None, False      # 장·절 제목(차례용), 차례 자리
         self._toc_state = toc_state
@@ -157,10 +198,14 @@ class Book(Deco, Blocks):
                 xml = xml[:i] + self._ctrl(renumber=True) + xml[i:]
                 self._need_ctrl = False
             self._pb_pending = False
+            if self.tabs and getattr(self, '_cur_ch', None):      # 장 색인 탭: 쪽의 첫 문단에 종이 기준으로 띄운 도형(장 번호)을 단다
+                i = xml.index('>', xml.index('<hp:p ')) + 1
+                xml = xml[:i] + self._tab_run() + xml[i:]
         if self._mark_n is not None:
             # 쪽 표지: 그 쪽에 처음 놓인 것 가운데 가장 긴 글 한 토막(도형 안 글은 그리는 차례가 달라 이어 붙이지 않는다)
             body = re.sub(r'<hp:ctrl>.*?</hp:ctrl>', '', xml, flags=re.S)      # 머리말·각주 같은 조판 부호 안의 글은 쪽 표지로 쓰지 않는다
-            ts = [re.sub(r'\s', '', x) for x in re.findall(r'<hp:t>([^<]*)', body)]
+            from xml.sax.saxutils import unescape as _unesc
+            ts = [re.sub(r'\s', '', _unesc(x)) for x in re.findall(r'<hp:t>([^<]*)', body)]      # &lt; 같은 문자 참조는 풀어서 쪽 그림의 글과 맞춘다
             ts = [x for x in ts if len(x) >= 3]
             if ts:
                 self.marks[str(self._mark_n)] = max(ts, key=len)[:12]
@@ -260,9 +305,8 @@ class Book(Deco, Blocks):
             t = d.table([self.W - 30], [[Cell(title, bfid=d.bf(fill=C['head_fill'], t=bar, b=bar), align='CENTER', va='CENTER', size=20, bold=True, font=F['display'],
                                                color=C['ink'], line=135, margin=(4, 4, 5, 5), word=True)]], heights=[26], grid=False)
         elif style == 'classic':
-            dbl = ('DOUBLE_SLIM', 0.9, C['ink'])
-            t = d.table([self.W - 24], [[Cell(title, bfid=d.bf(all=dbl), align='CENTER', va='CENTER', size=22, bold=True, font=F['display'],
-                                               color=C['ink'], line=140, margin=(5, 5, 8, 8), word=True)]], heights=[36], grid=False)
+            t = d.table([self.W - 16], [[Cell(title, bfid=d.bf(fill=C['accent'], b=('SOLID', 1.4, C.get('pop', C['ink']))), align='CENTER', va='CENTER', size=23, bold=True,
+                                               font=F['display'], color='#FFFFFF', line=140, margin=(5, 5, 9, 9), word=True)]], heights=[38], grid=False)
         elif style == 'rule':
             t = d.table([self.W - 40], [[Cell(title, bfid=d.bf(t=('SOLID', 0.4, C['ink']), b=('SOLID', 0.4, C['ink'])), align='CENTER', va='CENTER', size=20,
                                                bold=True, font=F['display'], color=C['ink'], line=140, margin=(2, 2, 7, 7), word=True)]], heights=[30], grid=False)
@@ -330,13 +374,20 @@ class Book(Deco, Blocks):
                                  pp=d.pp(align='LEFT', line=100)))
             self._cover_foot = (org, date, 'LEFT' if kind == 'field' else 'RIGHT', left if kind == 'field' else 0.0)
         else:
+            block = bool(getattr(self, '_cover_figures', None)) and not scene      # 숫자 표지: 위쪽을 주색 면으로 깔고 제목을 흰 글자로
+            pop = C.get('pop', C['accent'])
+            if block:
+                bg = self.G.el('rect', 210, 150, fill=C['accent'], line=S.NOLINE, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                bar = self.G.el('rect', 210, 3.0, fill=pop, line=S.NOLINE, float_={'x': 0, 'y': 150, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                self.add(d.p_obj(bg + bar, pp=d.pp(align='LEFT', line=100)))
             self.gap(30)
             if tag:
-                self.add(d.p(tag, pp=d.pp(align='LEFT', line=120, left=left, nxt=5.0), size=10.5, bold=True, color=C['accent'], font=F['head'], spacing=10))
-            self.add(d.p(title, pp=d.pp(align='LEFT', line=124, left=left, keep_word=True), size=29, bold=True, color=C['ink'], font=F['display'], spacing=-4))
-            self._obj(d.table([46], [[Cell('', bfid=d.bf(t=('SOLID', 1.2, C['accent'])), margin=(0, 0, 0, 0))]], heights=[1.2], grid=False), prev=5.0, nxt=4.0)
+                self.add(d.p(tag, pp=d.pp(align='LEFT', line=120, left=left, nxt=5.0), size=10.5, bold=True, color='#FFFFFF' if block else C['accent'], font=F['head'], spacing=10))
+            self.add(d.p(title, pp=d.pp(align='LEFT', line=124, left=left, keep_word=True), size=30 if block else 29, bold=True, color='#FFFFFF' if block else C['ink'],
+                         font=F['display'], spacing=-4))
+            self._obj(d.table([46], [[Cell('', bfid=d.bf(t=('SOLID', 1.2, pop if block else C['accent'])), margin=(0, 0, 0, 0))]], heights=[1.2], grid=False), prev=5.0, nxt=4.0)
             if subtitle:
-                self.add(d.p(subtitle, pp=d.pp(align='LEFT', line=145, left=left, keep_word=True), size=12.5, color=C['text'], font=F['body']))
+                self.add(d.p(subtitle, pp=d.pp(align='LEFT', line=145, left=left, keep_word=True), size=12.5, color='#FFFFFF' if block else C['text'], font=F['body']))
             if scene:
                 sw, sh = self.W - left, round((self.W - left) * 0.56, 1)
                 if os.path.exists(str(scene)):
@@ -355,8 +406,9 @@ class Book(Deco, Blocks):
                 cells = []
                 for k, it in enumerate(figs):
                     v, u, lab = it[0], it[1], it[2]
-                    p1 = d.p(str(v), pp=d.pp(align='LEFT', line=100), size=34, bold=True, color=C['accent'], font=F['display'],
-                             after_runs=(f'<hp:run charPrIDRef="{d.cp(13, C["accent"], True, None, F["head"])}"><hp:t>{"" if str(u).startswith("%") else " "}{escape(str(u))}</hp:t></hp:run>' if u else ''))
+                    fc = _shade(C.get('pop', C['accent']), 0.1) if k == 0 else C['accent']
+                    p1 = d.p(str(v), pp=d.pp(align='LEFT', line=100), size=34, bold=True, color=fc, font=F['display'],
+                             after_runs=(f'<hp:run charPrIDRef="{d.cp(13, fc, True, None, F["head"])}"><hp:t>{"" if str(u).startswith("%") else " "}{escape(str(u))}</hp:t></hp:run>' if u else ''))
                     p2 = d.p(lab, pp=d.pp(align='LEFT', line=130, prev=1.6, keep_word=True), size=10.5, color=C['text'], font=F['body'])
                     cells.append(Cell([p1, p2], bfid=d.bf(t=('SOLID', 0.6, C['accent']), l=self._ln(0.12, C['line']) if k else None), va='TOP', margin=(3.0 if k else 0.0, 2.0, 3.2, 1.0)))
                 self._obj(d.table([cw] * (n - 1) + [round(self.W - left - cw * (n - 1), 2)], [cells], heights=[32], grid=False), align='RIGHT', prev=0.0, nxt=0.0)
@@ -386,6 +438,7 @@ class Book(Deco, Blocks):
         style = self.T['chapter']
         self.heads.append([1, str(num), title])
         self._chap_i += 1
+        self._cur_ch = (self._chap_i, str(num))
         fx = 0.0 if self._top(page_break) else self._fx(1.5)
         keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0))
         d.fscale = d.lscale = 1.0
@@ -400,11 +453,21 @@ class Book(Deco, Blocks):
         if style == 'plate':
             tp = d.p(title, pp=d.pp(align='CENTER', line=100), size=Z['chapter'], bold=True, font=F['head'], color=C['ink'])
             nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['chapter'] - 1.5, bold=True, font=F['head'], color='#FFFFFF')
-            kids = [self.G.el('rect', 92, 9.8, text=tp, fill=C['plate'], line=('DOUBLE_SLIM', 0.8, '#7F7F7F'), round_=50,
+            kids = [self.G.el('rect', 92, 9.8, text=tp, fill=C['plate'], line=('SOLID', 0.4, C.get('line', '#98A8C0')), round_=50,
                               margin=(7.0, 2.0, 0, 0), at=(6.0, 1.1), level=1),
                     self.G.el('ellipse', 12, 12, text=nump, fill=C['accent'], line=('SOLID', 0.5, '#FFFFFF'), margin=(0, 0, 0, 0), at=(0, 0), level=1)]
             self.add(d.p_obj(self.G.group(98, 12, kids), pp=d.pp(align='CENTER', line=100, prev=0 if top else 3.0 + fx, nxt=1.4, keep_next=True),
                              page_break=page_break, before=self._before(page_break)))
+        elif style == 'band':      # 주색 번호 칸 + 옅은 제목 띠 + 강조색 밑줄
+            pop = C.get('pop', C['accent'])
+            t = d.table([16, self.W - 16],
+                        [[Cell(str(num), bfid=d.bf(fill=C['accent'], b=('SOLID', 0.8, pop)), align='CENTER', va='CENTER', size=Z['chapter'] + 1.5, bold=True, font=F['num'],
+                               color='#FFFFFF', line=100, margin=(0, 0, 0, 0)),
+                          Cell(title, bfid=d.bf(fill=C['tint'], b=('SOLID', 0.8, pop)), align='LEFT', va='CENTER', size=Z['chapter'] + 1.0,
+                               bold=True, font=F['display'], color=C['ink'], line=100, margin=(4.0, 1, 0, 0))]], heights=[11.5], grid=False)
+            self._obj(t, prev=0 if top else 3.6 + fx, nxt=2.0, page_break=page_break, keep_next=True)
+            if lede:
+                self.add(d.p(lede, pp=d.pp(align='LEFT', line=135, nxt=1.6, keep_word=True), size=Z['body'] - 0.2, color=C['muted'], font=F['body']))
         elif style == 'bar':
             t = d.table([13, self.W - 13],
                         [[Cell(str(num), bfid=d.bf(fill=C['accent']), align='CENTER', va='CENTER', size=Z['chapter'], bold=True, font=F['head'], color='#FFFFFF', line=100,
@@ -447,6 +510,20 @@ class Book(Deco, Blocks):
                              before=self._before(page_break)))
         if lede and style != 'opener':
             self.add(d.p(lede, pp=d.pp(align='LEFT', line=140, nxt=1.0, keep_word=True), size=Z['body'], color=C['muted'], font=F['body']))
+
+    def _tab_run(self):
+        """장 색인 탭(쪽 바깥 여백의 색 띠에 장 번호). 한글 도형이라 글자를 고칠 수 있고, 장마다 내려가며 놓인다."""
+        d, C = self.D, self.C
+        k, num = self._cur_ch
+        w, h = 9.0, 22.0
+        y = 36.0 + (k - 1) * (h + 4.0)
+        if y + h > 270:
+            y = 36.0 + ((k - 1) % 8) * (h + 4.0)
+        tp = d.p(num, pp=d.pp(align='CENTER', line=100), size=10.5, bold=True, font=self.F['num'], color='#FFFFFF')
+        col = C['accent']      # 장 색인 탭은 주색 하나(과제 색과 겹쳐 뜻이 둘이 되지 않게)
+        shp = self.G.el('rect', w + 3.0, h, text=tp, fill=col, line=S.NOLINE, round_=30, margin=(0, 3.0, 0, 0),
+                        float_={'x': 210.0 - w, 'y': y, 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'})
+        return f'<hp:run charPrIDRef="{d.cp(1.0)}">{shp}<hp:t/></hp:run>'
 
     def section(self, num, title, page_break=False):
         """절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선)."""
@@ -724,13 +801,13 @@ class Book(Deco, Blocks):
         if style == 'label':
             ln = ('SOLID', 0.4, C['accent'])
             t = d.table([lw, self.W - lw],
-                        [[Cell(label, bfid=d.bf(fill=C['accent'], t=ln, b=ln, l=ln), align='CENTER', va='CENTER', size=size, color='#FFFFFF', bold=True, font=self.F['head'], line=120),
+                        [[Cell(label, bfid=d.bf(fill=_shade(C.get('pop', C['accent']), 0.12), t=ln, b=ln, l=ln), align='CENTER', va='CENTER', size=size, color='#FFFFFF', bold=True, font=self.F['head'], line=120),
                           Cell(text, bfid=d.bf(t=ln, b=ln, r=ln), va='CENTER', size=size, color=C['text'], line=140, margin=(2.4, 2.0, 1.0, 1.0))]],
                         heights=[8], grid=False)
         elif style == 'rule':
             ln = self._ln(0.2, C['ink'])
             t = d.table([lw, self.W - lw],
-                        [[Cell(label, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=ln), align='LEFT', va='CENTER', size=size, color=C['accent'], bold=True, font=self.F['head'], line=120,
+                        [[Cell(label, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=ln), align='LEFT', va='CENTER', size=size, color=_shade(C.get('pop', C['accent']), 0.1), bold=True, font=self.F['head'], line=120,
                                margin=(0.6, 0.6, 1.0, 1.0)),
                           Cell(text, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=ln), va='CENTER', size=size, color=C['text'], line=142, margin=(1.0, 0.6, 1.0, 1.0))]],
                         heights=[8], grid=False)
@@ -739,7 +816,7 @@ class Book(Deco, Blocks):
                                          color=C['text'], line=145, margin=(3.2, 1.0, 0.6, 0.6))]], heights=[8], grid=False)
         else:
             import hwpx as _h
-            _h.BADGE[label] = C['accent2']
+            _h.BADGE[label] = _deepen(C['accent2'])      # 흰 글자 이름표: 대비 4.6 이상으로
             t = d.table([self.W], [[Cell(f'«{label}» {text}', bfid=d.bf(fill=C['tint']), va='CENTER', size=size, color=C['text'], line=145,
                                          margin=(3.0, 2.4, 1.6, 1.6))]], heights=[9], grid=False)
         self._obj(t, prev=1.0, nxt=1.0)
@@ -754,7 +831,7 @@ class Book(Deco, Blocks):
         shades = self.T['flow_shades'][:n] if len(self.T['flow_shades']) >= n else [C['accent']] * n
         r0, r1 = [], []
         for i, (h, body) in enumerate(steps):
-            hp = d.p(h, pp=d.pp(align='CENTER', line=100), size=size + 0.4, bold=True, font=self.F['head'], color='#FFFFFF')
+            hp = d.p(h, pp=d.pp(align='CENTER', line=100), size=size + 0.4, bold=True, font=self.F['head'], color=_ink_on(shades[i]))
             pts = S.g_home(ws[i], 5.8, 2.2) if self.T['flow_head'] == 'arrow' else S.g_round(ws[i] - 0.8, 5.8, (2, 2, 0, 0))
             r0.append(Cell([d.p_obj(self.G.poly(pts, text=hp, fill=shades[i], line=S.NOLINE, margin=(0.3, 2.2 if self.T['flow_head'] == 'arrow' else 0.3, 0, 0)),
                                     pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)))
@@ -805,6 +882,15 @@ class Book(Deco, Blocks):
         self._pb_pending = True
 
     def _toc_xml(self, out_path):
+        d = self.D
+        keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0), getattr(d, 'rscale', 1.0))
+        d.fscale = d.lscale = d.rscale = 1.0      # 차례 쪽은 본문 쪽의 채움 배율(마지막 쪽 값)을 물려받지 않는다
+        try:
+            return self._toc_xml0(out_path)
+        finally:
+            d.fscale, d.lscale, d.rscale = keep
+
+    def _toc_xml0(self, out_path):
         d, C, Z = self.D, self.C, self.Z
         t = self._toc
         if t['entries'] is not None:
@@ -818,11 +904,14 @@ class Book(Deco, Blocks):
             rows = [(lv, f'{num}. {title}' if num else title, str(pages.get(str(i), ''))) for i, (lv, num, title) in enumerate(self.heads) if lv <= t['levels']]
         out = []
         n1 = sum(1 for r in rows if r[0] == 1)
-        avail = 225.0 - 2.2 * max(0, n1 - 1)      # 차례 제목 아래 남는 높이(mm)를 줄 수로 나눠 쪽 아래까지 고르게 벌린다
+        avail = float(self.T.get('toc_fill', 240.0)) - 2.2 * max(0, n1 - 1)      # 차례 제목 아래 남는 높이(mm)를 줄 수로 나눠 쪽 아래까지 고르게 벌린다(렌더러로 재어 맞춘 값)
         per = avail / max(1, len(rows))
-        line = int(max(150, min(230, per / (Z['body'] * 0.3528) * 100)))
+        line = int(max(150, min(240, per / (Z['body'] * 0.3528) * 100)))
+        # 줄 간격을 더 벌릴 수 없으면(항목이 적은 차례) 남는 높이를 장과 장 사이에 나눠 넣어 쪽 아래까지 채운다
+        rest = avail - len(rows) * Z['body'] * 0.3528 * line / 100
+        gap1 = 2.2 + (max(0.0, rest) / max(1, n1 - 1) if n1 > 1 else 0.0)
         for k, (lv, text, pg) in enumerate(rows):
-            pp = d.pp(align='LEFT', line=line, prev=2.2 if (lv == 1 and k) else 0.0, tab=d.tabstop(self.W, 'RIGHT', 'DASH'), keep_word=True)
+            pp = d.pp(align='LEFT', line=line, prev=round(gap1, 1) if (lv == 1 and k) else 0.0, tab=d.tabstop(self.W, 'RIGHT', 'DASH'), keep_word=True)
             pad = '\u3000' * (lv - 1)      # 아래 수준은 전각 빈칸으로 들여 쓴다(왼쪽 여백을 쓰면 탭 자리가 줄마다 달라진다)
             out.append(d.p(f'{pad}{text}⇢{pg}', pp=pp, size=Z['body'] + (0.6 if lv == 1 else 0), bold=lv == 1, color=C['ink'] if lv == 1 else C['text']))
         return out
@@ -837,7 +926,7 @@ class Book(Deco, Blocks):
         rows_v = [(k, list(v) if isinstance(v, (list, tuple)) else [v]) for k, v in items]
         top = max_value or (100.0 if unit == '%' else max(x for _, vs in rows_v for x in vs))
         ns = max(len(vs) for _, vs in rows_v)
-        colors = [C['accent']] if ns == 1 else [_tint(C['accent'], t) for t in ([0.6, 0.0] if ns == 2 else [0.72, 0.4, 0.0])]
+        colors = [C['accent']] if ns == 1 else ([_tint(C['accent'], 0.55), C['accent']] if ns == 2 else [_tint(C['accent'], 0.6), C['accent'], C.get('pop', C['accent'])])
         bw = self.W - label_w - 2.4 - 15.0      # 막대가 가장 길 때의 너비: 칸 안쪽 너비에서 값 글자 자리(15mm)를 뺀다
         if series:
             leg = '   '.join(f'{{c:{colors[i % len(colors)][1:]}:■}} {s}' for i, s in enumerate(series))

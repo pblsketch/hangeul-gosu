@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """한글 고수 MCP 서버(표준 입출력). Claude Desktop, Claude Code, Gemini CLI, Cursor, ChatGPT 데스크톱처럼 MCP를 받는
-도구에서 '한글 문서 짓기·점검'을 도구로 부르게 한다. 바깥 꾸러미 없이 파이썬만으로 돈다(JSON-RPC 2.0, 줄 단위).
+도구에서 '한글 문서 만들기·점검'을 도구로 부르게 한다. 바깥 꾸러미 없이 파이썬만으로 돈다(JSON-RPC 2.0, 줄 단위).
 
     python3 tools/mcp_server.py            # 클라이언트 설정에 이 명령을 적는다(docs/ai-platforms.md)
 
@@ -23,20 +23,20 @@ GUIDES = {'skill': 'SKILL.md', 'content': 'rules/content.md', 'design': 'rules/d
           'images': 'refs/external-tools.md'}
 
 TOOLS = [
-    {'name': 'get_guide', 'description': '한글 고수의 작업 순서와 규칙 문서를 읽는다. 처음에 skill, 문서를 짓기 전에 spec과 content를 읽는다.',
+    {'name': 'get_guide', 'description': '한글 고수의 작업 순서와 규칙 문서를 읽는다. 처음에 skill, 문서를 만들기 전에 spec과 content를 읽는다.',
      'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string', 'enum': list(GUIDES)}}, 'required': ['name']}},
     {'name': 'list_parts', 'description': '문서 부품(표지, 표, 체계도, 추진 일정, 그래프 등)과 인자 목록.', 'inputSchema': {'type': 'object', 'properties': {}}},
-    {'name': 'build_document', 'description': 'JSON 문서 설계서로 한글(HWPX) 파일을 짓는다. 설계서 꼴은 get_guide("spec"). 숫자는 받은 자료의 것만, 확인 못 한 것은 [[확인]].',
+    {'name': 'build_document', 'description': 'JSON 문서 설계서로 한글(HWPX) 파일을 만든다. 설계서 꼴은 get_guide("spec"). 숫자는 받은 자료의 것만, 확인 못 한 것은 [[확인]].',
      'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'object'}, 'out_path': {'type': 'string', 'description': '저장할 .hwpx의 절대 경로'},
                                                      'check': {'type': 'boolean', 'default': True}}, 'required': ['spec', 'out_path']}},
     {'name': 'check_document', 'description': '한글 파일을 전달 전에 점검한다(표 선, 꼬리 줄, 문장, 수치, 인용, 대비, 개인정보, 그림 자리).',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}}, 'required': ['path']}},
     {'name': 'image_prompts', 'description': '문서의 빈 삽화 자리마다 이미지 생성 도구에 줄 주문 글과 비율(Canva 비율 이름 포함). 실적 사진 자리는 빼고 알려 준다.',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}}, 'required': ['path']}},
-    {'name': 'fetch_images', 'description': '내려받기 주소나 파일을 그림 자리에 넣는다. slots와 urls를 같은 차례로 준다(한 디자인의 여러 쪽이면 빈 쪽을 거른다). 넣은 뒤 build_document로 다시 짓는다.',
+    {'name': 'fetch_images', 'description': '내려받기 주소나 파일을 그림 자리에 넣는다. slots와 urls를 같은 차례로 준다(한 디자인의 여러 쪽이면 빈 쪽을 거른다). 넣은 뒤 build_document로 다시 만든다.',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'slots': {'type': 'array', 'items': {'type': 'string'}},
                                                      'urls': {'type': 'array', 'items': {'type': 'string'}}}, 'required': ['path', 'slots', 'urls']}},
-    {'name': 'read_source', 'description': '받은 자료를 읽는다: 한글(hwp·hwpx), PDF, 워드·엑셀·파워포인트(docx·xlsx·pptx, 옛 형식은 리브레오피스가 있을 때), csv, md, txt, html, rtf, 그림(크기·찍은 날, 글자 인식은 tesseract가 있을 때), zip. 엑셀은 화면에 보이는 수치 그대로 표로 준다(json=true면 행·열, range로 필요한 범위만). 값을 한글 표로 새로 짓고, 시트를 통째로 옮기지 않는다.',
+    {'name': 'read_source', 'description': '받은 자료를 읽는다: 한글(hwp·hwpx), PDF, 워드·엑셀·파워포인트(docx·xlsx·pptx, 옛 형식은 리브레오피스가 있을 때), csv, md, txt, html, rtf, 그림(크기·찍은 날, 글자 인식은 tesseract가 있을 때), zip. 엑셀은 화면에 보이는 수치 그대로 표로 준다(json=true면 행·열, range로 필요한 범위만). 값을 한글 표로 새로 만들고, 시트를 통째로 옮기지 않는다.',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'json': {'type': 'boolean'}, 'sheet': {'type': 'string'}, 'range': {'type': 'string', 'description': '엑셀 칸 범위, 예: B2:F14'}, 'raw': {'type': 'boolean'}}, 'required': ['path']}},
     {'name': 'render_pages', 'description': '쪽 그림(PNG)을 만든다. 렌더러가 준비되어 있어야 한다. 마지막 확인은 한글에서 한다.',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'out_dir': {'type': 'string'}}, 'required': ['path', 'out_dir']}},
@@ -114,7 +114,7 @@ def main():
             if method == 'initialize':
                 reply(mid, {'protocolVersion': params.get('protocolVersion', '2025-06-18'), 'capabilities': {'tools': {}},
                             'serverInfo': {'name': 'hangeul-gosu', 'version': version},
-                            'instructions': '한글(HWPX) 문서를 짓고 점검한다. 먼저 get_guide("skill")과 get_guide("spec")을 읽고, 숫자는 받은 자료의 것만 쓴다.'})
+                            'instructions': '한글(HWPX) 문서를 만들고 점검한다. 먼저 get_guide("skill")과 get_guide("spec")을 읽고, 숫자는 받은 자료의 것만 쓴다.'})
             elif method == 'ping':
                 reply(mid, {})
             elif method == 'tools/list':

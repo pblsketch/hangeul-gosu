@@ -64,8 +64,25 @@ def text_of(run):
     return ''.join((t.text or '') + ''.join(' ' + (ch.tail or '') for ch in t) for t in run.findall(HP + 't')).strip()
 
 
-def paras(sublist_or_root, bgs):
+FLOAT = {'bg': []}      # 글 뒤에 띄운 색 면(표지의 색 판). 그 쪽의 글은 색 면 위일 수도, 흰 종이 위일 수도 있다
+
+
+def float_fill(p):
+    """문단에 붙은 '글 뒤로' 띄운 도형의 바탕색들."""
+    out = []
+    for shp in p.iter(HP + 'rect', HP + 'polygon', HP + 'ellipse'):
+        pos = shp.find(HP + 'pos')
+        if shp.get('textWrap') == 'BEHIND_TEXT' and pos is not None and pos.get('treatAsChar') == '0':
+            out += [m.get('faceColor').upper() for m in shp.findall(HC + 'fillBrush/' + HC + 'winBrush') if (m.get('faceColor') or '').startswith('#')]
+    return out
+
+
+def paras(sublist_or_root, bgs, top=False):
     for p in sublist_or_root.findall(HP + 'p'):
+        if top:
+            if p.get('pageBreak') == '1':
+                FLOAT['bg'] = []
+            FLOAT['bg'] = FLOAT['bg'] + float_fill(p)
         for run in p.findall(HP + 'run'):
             t = text_of(run)
             c = cp.get(run.get('charPrIDRef'))
@@ -75,6 +92,8 @@ def paras(sublist_or_root, bgs):
                 back = [shade] if shade else (bgs or ['#FFFFFF'])
                 if re.fullmatch(r'#[0-9A-Fa-f]{6}', col):
                     r = min(contrast(col, b) for b in back)
+                    if top and not shade and not bgs and FLOAT['bg']:      # 색 판이 깔린 쪽: 색 판이나 흰 종이 가운데 하나와 대비가 맞으면 된다
+                        r = max(contrast(col, b) for b in FLOAT['bg'] + ['#FFFFFF'])
                     if r < 4.5: low.append((round(r, 1), col, back[0], size, t[:22]))
                 if size < MIN_PT:
                     small[size] += len(t); small_ex.setdefault(size, t[:22])
@@ -99,7 +118,8 @@ def paras(sublist_or_root, bgs):
 
 
 for n in sorted(x for x in z.namelist() if re.match(r'Contents/section\d+\.xml', x)):
-    paras(etree.fromstring(z.read(n)), [])
+    FLOAT['bg'] = []
+    paras(etree.fromstring(z.read(n)), [], top=True)
 print('== 대비(글자색 / 바탕색) ==')
 seen, nfix, nwarn = set(), 0, 0
 for r, col, back, size, t in sorted(low):

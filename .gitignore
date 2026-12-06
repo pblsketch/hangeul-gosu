@@ -14,7 +14,7 @@ tools/rhwp_www/rhwp_bg.wasm
 tools/rhwp_www/RHWP_LICENSE
 tools/rhwp_www/*.woff
 tools/rhwp_www/*.woff2
-tools/rhwp_www/doc.hwpx
+tools/rhwp_www/doc*.hwpx
 .DS_Store
 !samples/*.fit.json
 !samples/*.toc.json
@@ -22,3 +22,6 @@ tools/rhwp_www/doc.hwpx
 # 견본 그림(samples/images)은 싣는다: 출처는 samples/images/CREDITS.md
 /images/
 dist/
+
+# 견본 출력(만든 파일)은 저장소에 싣지 않는다. 한글에서 확인한 견본 한글 파일은 릴리스 첨부로 낸다
+samples/out/

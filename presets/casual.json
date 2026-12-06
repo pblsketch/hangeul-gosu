@@ -52,11 +52,11 @@
  "look": "casual",
  "hue_cycle": false,
  "font": {
-  "body": "함초롬돋움",
+  "body": "한컴산뜻돋움",
   "head": "한컴 말랑말랑 Bold",
   "display": "한컴 말랑말랑 Bold",
   "num": "한컴 말랑말랑 Bold",
-  "table": "함초롬돋움"
+  "table": "한컴산뜻돋움"
  },
  "palette": [
   "#1E7A5A",
@@ -77,5 +77,7 @@
  ],
  "outline_bold_top": true,
  "outline_color": "#1E7A5A",
- "wrap": "word"
+ "wrap": "word",
+ "theme": "forest",
+ "tabs": false
 }

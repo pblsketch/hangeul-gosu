@@ -7,11 +7,16 @@ python3 tools/build.py spec.json out.hwpx --check     # 만들고 바로 점검
 python3 tools/build.py --parts                         # 부품과 인자(docs/parts.md)
 ```
 
+## 주제 색
+
+`"theme"`은 이름(`navy-amber`, `teal-coral`, `winter`, `autumn`, `forest`, `indigo-vermilion`, `plum-gold`, `slate-lime`)이나 `["#주색", "#강조색"]`이다. 두 색에서 표 머리, 옅은 바탕, 선, 그래프, 장 색인 탭 색을 모두 끌어낸다. `"tabs": false`면 장 색인 탭을 끈다.
+
 ## 꼴
 
 ```json
 {
   "preset": "formal",
+  "theme": "navy-amber",
   "running_head": "2027 ○○ 연구학교 운영 계획서",
   "page_number": true,
   "images": "images",

@@ -38,8 +38,14 @@ class Deco:
         if getattr(self, '_art', None) is None:
             P = self.P
             self._art = Art(self.art_dir, colors=[P[0], P[1 % len(P)], self.T.get('pop', '#F2B01E'), P[2 % len(P)]])
+            if self.T.get('image_tone', True) and self._mh():      # 흑백 삽화는 문서의 주제 색으로 입힌다
+                self._art.tone = (shade(self.C['accent'], 0.35), mix(tint(self.C['accent'], 0.35), tint(self.C.get('pop', self.C['accent']), 0.5), 0.45))
             self._art.ink = self.C['ink']
         return self._art
+
+    def _mh(self):
+        """항목(과제·단계·계열)마다 팔레트 색을 나누는가."""
+        return bool(self.T.get('hue_cycle') or self.T.get('multi_hue'))
 
     def hue(self, i=None):
         """지금 장의 색(캐주얼형은 장마다 팔레트 색이 바뀐다). i를 주면 팔레트의 i번째 색."""
@@ -58,7 +64,7 @@ class Deco:
     def _nlines(self, text, w, size):
         """글이 너비 w(mm)에서 차지할 줄 수 어림(넉넉하게)."""
         n = 0
-        for seg in str(text).split('↵'):
+        for seg in re.split('[↵\n]', str(text)):
             n += max(1, int(math.ceil(self.D.est_mm(_plain(seg), size) * 1.05 / max(w, 1.0))))
         return n
 
@@ -144,7 +150,15 @@ class Deco:
             aw = 0.0
             pic = None
             if style == 'masthead' and (scene or art):
-                aw, ah = 48.0, 32.0
+                # 그림 높이는 왼쪽 글 묶음(이름표 + 제목 + 설명)의 높이에 맞추고, 너비는 16:9로 둔다.
+                # 그림이 글보다 높으면 제호 칸이 그림만큼 커져 제목이 가운데 떠 보인다.
+                tw0 = self.W - 46.0
+                ts0 = 24.0
+                while ts0 > 16.0 and d.est_mm(title, ts0) * 1.05 > tw0 - 2.0:
+                    ts0 -= 0.5
+                th0 = (5.6 if tag else 0) + self._lh(ts0, 120) * self._nlines(title, tw0 - 2, ts0) + ((1.6 + self._th(sub, tw0 - 2, 10.5, 140)) if sub else 0)
+                ah = round(max(22.0, min(30.0, th0 + 1.0)), 1)
+                aw = round(ah * 16 / 9, 1)
                 if art and os.path.exists(str(art)):
                     pic = self.A.photo(art, aw, ah, r=self.T.get('radius', 3.0))
                 elif isinstance(art, tuple):
@@ -152,19 +166,19 @@ class Deco:
                 elif art:
                     pic = self.slot(str(art), aw, ah, brief=title, fallback=('scene', scene) if scene else None)
                 else:
-                    pic = self.A.scene(scene, aw)
+                    pic = self._fit_art(self.A.scene(scene, aw * 1.2), aw, ah, self.T.get('radius', 3.0), 'round')
             tw = self.W - aw - (4.0 if aw else 0.0)
             tsz = 24.0 if style == 'masthead' else 22.0
             while tsz > 16.0 and d.est_mm(title, tsz) * 1.05 > tw - 2.0:
                 tsz -= 0.5
             ps = []
             if tag:
-                ps.append(d.p(tag, pp=d.pp(align='LEFT', line=125, nxt=1.4), size=9.5, bold=True, color=C['accent2'] if style == 'masthead' else C['accent'], font=F['head'], spacing=6))
+                ps.append(d.p(tag, pp=d.pp(align='LEFT', line=125, nxt=1.4), size=9.5, bold=True, color=shade(C.get('pop', C['accent']), 0.08) if style == 'masthead' else C['accent'], font=F['head'], spacing=6))
             ps.append(d.p(title, pp=d.pp(align='LEFT', line=120, keep_word=True), size=tsz, bold=True, color=C['ink'], font=F['display'], spacing=-4))
             if sub:
                 ps.append(d.p(sub, pp=d.pp(align='LEFT', line=140, prev=1.6, keep_word=True), size=10.5, color=C['muted'], font=F['body']))
             th = (5.6 if tag else 0) + self._lh(tsz, 120) * self._nlines(title, tw - 2, tsz) + ((1.6 + self._th(sub, tw - 2, 10.5, 140)) if sub else 0)
-            hh = h or round(max(th + 5.0, 32.0 + 3.0 if aw else 0), 1)
+            hh = h or round(max(th + 5.0, (ah + 3.0) if aw else 0), 1)
             if style == 'masthead':
                 top, bot = None, ('SOLID', 1.1, color)
             else:
@@ -173,7 +187,7 @@ class Deco:
             cols = [self.W]
             if aw:
                 cols = [round(self.W - aw - 2.0, 2), aw + 2.0]
-                cells.append(Cell([self._picp(pic, aw, None if not (art) else 32.0, align='RIGHT', alt='머리 삽화입니다.')], bfid=d.bf(t=top, b=bot), va='BOTTOM',
+                cells.append(Cell([self._picp(pic, aw, ah, align='RIGHT', alt='머리 삽화입니다.')], bfid=d.bf(t=top, b=bot), va='BOTTOM',
                                   margin=(0, 0, 0.5, 1.2)))
             self._obj(d.table(cols, [cells], heights=[hh], grid=False), prev=0.0, nxt=1.0 if issue else 2.6)
             if issue:
@@ -238,7 +252,7 @@ class Deco:
             hh = h or (17.0 + (4.0 if has_note else 0))
             top, bot = ('SOLID', 0.5, C['accent']), ('SOLID', 0.2, C['accent'])
             for i, it in enumerate(items):
-                ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=21, bold=True, color=C['accent'], font=F['num'],
+                ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=21, bold=True, color=(shade(C['pop'], 0.1) if (i == 0 and C.get('pop')) else C['accent']), font=F['num'],
                           after_runs=(f'<hp:run charPrIDRef="{d.cp(10.0, C["muted"], False, None, F["body"])}"><hp:t>{_usp(it[1])}{escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')),
                       d.p(it[2], pp=d.pp(align='CENTER', line=125, prev=0.6, keep_word=True), size=9.2, bold=True, color=C['ink'], font=F['head'])]
                 if len(it) > 3 and it[3]:
@@ -246,7 +260,7 @@ class Deco:
                 cells.append(Cell(ps, bfid=d.bf(t=top, b=bot, l=('DOT', 0.3, C['line']) if i else None), va='CENTER', margin=(1.5, 1.5, 1.6, 1.6)))
             return self._obj(d.table(ws, [cells], heights=[hh], grid=False), prev=1.0, nxt=1.2)
         for i, it in enumerate(items):
-            col = (colors[i % len(colors)] if colors else (self.hue(i) if style == 'card' and self.T.get('hue_cycle') else C['accent']))
+            col = (colors[i % len(colors)] if colors else (self.hue(i) if style == 'card' and self._mh() else C['accent']))
             ps = []
             if style == 'rule':
                 ps.append(d.p(it[2], pp=d.pp(align='LEFT', line=120, nxt=0.8), size=8.8, bold=True, color=C['muted'], font=F['head']))
@@ -308,7 +322,7 @@ class Deco:
                 if i >= len(row):
                     cells.append(Cell('', margin=(0, 0, 0, 0))); continue
                 ic, title, body = row[i]
-                col = self.hue(ri * cols + i) if self.T.get('hue_cycle') and style == 'soft' else C['accent']
+                col = self.hue(ri * cols + i) if self._mh() and style == 'soft' else C['accent']
                 inner = cw - (10.0 if style == 'soft' else 2.0 if style == 'line' else 5.0)
                 th = self._th(body, inner, size, 142)
                 if style == 'soft':
@@ -359,7 +373,7 @@ class Deco:
         r0, r1, r2 = [], [], []
         bh = 0.0
         for i, (name, body) in enumerate(items):
-            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
+            col = self.hue(i) if self._mh() else C['accent']
             img = self.A.node(ws[i], nh, color=col, left=i > 0, right=i < n - 1, kind='ring' if style == 'ring' else 'fill', line=mix(C['line'], C['muted'], 0.35), r=nh * 0.44)
             r0.append(Cell(str(i + 1), bfid=d.bf(img=img), align='CENTER', va='CENTER', size=10.5, bold=True, color=col if style == 'ring' else '#FFFFFF',
                            line=100, margin=(0, 0, 0, 0), font=F['num']))
@@ -392,7 +406,7 @@ class Deco:
         aw = (art_w + 4.0) if art else 0.0
         tw = self.W - when_w - (nw if style == 'node' else 0) - aw
         for i, (when, title, body) in enumerate(items):
-            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
+            col = self.hue(i) if self._mh() else C['accent']
             hh = round(1.0 + self._lh(size + 0.8, 125) + (0.5 + self._th(body, tw - 4.0, size, 140) if body else 0) + 2.4, 1)
             hs.append(hh)
             ps = [d.p(title, pp=d.pp(align='LEFT', line=125, keep_word=True), size=size + 0.8, bold=True, color=C['ink'], font=F['head'])]
@@ -519,7 +533,7 @@ class Deco:
         fill = (self.look == 'formal') if fill is None else fill
         lines, runs, used = [], '', 0.0
         for i, x in enumerate(items):      # 줄 너비를 넘으면 다음 줄로(글자처럼 취급한 개체의 줄 나눔을 렌더러마다 다르게 하지 않게 직접 나눈다)
-            col = color or (self.hue(i) if self.T.get('hue_cycle') else C['accent'])
+            col = color or (self.hue(i) if self._mh() else C['accent'])
             w = round(d.est_mm(x, size) + 5.6, 1)
             if runs and used + w + 2.6 > self.W:
                 lines.append(runs)
@@ -544,14 +558,15 @@ class Deco:
         cw = round(self.W / n, 2)
         cols, cells = [], []
         for i, it in enumerate(items):
-            col = color or (self.hue(i) if self.T.get('hue_cycle') else C['accent'])
+            col = color or (self.hue(i) if self._mh() else C['accent'])
             img = self.A.donut(float(it[0]), s, color=col, track=tint(col, 0.84))
             cols += [s, round(cw - s, 2)]
             cells.append(Cell(f'**{it[0]:g}**{{c:{C["muted"][1:]}:%}}' if not isinstance(it[0], str) else it[0], bfid=d.bf(img=img), align='CENTER', va='CENTER',
                               size=13 if s >= 26 else 11.5, color=C['ink'], line=100, margin=(0, 0, 0, 0), font=F['num']))
-            ps = [d.p(it[1], pp=d.pp(align='LEFT', line=128, keep_word=True), size=self.Z['table'] + 0.8, bold=True, color=C['ink'], font=F['head'])]
+            lw_ = cw - s - 5.0
+            ps = [d.p(self._balance(it[1], lw_, self.Z['table'] + 0.8), pp=d.pp(align='LEFT', line=128), size=self.Z['table'] + 0.8, bold=True, color=C['ink'], font=F['head'])]
             if len(it) > 2 and it[2]:
-                ps.append(d.p(it[2], pp=d.pp(align='LEFT', line=135, prev=0.5, keep_word=True), size=self.Z['table'] - 0.2, color=C['muted'], font=F['body']))
+                ps.append(d.p(self._balance(it[2], lw_, self.Z['table']), pp=d.pp(align='LEFT', line=135, prev=0.5), size=self.Z['table'], color=C['muted'], font=F['body']))
             cells.append(Cell(ps, va='CENTER', margin=(3.0, 2.0, 0.5, 0.5)))
         cols[-1] = round(self.W - sum(cols[:-1]), 2)
         self._obj(d.table(cols, [cells], heights=[s], grid=False), prev=1.2, nxt=1.2)
@@ -658,7 +673,7 @@ class Deco:
         iw = 8.0
         full_w = self.W
         if art and style != 'box':
-            self.W = round(full_w - art_w - 4.0, 2)      # 글 쪽 너비만 줄여 짓고, 그림 칸을 덧붙인다
+            self.W = round(full_w - art_w - 4.0, 2)      # 글 쪽 너비만 줄여 만들고, 그림 칸을 덧붙인다
         tw = self.W - iw - label_w - (8.0 if style == 'soft' else 0)
         hs = [round(max(self._th(r[2], tw - 2.0, size, 140) + 2.2, 6.6), 1) for r in rows]
         if style == 'box':
@@ -671,7 +686,7 @@ class Deco:
         n = len(rows)
         pad = 4.0 if style == 'soft' else 0.0
         for i, r in enumerate(rows):
-            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
+            col = self.hue(i) if self._mh() else C['accent']
             pic = self._pic(self.A.icon(r[0], col, 5.6, bg=tint(col, 0.86) if style == 'soft' else None), 5.6, 5.6)
             under = None if (i == n - 1 or style == 'soft') else self._ln(0.15, C['line'], 'DOT')
             fill = tint(self.hue(0), 0.94) if style == 'soft' else None

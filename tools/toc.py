@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""차례의 쪽 번호를 채운다. 문서를 지어 렌더러로 쪽을 나눈 뒤, 장·절 제목이 놓인 쪽을 찾아 <출력 경로>.toc.json에 적고 다시 짓는다.
+"""차례의 쪽 번호를 채운다. 문서를 만들어 렌더러로 쪽을 나눈 뒤, 장·절 제목이 놓인 쪽을 찾아 <출력 경로>.toc.json에 적고 다시 만든다.
 
     python3 tools/toc.py build.py out/report.hwpx
 
 조건
-- build.py는 `python3 build.py <출력 경로>`로 문서를 짓고, gosu.Book의 b.toc()를 쓴다(entries를 주지 않은 자동 차례).
+- build.py는 `python3 build.py <출력 경로>`로 문서를 만들고, gosu.Book의 b.toc()를 쓴다(entries를 주지 않은 자동 차례).
 - 쪽 채움(tools/autofit.py)을 쓰는 문서는 쪽 채움을 먼저 끝낸 뒤에 돌린다. 쪽이 달라지면 다시 돌린다.
 - 렌더러가 나눈 쪽은 한글과 다를 수 있다. 쪽마다 b.page(n)이나 page_break로 쪽을 정해 둔 문서가 아니면 한글에서 차례의 쪽 번호를 꼭 대조한다.
 """
@@ -24,7 +24,7 @@ def build():
         if os.path.exists(f): env.setdefault(k, f)
     r = subprocess.run([sys.executable, script, out], capture_output=True, text=True, env=env)
     if r.returncode or not os.path.exists(out):
-        sys.exit('문서를 짓지 못했습니다:\n' + r.stdout[-400:] + r.stderr[-1200:])
+        sys.exit('문서를 만들지 못했습니다:\n' + r.stdout[-400:] + r.stderr[-1200:])
     d = out + '.render'
     for f in glob.glob(os.path.join(d, 'r*.svg')): os.remove(f)
     r = subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), out, d], capture_output=True, text=True)

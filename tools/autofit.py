@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
 """자동 쪽 채움과 꼬리 줄 정리.
 
-문서를 짓는 스크립트를 되풀이해 돌리면서, 쪽마다 줄 간격 배율(ls)과 글자 크기 배율(fs)을 조금씩 바꿔 쪽을 채우고,
+문서를 만드는 스크립트를 되풀이해 돌리면서, 쪽마다 줄 간격 배율(ls)과 글자 크기 배율(fs)을 조금씩 바꿔 쪽을 채우고,
 한두 글자만 넘어간 꼬리 줄이 생긴 문단의 자간을 좁힌다. 렌더러(tools/render.py, rhwp)가 있어야 한다.
 
     python3 tools/autofit.py build.py out/plan.hwpx [--iters 12] [--bottom 2.6,1.2,0.6] [--tails] [--no-fit]
 
 조건
-- build.py는 `python3 build.py <출력 경로>`로 문서를 짓고, gosu.Book을 쓰며, 쪽마다 b.page(n)을 부른다(쪽 구성을 미리 정한 문서).
-- 상태는 <출력 경로>.fit.json(쪽별 배율)과 <출력 경로>.tight.json(문단별 자간)에 남는다. 다음에 지을 때도 이 값이 쓰이게 하려면
-  GOSU_FIT, HWPX_TIGHT 환경 변수로 같은 파일을 가리키면 된다(이 도구가 지을 때는 알아서 넣는다).
+- build.py는 `python3 build.py <출력 경로>`로 문서를 만들고, gosu.Book을 쓰며, 쪽마다 b.page(n)을 부른다(쪽 구성을 미리 정한 문서).
+- 상태는 <출력 경로>.fit.json(쪽별 배율)과 <출력 경로>.tight.json(문단별 자간)에 남는다. 다음에 만들 때도 이 값이 쓰이게 하려면
+  GOSU_FIT, HWPX_TIGHT 환경 변수로 같은 파일을 가리키면 된다(이 도구가 만들 때는 알아서 넣는다).
 - --bottom은 쪽 아래에 남길 여백(mm)이다: '가장 많이, 가장 적게, 넓힌 판에서 가장 적게'. 기본값이면 A4 본문 높이 257mm에서
-  252~254mm까지 채운다. 넓힌 판은 모든 글자를 2% 넓혀 지은 것으로, 한글이 렌더러보다 줄을 조금 넓게 잡아도 쪽이 넘치지 않는지 본다.
+  252~254mm까지 채운다. 넓힌 판은 모든 글자를 2% 넓혀 만든 것으로, 한글이 렌더러보다 줄을 조금 넓게 잡아도 쪽이 넘치지 않는지 본다.
 - 한글 2022와 렌더러의 쪽 높이는 내용에 따라 3mm쯤까지 다르게 나온다. 기본값은 그만큼을 남긴 것이다. 쪽마다 한글에서 확인할 문서라면
   --bottom 3.4,1.3,0.3으로 더 채우고, 한글에서 넘친 쪽만 <출력>.fit.json의 ls를 0.01~0.02 낮춘다.
 - 각주가 있는 쪽은 각주 구분선 위까지를 채울 높이로 본다. 차례(b.toc())가 있으면 차례 쪽은 건너뛴다.
@@ -51,7 +51,7 @@ def build(stress=1.0, tag=''):
     env = dict(os.environ, GOSU_FIT=FIT, HWPX_TIGHT=TIGHT, GOSU_RSTRESS=str(stress))
     r = subprocess.run([sys.executable, os.path.abspath(A.script), out], capture_output=True, text=True, env=env)
     if not os.path.exists(out) or r.returncode:
-        sys.exit('문서를 짓지 못했습니다:\n' + r.stdout[-400:] + r.stderr[-1200:])
+        sys.exit('문서를 만들지 못했습니다:\n' + r.stdout[-400:] + r.stderr[-1200:])
     d = out + '.render'
     subprocess.run(f'rm -rf "{d}"', shell=True)
     r = subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), out, d], capture_output=True, text=True)
@@ -97,7 +97,7 @@ def fit():
         on, dn = build(1.0); os_, ds = build(A.stress, 's')
         marks = load(on + '.marks.json', {})
         if not marks:
-            sys.exit('쪽 표지가 없습니다. 짓는 스크립트에서 쪽마다 b.page(n)을 불러 주세요.')
+            sys.exit('쪽 표지가 없습니다. 만드는 스크립트에서 쪽마다 b.page(n)을 불러 주세요.')
         (pn, full), (ps, _) = pages(on, dn), pages(os_, ds)
         info = load(on + '.heads.json', {})
         notes = set(str(x) for x in info.get('footnote_pages', []))

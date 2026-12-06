@@ -141,7 +141,7 @@ class Blocks:
             hs.append(7.0)
         cells = []
         for i, it in enumerate(items):
-            ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=19, bold=True, color=C['accent'], font=F['num'],
+            ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=19, bold=True, color=(shade(C['pop'], 0.12) if (i == 0 and C.get('pop')) else C['accent']), font=F['num'],
                       after_runs=(f'<hp:run charPrIDRef="{d.cp(10, C["muted"], False, None, F["body"])}"><hp:t> {_esc(str(it[1]))}</hp:t></hp:run>' if it[1] else '')),
                   d.p(it[2], pp=d.pp(align='CENTER', line=128, prev=0.6, keep_word=True), size=size, color=C['text'], font=F['body'])]
             cells.append(Cell(ps, bfid=d.bf(fill=fill, l=edge if (i == 0 and look != 'refined') else (('DOT', 0.3, C['line']) if i else None),
@@ -180,12 +180,12 @@ class Blocks:
         look = self.look
         if look == 'formal':
             ln = ('SOLID', 0.4, C['ink'])
-            lab = Cell('↵'.join(label), bfid=d.bf(fill=C['accent'], all=ln), align='CENTER', va='CENTER', size=size + 0.6, bold=True, font=F['head'], color='#FFFFFF', line=125)
+            lab = Cell('↵'.join(label), bfid=d.bf(fill=shade(C.get('pop', C['accent']), 0.12), all=ln), align='CENTER', va='CENTER', size=size + 0.6, bold=True, font=F['head'], color='#FFFFFF', line=125)
             body_c = Cell(ps, bfid=d.bf(all=ln, fill=C['tint']), va='CENTER', margin=(3.0, 3.0, 2.2, 2.2))
             return self._obj(d.table([lw, tw], [[lab, body_c]], heights=[h], grid=False), prev=1.0, nxt=1.4)
         if look == 'refined':
             top, bot = ('SOLID', 1.0, C['ink']), ('SOLID', 0.2, C['ink'])
-            lab = Cell(label, bfid=d.bf(t=top, b=bot), align='LEFT', va='TOP', size=size + 0.6, bold=True, font=F['head'], color=C['accent'], line=125, margin=(0.4, 0, 2.6, 0))
+            lab = Cell(label, bfid=d.bf(t=top, b=bot), align='LEFT', va='TOP', size=size + 0.6, bold=True, font=F['head'], color=shade(C.get('pop', C['accent']), 0.1), line=125, margin=(0.4, 0, 2.6, 0))
             body_c = Cell(ps, bfid=d.bf(t=top, b=bot, fill=C['tint']), va='CENTER', margin=(3.0, 3.0, 2.4, 2.4))
             return self._obj(d.table([lw, tw], [[lab, body_c]], heights=[h], grid=False), prev=1.0, nxt=1.4)
         bg = self.A.card(self.W, h, fill=tint(C['accent'], 0.92), r=self.T.get('radius', 3.0), shadow=0, pad=0.0)
@@ -194,8 +194,10 @@ class Blocks:
                   prev=1.0, nxt=1.4)
 
     # ------------------------------------------------------------------ SWOT
-    def swot(self, S=(), W=(), O=(), T=(), strategy=None, size=None, labels=None):
-        """SWOT 분석(2×2) + 전략(SO·ST·WO·WT). 각 칸은 짧은 항목 2~4개."""
+    def swot(self, S=(), W=(), O=(), T=(), strategy=None, size=None, labels=None, style=None):
+        """SWOT 분석(2×2) + 전략(SO·ST·WO·WT). 각 칸은 짧은 항목 2~4개. style='petal'이면 꽃잎형(engine/show.py)."""
+        if (style or self.T.get('swot')) == 'petal':
+            return self.swot_petal(S, W, O, T, strategy=strategy, size=size)
         d, C, F = self.D, self.C, self.F
         size = size or self.Z['table']
         labels = labels or {'S': '강점', 'W': '약점', 'O': '기회', 'T': '위협'}
@@ -259,7 +261,7 @@ class Blocks:
             cells, hmax = [], 0.0
             for j, x in enumerate(content):
                 if isinstance(x, str) and first_list:
-                    col = self.hue(j) if self.T.get('hue_cycle') else C['accent']
+                    col = self.hue(j) if self._mh() else C['accent']
                     cells.append(Cell(x, bfid=d.bf(fill=col, l=('SOLID', 0.8, '#FFFFFF') if j else None), align='CENTER', va='CENTER', size=size + 0.4, bold=True, font=F['head'],
                                       color='#FFFFFF', line=125, margin=(1.6, 1.6, 0.8, 0.8), word=True))
                     hmax = max(hmax, self._th(x, cw - 3.6, size + 0.4, 125) + 2.0)
@@ -289,7 +291,7 @@ class Blocks:
         ws = [w] * (n - 1) + [round(self.W - w * (n - 1), 2)]
         r0, r1, r2, bh = [], [], [], 0.0
         for i, (L, word, desc) in enumerate(items):
-            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
+            col = self.hue(i) if self._mh() else C['accent']
             img = self.A.node(ws[i], node, color=col, left=i > 0, right=i < n - 1, line=mix(C['line'], C['muted'], 0.3), r=node * 0.46)
             r0.append(Cell(L, bfid=d.bf(img=img), align='CENTER', va='CENTER', size=16, bold=True, color='#FFFFFF', line=100, margin=(0, 0, 0, 0), font=F['display']))
             r1.append(Cell(word, align='CENTER', va='CENTER', size=size + 1.0, bold=True, color=col, line=120, margin=(1.0, 1.0, 1.0, 0.2), font=F['head'], word=True))
@@ -331,7 +333,7 @@ class Blocks:
                 kids.append(G.el('line', max(abs(x2 - x1), 0.2), max(abs(y2 - y1), 0.2), line=('SOLID', 0.45, mix(C['accent'], C['line'], 0.35)),
                                  p1=(x1 - x0, y1 - y0), p2=(x2 - x0, y2 - y0), at=(x0, y0), level=1, tail='ARROW' if k == 1 else 'NORMAL', hsz='MEDIUM_MEDIUM'))
         for i, ((name, _), (x, y)) in enumerate(zip(steps, pos)):
-            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
+            col = self.hue(i) if self._mh() else C['accent']
             tp = d.p(f'{i + 1}', pp=d.pp(align='CENTER', line=100), size=ts - 0.6, bold=True, color='#FFFFFF', font=F['num'])
             tp += d.p(name, pp=d.pp(align='CENTER', line=112), size=ts + 0.4, bold=True, color='#FFFFFF', font=F['head'])
             kids.append(G.el('ellipse', dn, dn, text=tp, fill=col, line=('SOLID', 0.6, '#FFFFFF'), margin=(0.6, 0.6, 0.3, 0.3), at=(x - dn / 2, y - dn / 2), level=1))
@@ -341,7 +343,7 @@ class Blocks:
         tw = self.W - size - 6.0
         ps = []
         for i, (name, desc) in enumerate(steps):
-            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
+            col = self.hue(i) if self._mh() else C['accent']
             ps.append(d.p(f'{{b:{col[1:]}:{i + 1}. {name}}}', pp=d.pp(align='LEFT', line=125, prev=0.0 if i == 0 else 1.6, keep_word=True), size=ts + 0.6, bold=True,
                           color=C['ink'], font=F['head']))
             ps.append(d.p(desc, pp=d.pp(align='LEFT', line=138, prev=0.3, keep_word=True), size=ts, color=C['text'], font=F['body']))
@@ -409,7 +411,11 @@ class Blocks:
                 active = str(m) in act
                 nb = active and j + 1 < len(months) and str(months[j + 1]) in act
                 pb = active and j > 0 and str(months[j - 1]) in act
-                row.append(Cell('', bfid=d.bf(fill=on if active else None, b=hl, l=None if pb else hl), margin=(0, 0, 0, 0)))
+                fill_on = on
+                if has_cat and C.get('pop'):
+                    k_ = len(cat_runs) - 1
+                    fill_on = (tint(self.series(k_), 0.35) if self._mh() else (tint(C['accent'], 0.45), tint(C['pop'], 0.45))[k_ % 2])      # 구분마다 과제 색(목표 1·2·3이 체계도와 같은 색)
+                row.append(Cell('', bfid=d.bf(fill=fill_on if active else None, b=hl, l=None if pb else hl), margin=(0, 0, 0, 0)))
             if note_w:
                 row.append(Cell(note, bfid=d.bf(b=hl, l=hl), align='CENTER', va='CENTER', size=size - 0.4, color=C['muted'], line=115, margin=(0.6, 0.6, 0.3, 0.3), word=True))
             body.append(row)
@@ -432,7 +438,7 @@ class Blocks:
         label_w = min(label_w, self.W * 0.3)
         k = len(labels)
         base = C['accent']
-        neg = self.T.get('swot_risk', '#8A3B2E') if self.look != 'formal' else '#5A6577'
+        neg = C.get('pop', '#8A3B2E')      # 부정 쪽은 강조색 계열(주색과 갈리고, 밝기로 흑백에서도 갈린다)
         # 흑백으로 찍어도 다섯 단계가 갈리게 밝기를 띄운다(50, 115, 225, 180, 145: 서로 30 이상)
         palette = ([_at_lum(base, 50), _at_lum(base, 115), '#E1E3E6', _at_lum(neg, 180), _at_lum(neg, 145)] if k == 5
                    else [_at_lum(base, 50 + (180 * i / max(k - 1, 1))) for i in range(k)])
@@ -478,7 +484,7 @@ class Blocks:
         size = size or self.Z['table']
         _need(items, 'prepost')
         top = max_value or (100.0 if unit == '%' else max(max(a, b) for _, a, b in items)) or 1.0
-        cols_ = [tint(C['accent'], 0.6), C['accent']]
+        cols_ = ['#C3CAD4', C['accent']]      # 사전은 중립 회색, 사후는 주색
         label_w = min(label_w, self.W * 0.18)
         dw = min(22.0, self.W * 0.13)
         bw = self.W - label_w - dw - 2.4 - min(15.0, self.W * 0.1)
@@ -502,7 +508,7 @@ class Blocks:
             out.append([Cell(k, bfid=d.bf(t=t_, b=b_, r=self._ln(0.3, C['ink'])), align='RIGHT', va='CENTER', size=size, bold=True, font=F['head'], color=C['ink'], line=118,
                              margin=(1.0, 2.0, 0.8, 0.8), word=True),
                         Cell(ps, bfid=d.bf(t=t_, b=b_), va='CENTER', margin=(1.2, 1.2, 0.9, 0.7)),
-                        Cell(dtext, bfid=d.bf(t=t_, b=b_, fill=C['tint']), align='CENTER', va='CENTER', size=size + 0.4, bold=True, color=C['accent'] if diff >= 0 else C['muted'],
+                        Cell(dtext, bfid=d.bf(t=t_, b=b_, fill=C['tint']), align='CENTER', va='CENTER', size=size + 0.4, bold=True, color=shade(C.get('pop', C['accent']), 0.12) if diff >= 0 else C['muted'],
                              line=100, font=F['num'])])
         self._obj(d.table([label_w, self.W - label_w - dw, dw], out, heights=[(bar_h + 0.9) * 2 + 1.6] * n, grid=False), prev=0.4, nxt=1.0)
 
@@ -585,7 +591,7 @@ class Blocks:
         if toc:
             self.heads.append([2, str(num), title])
         size = size or self.Z['section'] + 0.6
-        col = self.hue(int(num) - 1) if (self.T.get('hue_cycle') and str(num).isdigit()) else C['accent']
+        col = self.hue(int(num) - 1) if (self._mh() and str(num).isdigit()) else C['accent']
         tw = 30.0
         top = self._top()
         if self.look == 'formal':

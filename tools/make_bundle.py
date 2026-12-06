@@ -11,7 +11,7 @@
 import os, sys, subprocess, zipfile, tempfile, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, 'dist')
-SKIP = ('docs/images/', '.github/', 'samples/images/')      # README 그림, 저장소 설정, 견본 그림은 묶음에 넣지 않는다(스킬 크기를 줄인다. 견본은 그림 없이도 내장 삽화로 지어진다)
+SKIP = ('docs/images/', '.github/', 'samples/images/')      # README 그림, 저장소 설정, 견본 그림은 묶음에 넣지 않는다(스킬 크기를 줄인다. 견본은 그림 없이도 내장 삽화로 만들어진다)
 
 
 def files():

@@ -9,6 +9,7 @@
     {b:RRGGBB:글자}     굵은 색 글자
     {s:RRGGBB:글자}     작은 색 글자(본문보다 1pt 작게)
     {h:RRGGBB:글자}     바탕색 + 굵게,  {m:RRGGBB:글자} 형광펜
+    {u:RRGGBB:글자}     굵게 + 색 밑줄,  {d:RRGGBB:글자} 굵은 색 글자 + 강조점,  {g:RRGGBB:글자} 고딕 굵은 색 글자(로고)
     «이름»              색 이름표(흰 글자). 색은 register_badges()로 정한다
     ‹이름›              옅은 이름표
     ⟦이름⟧ ⟪이름⟫       글자 높이 그림 / 큰 그림. register_icons()로 등록한다. 등록하지 않으면 글자로 둔다
@@ -197,7 +198,7 @@ class Doc:
         return fid
 
     # ------------------------------------------------------------------ 서식
-    def cp(self, size=None, color='#222222', bold=False, shade=None, font=None, ratio=100, spacing=0, border=None, underline=False):
+    def cp(self, size=None, color='#222222', bold=False, shade=None, font=None, ratio=100, spacing=0, border=None, underline=False, sym='NONE'):
         size = self.base_size if size is None else size
         size = round(size * getattr(self, 'fscale', 1.0), 1)   # 쪽별 글자 크기 배율
         font = self.base_font if font is None else font
@@ -209,7 +210,7 @@ class Doc:
             bold = False
         spacing = max(spacing + getattr(self, 'base_spacing', 0), -15)   # 문서 전체 자간(살짝 좁게)
         ratio = int(round(ratio * getattr(self, 'rscale', 1.0) * getattr(self, 'rstress', 1.0)))            # 쪽별 장평(좁은 쪽은 글자 크기 대신 장평으로 맞춘다)
-        key = (size, color, bold, shade, font, ratio, spacing, border, underline)
+        key = (size, color, bold, shade, font, ratio, spacing, border, underline, sym)
         if key in self.cp_ids:
             return self.cp_ids[key]
         i = self.next_cp
@@ -222,10 +223,11 @@ class Doc:
         o = ' '.join(f'{l}="0"' for l in LANGS)
         bfid = border if border is not None else 2
         x = (f'<hh:charPr id="{i}" height="{int(round(size * 100))}" textColor="{color}" shadeColor="{shade or "none"}" '
-             f'useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="{bfid}">'
+             f'useFontSpace="0" useKerning="0" symMark="{sym}" borderFillIDRef="{bfid}">'
              f'<hh:fontRef {f}/><hh:ratio {r}/><hh:spacing {sp}/><hh:relSz {z}/><hh:offset {o}/>'
              + ('<hh:bold/>' if bold else '')
-             + (f'<hh:underline type="BOTTOM" shape="SOLID" color="{color}"/>' if underline else '<hh:underline type="NONE" shape="SOLID" color="#000000"/>') +
+             + (f'<hh:underline type="BOTTOM" shape="SOLID" color="{underline if isinstance(underline, str) else color}"/>' if underline
+                else '<hh:underline type="NONE" shape="SOLID" color="#000000"/>') +
              '<hh:strikeout shape="NONE" color="#000000"/>'
              '<hh:outline type="NONE"/><hh:shadow type="NONE" color="#C0C0C0" offsetX="10" offsetY="10"/></hh:charPr>')
         self.cp_xml.append(x)
@@ -356,7 +358,7 @@ class Doc:
             out.append((getattr(self, 'bullet_glyph', '▸'), self.cp(round(size * getattr(self, 'bullet_scale', 0.7), 1), getattr(self, 'bullet_color', '#5A6A85'),
                                                                   False, None, '돋움', ratio, 0)))
             text = text[1:]
-        pat = re.compile(r'(\*\*.+?\*\*|\{[cbshm]:[0-9A-Fa-f]{6}:.+?\}|«[^»]+»|‹[^›]+›|⟦[^⟧]+⟧|⟪[^⟫]+⟫|⇥|⇢)')
+        pat = re.compile(r'(\*\*.+?\*\*|\{[cbshmudg]:[0-9A-Fa-f]{6}:.+?\}|«[^»]+»|‹[^›]+›|⟦[^⟧]+⟧|⟪[^⟫]+⟫|⇥|⇢)')
         LB = '↵'      # 문단 안 줄 나눔(구절 단위로 줄을 정할 때)
         pos = 0
         for m in pat.finditer(text):
@@ -375,6 +377,12 @@ class Doc:
                     out.append((body, self.cp(size, '#1A1A1A', True, col, font, ratio, spacing)))
                 elif kind == 'm':   # 형광펜(굵게 없음: 줄바꿈이 바뀌지 않음)
                     out.append((body, self.cp(size, color, bold, col, font, ratio, spacing)))
+                elif kind == 'g':   # 제목 글꼴(고딕) 굵은 색 글자: 프로그램 이름·로고
+                    out.append((body, self.cp(size, col, True, None, '헤드', ratio, spacing)))
+                elif kind == 'u':   # 굵게 + 색 밑줄(글자는 본문 색)
+                    out.append((body, self.cp(size, color, True, None, font, ratio, spacing, underline=col)))
+                elif kind == 'd':   # 굵은 색 글자 + 강조점(글자 위 점)
+                    out.append((body, self.cp(size, col, True, None, font, ratio, spacing, sym='DOT_ABOVE')))
                 else:
                     out.append((body, self.cp(size - 1, col, bold, None, font, ratio, spacing)))
             elif tok[0] in '⟪⟦' and tok[1:-1] not in ICONS:      # 등록하지 않은 이름은 글자로 둔다
@@ -822,6 +830,9 @@ class Doc:
                    page_break='CELL', grid=None, caption=None, caption_side='TOP', flow=False):
         # 제목 줄 반복: 머리 행 칸에 header="1"을 준다(표가 쪽을 넘으면 한글이 머리 행을 다시 그린다). 숫자를 주면 그만큼의 행이 머리다
         self._hdr_row = int(repeat_header) if not isinstance(repeat_header, bool) else (1 if repeat_header else 0)
+        empty = [k for k, r in enumerate(rows) if not r]
+        if empty:      # 시작하는 칸이 없는 줄(<hp:tr></hp:tr>)이 있으면 한글이 '파일을 읽거나 저장하는데 오류'로 열지 못한다
+            raise ValueError(f'표의 {[k + 1 for k in empty]}번째 줄에서 시작하는 칸이 없습니다. 위 칸의 줄 합치기(rs)를 줄이거나 줄 수를 줄이세요(한글이 이 파일을 열지 못함)')
         bad = [k for k, c in enumerate(cols) if c <= 0.5]
         if bad:
             raise ValueError(f'표 열 너비가 0이거나 음수입니다(열 {bad}, 너비 {[round(cols[k], 1) for k in bad]}mm). 쪽이나 단이 좁으면 부품의 고정 너비를 줄이세요')
@@ -892,6 +903,9 @@ class Doc:
 
     def _tc(self, cell, ci, ri, w, h, margin):
         m = cell.margin or margin
+        if m[0] + m[1] > w - 1.0:      # 좁은 칸(기둥 사이 틈 등): 좌우 여백이 칸보다 넓으면 한글·렌더러가 칸을 넓혀 표가 오른쪽 끝선을 넘는다
+            k = max(0.0, w - 1.0) / (m[0] + m[1]) if (m[0] + m[1]) else 0.0
+            m = (round(m[0] * k, 2), round(m[1] * k, 2), m[2], m[3])
         ls = getattr(self, 'lscale', 1.0)
         if ls != 1.0 and (m[2] or m[3]):
             m = (m[0], m[1], round(m[2] * ls, 2), round(m[3] * ls, 2))

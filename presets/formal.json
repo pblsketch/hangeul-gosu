@@ -34,7 +34,7 @@
  },
  "indent": 2.8,
  "cover": "classic",
- "chapter": "plate",
+ "chapter": "band",
  "section": "boxnum",
  "sub_mark": "■",
  "bullet": "▸",
@@ -52,10 +52,10 @@
  "look": "formal",
  "font": {
   "body": "함초롬바탕",
-  "head": "함초롬돋움",
+  "head": "한컴 윤고딕 250",
   "display": "HY헤드라인M",
-  "num": "함초롬돋움",
-  "table": "함초롬돋움"
+  "num": "HY헤드라인M",
+  "table": "한컴 윤고딕 230"
  },
  "palette": [
   "#17396B",
@@ -73,5 +73,7 @@
   "-",
   "·"
  ],
- "outline_bold_top": true
+ "outline_bold_top": true,
+ "theme": "navy-amber",
+ "tabs": true
 }

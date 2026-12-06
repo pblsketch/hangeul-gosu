@@ -75,5 +75,7 @@
   "·"
  ],
  "outline_bold_top": true,
- "outline_color": "#0B5C6B"
+ "outline_color": "#0B5C6B",
+ "theme": "teal-coral",
+ "tabs": true
 }

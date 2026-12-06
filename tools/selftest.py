@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""자체 시험: 견본을 새로 짓고 점검 도구가 제 일을 하는지 본다. 고친 뒤나 새 환경에서 한 번 돌린다.
+"""자체 시험: 견본을 새로 만들고 점검 도구가 제 일을 하는지 본다. 고친 뒤나 새 환경에서 한 번 돌린다.
     python3 tools/selftest.py [--render]
 --render: 렌더러가 준비되어 있으면 쪽수, 쪽 채움, 차례 쪽 번호까지 시험한다(몇 분 걸린다)."""
 import sys, os, re, json, subprocess, tempfile, shutil
@@ -25,7 +25,7 @@ def check(name, ok, detail=''):
     print(f'  {"통과" if ok else "실패"}  {name}' + (f'  ({detail})' if detail and not ok else ''))
 
 
-print('1. 견본 짓기')
+print('1. 견본 만들기')
 o, rc = run(S('make_samples.py'), tmp)
 files = [os.path.join(tmp, f'sample_{p}.hwpx') for p in ('formal', 'refined', 'casual')]
 check('프리셋 견본 3종', rc == 0 and all(os.path.exists(f) for f in files), o[-300:])
@@ -35,8 +35,10 @@ for name, script, out in (('쪽 구성 견본', 'make_paged.py', 'paged.hwpx'), 
                           ('가정통신문 견본', 'make_letter.py', 'letter.hwpx'), ('기능 시험 문서(각주·겹선·캡션·제목 줄 반복)', 'make_feature_test.py', 'feature.hwpx'),
                           ('행사 안내 견본(표지·제호·삽화·연표·회신서)', 'make_guide.py', 'guide.hwpx'),
                           ('양식 견본', 'make_form.py', 'form.hwpx'), ('높이 맞춤용 문서', 'make_calibration.py', 'calib.hwpx'),
-                          ('이음새 맞춤용 문서', 'make_junctions.py', 'junc.hwpx')):
-    o, rc = run(S(script), os.path.join(tmp, out), env={'GOSU_IMAGES': os.path.join(tmp, 'no_images')})      # 견본 그림 없이 지어 그림 자리 기능을 시험한다
+                          ('이음새 맞춤용 문서', 'make_junctions.py', 'junc.hwpx'),
+                          ('기관 보고서 견본(결재란·도넛·과제 기둥)', 'make_memo.py', 'memo.hwpx'),
+                          ('과제 색 도식 견본(겹친 원·화살 띠·방사형 카드·말풍선)', 'make_diagrams.py', 'diagrams.hwpx')):
+    o, rc = run(S(script), os.path.join(tmp, out), env={'GOSU_IMAGES': os.path.join(tmp, 'no_images')})      # 견본 그림 없이 만들어 그림 자리 기능을 시험한다
     check(name, rc == 0 and os.path.exists(os.path.join(tmp, out)), o[-300:])
     files.append(os.path.join(tmp, out))
 
@@ -47,11 +49,14 @@ for preset in ('formal', 'refined', 'casual'):
     check(f'부품 견본 {preset}', rc == 0 and os.path.exists(out), o[-300:])
     parts.append(out)
 
-print('2. 지은 문서가 점검을 통과하는가')
+print('2. 만든 문서가 점검을 통과하는가')
 for f in parts + [os.path.join(tmp, x) for x in ('guide.hwpx', 'letter.hwpx', 'report.hwpx', 'plan.hwpx', 'news.hwpx')]:
     b = os.path.basename(f)
     o, rc = run(T('check_design.py'), f); check(f'디자인(그림 비율·해상도·칸 바탕) {b}', rc == 0 and last_num(o, '고칠 것') == 0, o[-300:])
 o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'guide.hwpx')); check('구조 guide.hwpx', o.endswith('OK'), o[-200:])
+for f in files + parts:      # 시작하는 칸이 없는 표 줄이 있으면 렌더러는 그려도 한글은 파일을 열지 못한다(모든 견본에서 본다)
+    o, rc = run(T('lint_hwpx.py'), f); m_ = re.search(r'칸 없는 표 줄 (\d+)', o); k_ = re.search(r'여백보다 좁은 칸 (\d+)', o)
+    check(f'한글이 여는 표 구조·표 너비 {os.path.basename(f)}', bool(m_ and k_) and m_.group(1) == '0' and k_.group(1) == '0', o[-200:])
 o, rc = run(T('check_print.py'), os.path.join(tmp, 'guide.hwpx')); check('대비 guide.hwpx(그림 바탕 위 글 포함)', last_num(o, '대비 고칠 것') == 0, o[-300:])
 for f in files[:8]:
     b = os.path.basename(f)
@@ -104,7 +109,7 @@ for k, c in enumerate(('#2C4A6E', '#6B8FB0')):
     from PIL import ImageDraw as _D
     _D.Draw(im_).rectangle((60, 40, 1140, 760), fill=c); _D.Draw(im_).ellipse((400, 200, 800, 600), fill='#F2B01E'); im_.save(f_); pages.append(f_)
 gimg = os.path.join(tmp, 'plan_images')
-o0, rc0 = run(S('make_plan.py'), pl, env={'GOSU_IMAGES': gimg})      # 그림 폴더를 시험용 폴더로 바꿔 짓는다(images.json의 그림 폴더가 이것이 된다)
+o0, rc0 = run(S('make_plan.py'), pl, env={'GOSU_IMAGES': gimg})      # 그림 폴더를 시험용 폴더로 바꿔 만든다(images.json의 그림 폴더가 이것이 된다)
 o, rc = run(T('images.py'), 'fetch', pl, '--order', 'plan-shelf,plan-swap', blank, *pages)
 o2, rc2 = run(S('make_plan.py'), pl, env={'GOSU_IMAGES': gimg})
 o3, rc3 = run(T('images.py'), 'list', pl)
@@ -114,7 +119,7 @@ o, rc = run(T('check_design.py'), gd2); check('외부 그림을 넣은 문서의
 print('3-3. 다른 AI에서 쓰는 길(JSON 설계서, MCP 서버)')
 sj = os.path.join(tmp, 'spec_letter.hwpx')
 o, rc = run(T('build.py'), S('spec_letter.json'), sj, '--check')
-check('JSON 설계서로 짓고 점검: 고칠 것 0', rc == 0 and os.path.exists(sj) and '고칠 것 0' in o, o[-300:])
+check('JSON 설계서로 만들고 점검: 고칠 것 0', rc == 0 and os.path.exists(sj) and '고칠 것 0' in o, o[-300:])
 bad = os.path.join(tmp, 'bad_spec.json'); json.dump({'blocks': [['no_such_part', 'x']]}, open(bad, 'w', encoding='utf8'))
 o, rc = run(T('build.py'), bad, os.path.join(tmp, 'bad.hwpx')); check('없는 부품은 알기 쉬운 말로 멈춤', rc != 0 and '없는 부품' in o, o[-200:])
 msgs = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-06-18'}}, {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
@@ -128,7 +133,7 @@ try:
           and os.path.exists(os.path.join(tmp, 'mcp', 'letter.hwpx')))
 except Exception:
     ok = False
-check('MCP 서버: 초기화, 도구 8개, build_document로 짓기', ok, (r_.stdout + r_.stderr)[-300:])
+check('MCP 서버: 초기화, 도구 8개, build_document로 만들기', ok, (r_.stdout + r_.stderr)[-300:])
 
 o, rc = run(T('extract.py'), os.path.join(tmp, 'plan.hwpx')); check('자료 읽기: hwpx 글 뽑기', '연구의 필요' in o and '한글초등학교' in o, o[:200])
 pdf = os.path.join(tmp, 'scan.pdf'); _I.new('RGB', (600, 800), '#FFFFFF').save(pdf)
@@ -180,7 +185,7 @@ _d = _data(os.path.join(fx, 'm.csv')).where(lambda r: r[0] != '합계')
 check('자료 쓰기: 수치 뽑기·합계·변화(data)', _d.labels == ['3월', '4월'] and _d.nums('2026') == [230.0, 290.0] and _d.total(1) == 520 and round(_d.change(1)[1], 1) == 26.1
       and _num('4,560') == 4560 and _num('38%') == 38 and _num('-') is None, str(_d.rows))
 _sp = os.path.join(fx, 'spec_data.json')
-json.dump({'preset': 'refined', 'blocks': [['section', 1, '자료로 짓기'],
+json.dump({'preset': 'refined', 'blocks': [['section', 1, '자료로 만들기'],
     ['table', None, {'$data': 'm.csv', 'get': 'header'}, {'$data': 'm.csv', 'get': 'body', 'skip': ['합계']}, {'unit': '권'}],
     ['linechart', {'$data': 'm.csv', 'get': 'labels', 'skip': ['합계']}, [{'$data': 'm.csv', 'get': 'nums', 'col': '2026학년도', 'skip': ['합계']}]],
     ['bars', {'$data': 'm.csv', 'get': 'pairs', 'col': 1, 'skip': ['합계']}, {'unit': '권'}]]}, open(_sp, 'w', encoding='utf8'), ensure_ascii=False)
@@ -246,7 +251,7 @@ alt = os.path.join(tmp, 'altered.txt'); open(alt, 'w', encoding='utf8').write(tx
 o, rc = run(T('check_locked.py'), alt, lock); check('확정 문구가 바뀌면 잡음', rc == 1 and '바뀐 것 1' in o, o[-200:])
 base = os.path.join(tmp, 'base.txt'); open(base, 'w', encoding='utf8').write(txt)
 o, rc = run(T('difftext.py'), base, alt); check('전후 목록: 바뀐 문단 1', '바뀐 문단 1 · 새 문단 0 · 없어진 문단 0' in o, o[:200])
-o, rc = run(T('check_refs.py'), rep); check('인용: 참고문헌 2건, 확인 표시 1', '참고문헌 2건' in o and last_num(o, '확인 표시') == 1, o[-200:])
+o, rc = run(T('check_refs.py'), rep); check('인용: 참고문헌 2건, 확인 표시 0(견본에는 확인 표시를 남기지 않는다)', '참고문헌 2건' in o and last_num(o, '확인 표시') == 0, o[-200:])
 o, rc = run(T('fill_form.py'), os.path.join(tmp, 'form.hwpx'), os.path.join(tmp, 'form_filled.hwpx'), S('form_data.json'))
 check('양식 채우기: 못 찾음 0', rc == 0 and '못 찾음 0종' in o, o[-200:])
 o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'form_filled.hwpx')); check('채운 양식의 구조', o.endswith('OK'), o[-200:])

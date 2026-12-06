@@ -41,6 +41,35 @@ def _rgb(c):
     return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def _lum(c):
+    c = c.lstrip('#')
+    v = [int(c[k:k + 2], 16) / 255 for k in (0, 2, 4)]
+    v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+
+def contrast(a, b):
+    """두 색의 대비(WCAG). 흰 글자를 올리는 색은 4.5 이상."""
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def ink_on(fill, dark='#1A1A1A'):
+    """fill 위에 올릴 글자색: 흰색이 4.5 이상이면 흰색, 아니면 fill을 짙게 한 색."""
+    if contrast('#FFFFFF', fill) >= 4.5:
+        return '#FFFFFF'
+    if contrast(shade(fill, 0.62), fill) >= 4.5:
+        return shade(fill, 0.62)
+    return max(('#FFFFFF', '#0E0E0E', dark), key=lambda c: contrast(c, fill))      # 가운데 밝기 칸: 흰색과 검정 가운데 대비가 더 큰 쪽
+
+
+def deepen(c, target=4.6):
+    """흰 글자가 올라가도 읽히도록(대비 target) 같은 색상에서 조금씩 짙게 한다."""
+    k = 0.0
+    while contrast('#FFFFFF', shade(c, k) if k else c) < target and k < 0.6:
+        k += 0.02
+    return shade(c, k) if k else c
+
 def tint(color, t):
     """흰색 쪽으로 t(0~1)만큼 옅게."""
     return '#%02X%02X%02X' % tuple(int(round(v + (255 - v) * t)) for v in _rgb(color))
@@ -626,7 +655,8 @@ class Art:
         from PIL import Image, ImageDraw, ImageFilter, ImageOps
         pm = self.ppmm
         st = os.stat(path)
-        key = hashlib.md5(repr((os.path.abspath(path), st.st_size, int(st.st_mtime), w, h, shape, r, border, border_w, shadow, duotone, focus, gray, pm)).encode()).hexdigest()[:12]
+        tone = getattr(self, 'tone', None)
+        key = hashlib.md5(repr((os.path.abspath(path), st.st_size, int(st.st_mtime), w, h, shape, r, border, border_w, shadow, duotone, focus, gray, pm, tone)).encode()).hexdigest()[:12]
         out = os.path.join(self.dir, f'photo-{key}.png')
         if os.path.exists(out):
             return out
@@ -637,6 +667,12 @@ class Art:
         if gray or duotone:
             g = ImageOps.grayscale(im)
             im = ImageOps.colorize(g, duotone[0], duotone[1]) if duotone else g.convert('RGB')
+        elif tone:      # 흑백 삽화(채도가 낮은 그림)만 주제 색 세 톤으로 입힌다: 그림자는 주색, 중간은 주색과 강조색 사이, 종이는 흰색 그대로
+            import numpy as _np
+            a = _np.asarray(im).astype(int)
+            if (a.max(-1) - a.min(-1)).mean() < 20:
+                g = ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=0.5)
+                im = ImageOps.colorize(g, black=tone[0], white='#FFFFFF', mid=tone[1], blackpoint=0, whitepoint=246, midpoint=150)
         S = 3
         mask = Image.new('L', (W * S, H * S), 0)
         d = ImageDraw.Draw(mask)

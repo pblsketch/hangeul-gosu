@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """그림 자리 관리: 외부 도구(Canva 같은 이미지 생성·디자인 도구, 사진)로 만든 그림을 문서의 그림 자리에 잇는다.
 
-짓는 스크립트에서 b.slot('이름', 너비, 높이, brief='무슨 그림'), b.gallery(), b.photo_story(), b.cover(scene=('이름', 대신할 그림))로
-자리를 만들면, 지을 때 <출력>.images.json에 자리 목록이 적힌다. images 폴더에 자리 이름의 그림이 있으면 그 그림이 들어가고,
+만드는 스크립트에서 b.slot('이름', 너비, 높이, brief='무슨 그림'), b.gallery(), b.photo_story(), b.cover(scene=('이름', 대신할 그림))로
+자리를 만들면, 만들 때 <출력>.images.json에 자리 목록이 적힌다. images 폴더에 자리 이름의 그림이 있으면 그 그림이 들어가고,
 없으면 대신할 그림(내장 삽화)이 들어간다. b.art_direction(...)으로 문서 전체의 그림 방향(주제·배경·분위기·그림체)을 정해 두면
 모든 주문 글에 같이 들어가 그림끼리 결이 맞는다.
 
@@ -53,7 +53,7 @@ def hex_name(h):
 def load(out):
     p = out + '.images.json'
     if not os.path.exists(p):
-        sys.exit('그림 자리 목록이 없습니다: ' + p + ' (문서에 그림 자리가 없거나 아직 짓지 않았습니다)')
+        sys.exit('그림 자리 목록이 없습니다: ' + p + ' (문서에 그림 자리가 없거나 아직 만들지 않았습니다)')
     return json.load(open(p, encoding='utf8'))
 
 

@@ -6,7 +6,7 @@
     python3 tools/nudge.py out.hwpx --page 1 --mm 4 --state samples/guide.fit.json     # 상태 파일을 따로 둔 경우
 
 자동 쪽 채움(tools/autofit.py)은 렌더러의 높이로 맞춘다. 한글은 글꼴에 따라 그보다 몇 mm 짧거나 길게 나오므로,
-한글에서 쪽 아래를 보고 남은 만큼을 이 도구로 더한 뒤 다시 지어 확인한다. 늘림 자리가 있는 쪽은 간격으로, 없는 쪽은 줄 간격으로 맞춘다.
+한글에서 쪽 아래를 보고 남은 만큼을 이 도구로 더한 뒤 다시 만들어 확인한다. 늘림 자리가 있는 쪽은 간격으로, 없는 쪽은 줄 간격으로 맞춘다.
 """
 import sys, os, json, argparse
 
@@ -28,4 +28,4 @@ else:
     st['ls'][A.page] = round(old * (1 + A.mm / 250.0), 4)
     print(f'{A.page}쪽: 줄 간격 배율 {old} → {st["ls"][A.page]} (늘림 자리가 없어 줄 간격으로 맞춤)')
 json.dump(st, open(fit, 'w', encoding='utf8'))
-print('상태 파일:', fit, '→ 문서를 다시 짓고 한글에서 확인하세요.')
+print('상태 파일:', fit, '→ 문서를 다시 만들고 한글에서 확인하세요.')

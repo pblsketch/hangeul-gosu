@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""JSON 문서 설계서 → HWPX. 파이썬을 쓰지 않는 AI나 사람도 같은 엔진으로 문서를 짓게 한다.
+"""JSON 문서 설계서 → HWPX. 파이썬을 쓰지 않는 AI나 사람도 같은 엔진으로 문서를 만들게 한다.
 
-    python3 tools/build.py spec.json out.hwpx            # 짓기
-    python3 tools/build.py spec.json out.hwpx --check    # 짓고 바로 점검(tools/check_all.py --no-render)
+    python3 tools/build.py spec.json out.hwpx            # 만들기
+    python3 tools/build.py spec.json out.hwpx --check    # 만들고 바로 점검(tools/check_all.py --no-render)
     python3 tools/build.py --parts                        # 쓸 수 있는 부품과 인자 목록(docs/parts.md와 같다)
 
 설계서 꼴(자세한 것은 docs/spec.md)
@@ -109,7 +109,9 @@ def build(spec, out, base=None):
     Book = _book_cls()
     base = base or os.getcwd()
     _BASE[0] = base
-    kw = {k: spec[k] for k in ('preset', 'running_head', 'page_number') if k in spec}
+    kw = {k: spec[k] for k in ('preset', 'running_head', 'page_number', 'overrides', 'tabs') if k in spec}
+    if spec.get('theme'):
+        kw['theme'] = spec['theme'] if isinstance(spec['theme'], str) else tuple(spec['theme'])
     if spec.get('images'):
         kw['images'] = os.path.join(base, spec['images'])
     for k in ('fit_state', 'tight_state', 'toc_state'):
