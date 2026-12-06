@@ -33,7 +33,7 @@ ap.add_argument('--no-fit', action='store_true', help='쪽 채움은 건너뛴�
 ap.add_argument('--ls', default='0.84,1.24', help='줄 간격 배율 범위')
 ap.add_argument('--fs', default='0.94,1.04', help='글자 크기 배율 범위')
 ap.add_argument('--flex-from', type=float, default=1.08, help='줄 간격 배율이 여기까지 오면, 남는 높이는 제목 위와 b.flex() 자리의 간격으로 채운다')
-ap.add_argument('--flex-max', type=float, default=14.0, help='늘림 간격의 한계(mm, 무게 1당)')
+ap.add_argument('--flex-max', type=float, default=7.0, help='늘림 간격의 한계(mm, 무게 1당). 제목 위가 휑해 보이지 않게 작게 둔다: 남는 높이는 내용으로 채운다')
 A = ap.parse_args()
 OUT = os.path.abspath(A.out)
 FIT, TIGHT = OUT + '.fit.json', OUT + '.tight.json'

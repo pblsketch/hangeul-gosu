@@ -10,9 +10,9 @@
     "accent2": "#4A76B8",
     "line": "#98A8C0",
     "head_fill": "#D9E2F3",
-    "label_fill": "#FFF5D6",
+    "label_fill": "#EAF0F8",
     "tint": "#EEF2F8",
-    "plate": "#FFF7CC"
+    "plate": "#EAF0F8"
   },
   "size": {
     "body": 9.8,
@@ -66,5 +66,12 @@
   "radius": 0.0,
   "shadow": 0.0,
   "cover_art": "frame",
-  "image_style": "단정한 선 그림, 남색과 회색 두 가지 색, 흰 바탕, 글자 없음"
+  "image_style": "단정한 선 그림, 남색과 회색 두 가지 색, 흰 바탕, 글자 없음",
+  "outline_marks": [
+    "□",
+    "○",
+    "-",
+    "·"
+  ],
+  "outline_bold_top": true
 }

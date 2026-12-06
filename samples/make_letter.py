@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'engine'))
 from gosu import Book
 
 out = sys.argv[1] if len(sys.argv) > 1 else 'out/letter.hwpx'
-b = Book(preset=os.environ.get('GOSU_PRESET', 'casual'), page_number=False, fit_state=os.path.join(HERE, 'letter.fit.json'), images=os.path.join(HERE, 'images'))
+b = Book(preset=os.environ.get('GOSU_PRESET', 'casual'), page_number=False, fit_state=os.path.join(HERE, 'letter.fit.json'), tight_state=os.path.join(HERE, 'letter.tight.json'), images=os.path.join(HERE, 'images'))
 b.page(1)
 b.hero('「함께 읽는 교실」 학부모 공개의 날 안내', '2026. 12. 17.(목) 10:00, 각 학급 교실과 2층 도서실', tag='가정통신문(견본)', scene='books', issue='2026. 12. 4. 가람초등학교')
 b.para('학부모님, 안녕하십니까? 가정에 건강과 평안이 함께하기를 바랍니다.')
@@ -16,7 +16,8 @@ b.para('본교는 올해 학급 문고를 새로 갖추고, 학생들이 읽은 
        '학생들이 책을 읽고 나누는 모습을 함께 보실 수 있도록 공개의 날을 마련하였으니, 아래 내용을 살펴보시고 많이 참여해 주시기 바랍니다.')
 b.section(1, '일정과 장소')
 b.info([('calendar-days', '일시', '2026. 12. 17.(목) 10:00~11:30'), ('map-pin', '장소', '각 학급 교실, 2층 도서실'),
-        ('users', '대상', '전 학년 학부모'), ('book-open', '내용', '함께 읽는 시간 참관, 학급 문고 둘러보기, 독서 기록 전시')])
+        ('users', '대상', '전 학년 학부모'), ('book-open', '내용', '함께 읽는 시간 참관, 학급 문고 둘러보기, 독서 기록 전시'),
+        ('phone', '문의', '담임교사 또는 교무실(학교 누리집의 연락처)')])
 b.section(2, '진행 순서')
 b.steps([('맞이 10:00', '교실 입실, 안내 자료 받기'), ('참관 10:10', '함께 읽는 시간, 읽은 책 이야기'), ('둘러보기 10:50', '학급 문고, 독서 기록 전시'),
          ('나눔 11:10', '담임교사와 이야기, 의견 적기')])

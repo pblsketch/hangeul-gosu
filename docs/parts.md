@@ -1,0 +1,146 @@
+# 부품 목록
+
+`python3 tools/build.py --parts`로도 볼 수 있다. 파이썬에서는 `b.<부품>(…)`, JSON 설계서에서는 `["<부품>", 위치 인자…, {이름 인자}]`로 부른다.
+
+## 뼈대
+
+- `cover(title, subtitle='', org='', date='', tag='', art=None, scene=None)`  
+  표지. 프리셋의 cover: band(색 바탕 제목 칸) | rule(위아래 선) | card(둥근 색 판) | classic(겹선 틀) |
+- `toc(entries=None, title='차례', levels=2)`  
+  차례. 새 쪽에서 시작하고, 차례 다음 내용도 새 쪽에서 시작한다. 쪽 번호 앞은 점선으로 채운다(오른쪽 탭).
+- `page(n)`  
+  n쪽을 여기서 시작한다. 쪽 구성을 미리 정한 문서에서 쪽마다 한 번 부른다.
+- `chapter(num, title, page_break=False, lede='')`  
+  장 제목. 프리셋의 chapter: plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠) |
+- `section(num, title, page_break=False)`  
+  절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선).
+- `sub(text, page_break=False)`  
+  소제목(가. 나. …).
+- `para(text, size=None, footnote=None, prev=None, **kw)`  
+  줄글 문단(양쪽 정렬. 줄 나눔은 프리셋의 wrap: char=글자 단위, word=어절 단위). footnote를 주면 문단 끝에 각주를 단다.
+- `line(text, align='LEFT', size=None, bold=False, color=None, prev=0.0, nxt=0.0)`  
+  한 줄짜리 글(날짜, 발신 명의, 인사말처럼 줄글 문단이 아닌 것). align: LEFT | CENTER | RIGHT.
+- `bullets(items, size=None)`  
+  개조식 목록. 둘째 줄은 글 첫 글자 자리에서 시작한다(내어쓰기).
+- `outline(items, marks=None, size=None, bold_top=None, prev=None, color=None, numbers=None)`  
+  개조식 위계. items = [글 | (글, [아래 항목…]), …]. 차례로 □ ○ - · (프리셋의 outline_marks)를 단다.
+- `note(text)`  
+  참고 표시(※). 회색 작은 글이 아니라 본문 색으로 쓴다.
+- `caption(text)`  
+  
+- `references(items, size=None)`  
+  참고문헌 목록. 둘째 줄부터 들여 쓴다. 확인하지 못한 서지는 지어내지 말고 self.unsure()를 붙여 둔다.
+- `gap(h=2.0)`  
+  
+- `flex(weight=1.0, base=0.0)`  
+  늘림 자리: 쪽을 채우고 남는 높이를 여기에 나눠 넣는다(자동 쪽 채움이 값을 정한다). 발신 명의나 회신서를 쪽 아래로 밀 때,
+- `page_break()`  
+  
+- `columns(n=2, gap=6.0, line=True, balance=False)`  
+  여기서부터 n단으로 쓴다(소식지). b.columns(1)로 한 단으로 돌아간다. 단 안에서는 부품 너비가 단 너비가 된다.
+- `column_break()`  
+  다단에서 다음 내용을 다음 단(오른쪽 단) 맨 위에서 시작한다. 단마다 들어갈 내용을 정해 두면 한글과 렌더러의 모양이 같아진다.
+- `art_direction(topic, audience='', setting='', mood='', medium=None, avoid=None, people=True)`  
+  문서 전체의 그림 방향. 외부 도구로 그림을 만들 때(tools/images.py prompts) 모든 그림 주문에 같이 들어가서
+
+## 표
+
+- `table(cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6, caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None)`  
+  머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈.
+- `keyvalue(pairs, label_w=27.0, size=None)`  
+  이름 칸 | 내용 칸 표(머리행 없음).
+- `bar_table(header, rows, value_col, cols=None, max_value=None, unit='', size=None, bar_w=46.0, aligns=None, caption=None, source=None)`  
+  표 오른쪽 칸에 값 막대를 붙인다(표와 그래프를 한 번에). value_col: 막대로 그릴 값이 든 칸 번호.
+
+## 계획서·보고서
+
+- `evidence(items, title='', source='', size=None, note=None)`  
+  근거 상자: 필요성·실태의 숫자를 출처와 함께 보인다. items = [(값, 단위, 이름), …](2~4개). 값은 확인한 숫자만.
+- `summary(points, label='요약', size=None, title=None)`  
+  요약 상자: 보고서·계획서 맨 앞에 두는 핵심 메시지 3~5개. points = [(머리말, 글) | 글, …].
+- `swot(S=(), W=(), O=(), T=(), strategy=None, size=None, labels=None)`  
+  SWOT 분석(2×2) + 전략(SO·ST·WO·WT). 각 칸은 짧은 항목 2~4개.
+- `system(rows, label_w=22.0, size=None, arrows=True)`  
+  연구 체계도: 위에서 아래로 비전 → 주제 → 과제 → 세부 과제 → 기대 효과.
+- `acronym(items, size=None, node=11.0)`  
+  머리글자 모형: items = [(글자, 낱말, 설명), …](3~6개). 글자는 원 안의 글(고칠 수 있다), 원은 이음선으로 잇는다.
+- `cycle(steps, center='', size=62.0, text_size=None, side=True)`  
+  순환 도식: 원 둘레에 단계(3~6개)를 놓고 화살표로 잇는다. 모두 한글 도형(묶음)이라 글과 색을 고칠 수 있다.
+- `gantt(months, rows, task_w=58.0, cat_w=0.0, size=None, terms=None, row_h=None, note_w=0.0, caption=None)`  
+  월별 추진 일정. months = ['3', '4', …](달 이름), rows = [(추진 내용, [하는 달…]) | (분류, 추진 내용, [하는 달…]) | (…, 비고)].
+- `task(num, title, goal=None, size=None, label='연구과제', toc=True)`  
+  연구 과제 머리: 꼬리표(연구과제 n) + 과제 이름 + 목표 한 줄. 과제 이름은 체계도·검증 계획과 같은 낱말로.
+- `flow(steps, size=None, body_h=12.0)`  
+  단계 흐름: steps = [(이름, 내용), ...]. 머리는 화살 모양 도형, 아래는 내용 칸. 한 표로 만든다(칸 너비가 같아 세로선이 맞는다).
+- `org(top, children, gap=None, size=None, body_h=11.0)`  
+  조직도(2단). top='이름' 또는 (이름, 설명), children=[(이름, 설명), ...](1~5개).
+- `steps(items, style=None, size=None)`  
+  단계. items = [(이름, 글), …] (3~6개). 번호 원을 이음선으로 잇는다. 이음선은 칸 끝에서 끝까지 닿아 틈이 없다.
+- `timeline(items, style=None, when_w=24.0, size=None, art=None, art_w=52.0)`  
+  연표·일정. items = [(때, 제목, 글), …]. style: node(마디 그림) | line(칸 선: 줄 높이가 달라져도 모양이 그대로다).
+- `compare(left, right, style=None, size=None, icon='arrow-right')`  
+  앞뒤 비교. left, right = (이름, [항목, …]) 또는 (이름, 글). 가운데 화살표로 잇는다.
+- `cards(items, gap=3.0, size=None, body_h=14.0)`  
+  나란한 카드: items = [(머리, 글), ...]. 카드 사이에 빈 칸을 둔 한 표.
+- `callout(label, text, size=None)`  
+  알림 상자: 이름표 + 글. 프리셋의 callout: label(이름 칸 + 글 칸) | bar(왼쪽 굵은 선) | tint(옅은 바탕 + 색 이름표).
+
+## 숫자·그래프
+
+- `tiles(items, style=None, h=None, colors=None)`  
+  핵심 숫자 타일. items = [(값, 단위, 이름[, 덧붙임]), …] (2~5개). 숫자는 확인한 값만 넣는다.
+- `bars(items, unit='', max_value=None, label_w=34.0, bar_h=3.4, series=None, fmt='{:g}', size=None)`  
+  가로 막대 그래프. items=[(이름, 값)] 또는 [(이름, [값1, 값2])](사전·사후처럼 두세 계열). series=['사전', '사후']를 주면 범례를 단다.
+- `likert(items, labels=('매우 그렇다', '그렇다', '보통이다', '그렇지 않다', '전혀 그렇지 않다'), label_w=52.0, size=None, bar_h=5.0, positive=True)`  
+  5단계 응답 비율을 100% 누적 막대로. items = [(문항, [매우 그렇다 %, 그렇다 %, 보통 %, 그렇지 않다 %, 전혀 %]), …].
+- `prepost(items, labels=('사전', '사후'), unit='%', label_w=30.0, size=None, bar_h=3.6, fmt='{:g}', max_value=None)`  
+  사전·사후 비교 막대 + 차이. items = [(이름, 사전 값, 사후 값), …]. 값은 받은 자료의 숫자만.
+- `donuts(items, size=None, color=None)`  
+  도넛 줄. items = [(백분율, 이름[, 덧붙임]), …] (1~4개). 가운데 숫자는 칸의 글이다. 값은 확인한 것만.
+- `linechart(labels, series, names=None, h=34.0, unit='', values=True, colors=None, ymin=None, ymax=None, area=False)`  
+  선 그래프. labels: 가로 이름, series: [[값…], …], names: 계열 이름. 그림 아래에 가로 이름과 값 줄을 표로 붙인다(값은 글이라 고칠 수 있다).
+
+## 안내·소식
+
+- `hero(title, sub='', tag='', scene=None, icon=None, h=None, color=None, deco=None, style=None, issue='', art=None)`  
+  문서 머리(제호). 제목과 한 줄 설명을 문서 맨 위에 크게 놓는다.
+- `info(rows, label_w=22.0, size=None, style=None, art=None, art_w=44.0)`  
+  안내 정보(일시·장소·대상처럼 이름과 내용이 짝인 것). rows = [(아이콘 이름, 이름, 내용), …].
+- `icon_cards(items, cols=None, style=None, size=None, body_h=None)`  
+  아이콘 카드. items = [(아이콘 이름, 제목, 글), …]. cols: 한 줄에 놓을 수(기본 3, 4개면 4 또는 2).
+- `checklist(items, cols=1, icon='circle-check', size=None, color=None)`  
+  확인 목록(준비물, 유의 사항). items = [글, …]. 줄머리에 확인 표시 아이콘을 단다. cols=2면 두 단.
+- `tags(items, color=None, size=9.0, align='LEFT', fill=None)`  
+  알약 모양 이름표 줄(핵심어, 대상, 분류). 한글 도형(둥근 사각형 + 글)이라 그대로 고칠 수 있다.
+- `quote(text, by='', style=None)`  
+  인용·핵심 문장. style: mark(큰 따옴표 + 위아래 선) | bubble(옅은 둥근 판) | bar(왼쪽 굵은 선).
+- `calendar(year, month, marks=None, size=None, row_h=11.0, title=True)`  
+  달력. marks = {날짜: 글} 날짜 칸에 적을 일정. 일요일은 붉은색, 토요일은 푸른색.
+- `qr(url, title='', text='', w=24.0)`  
+  QR 코드 + 안내 글. 인쇄물에서 누리집·설문으로 이을 때.
+- `link_line(url, label='', text=None, size=None)`  
+  누리집 주소 한 줄(누르면 열리는 하이퍼링크). label: 앞에 붙는 이름(예: '누리집').
+- `cutline(text='자르는 선')`  
+  절취선: 가위 아이콘 + 점선.
+- `slip(title, fields, note='', sign='보호자', date_line=True, size=None)`  
+  회신서(참가 신청서, 동의서). fields = [(이름, 내용 또는 ''), …]. 내용이 ''이면 적을 빈칸.
+- `approval(roles=('담당', '부장', '교감', '교장'), label='결재', w=20.0, h=13.0, align='RIGHT')`  
+  결재란. 오른쪽 위에 놓는 작은 표.
+- `sign(org, date='', seal=False, size=None)`  
+  발신 명의(날짜 + 기관장). 가정통신문·공문 끝.
+- `divider(kind=None, color=None, w=None)`  
+  구분선. kind: line(가는 선) | wave | dots | zigzag(그림).
+- `spot_text(art, title, text, side='right', w=34.0, bullets=None, size=None)`  
+  삽화와 글을 나란히. art: ('spot', 아이콘 이름) | ('scene', 장면 이름) | 그림 파일 | 그림 자리 이름.
+
+## 그림
+
+- `photo(path, w, h=None, caption='', shape='round', align='CENTER', border=None, shadow=0.0, duotone=None)`  
+  사진 한 장을 다듬어 넣는다(둥근 모서리·원·그림자·두 색 톤). h를 주지 않으면 4:3.
+- `gallery(items, cols=3, h=None, shape='round', gap=3.0, caption_size=None, kind='art')`  
+  사진·삽화 여러 장을 한 줄에. items = [(파일 경로나 그림 자리 이름, 설명[, 대신할 그림]), …]. 자르는 비율은 모두 같다.
+- `photo_story(items, cols=3, img_ratio=0.66, gap=4.0, size=None, kind='art')`  
+  사진(또는 그림 자리)과 제목·설명을 짝으로. items = [(파일 경로 | 그림 자리 이름, 제목, 설명[, 대신할 그림]), …].
+- `figure(path, width, caption='')`  
+  
+

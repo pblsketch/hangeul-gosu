@@ -56,6 +56,8 @@ def check(block):
                 if len(x) < k: continue
                 mm_ = re.fullmatch(r'([\d,]+(?:\.\d+)?)\s*(%|천원|원|명|건|시간|차시)?', x[-k])
                 if mm_: vals.append(num(mm_.group(1)))
+            if m.group(2) == '%' and abs(num(m.group(1)) - 100) > 0.6:
+                continue      # 합계 줄의 비율이 100%가 아니면 줄마다 따로 낸 비율(집행률·참여율)이다: 더해서 견주지 않는다
             if len(vals) >= 2 and abs(sum(vals) - num(m.group(1))) > 0.051:
                 n_issue += 1
                 print(f'  합계가 다름: 적힌 값 {cell}, 더한 값 {sum(vals):g} | {" | ".join(r)[:60]}')
@@ -69,6 +71,8 @@ print('== 채우지 않은 자리 ==')
 n_ph = 0
 for l in lines:
     for m in re.finditer(r'○{1,}[.\d○]*|\[[^\]\n]{0,14}확인\]|\(\s*\)|_{3,}', l):
+        if m.group(0) == '○' and re.match(r'\s*$', l[:m.start()]) and re.match(r'[\s\t]', l[m.end():m.end() + 1] or ' '):
+            continue      # 줄 첫머리의 ○ 하나 + 빈칸·탭은 개조식 항목 기호다(채울 자리가 아니다)
         n_ph += 1
         print(f'  {m.group(0)} | …{l.strip()[max(0, m.start() - 18):m.end() + 14]}…')
 print(f'\n다시 볼 수치 {n_issue}곳 · 채우지 않은 자리 {n_ph}곳')

@@ -3,7 +3,7 @@
 python3 tools/check_privacy.py file.hwpx|file.txt
 
 찾는 것: 주민등록번호 꼴, 휴대전화·전화번호, 전자우편, 학년·반(번호)과 함께 적힌 이름, 생년월일, 도로명 주소 꼴.
-HWPX이면 문서에 든 그림 파일 수도 알려 준다(사진 속 얼굴·이름표, 촬영·게시 동의, 삽화·아이콘의 라이선스는 templates/asset-ledger.md에 적어 확인한다)."""
+HWPX이면 문서에 든 그림 파일 수와 찍은 곳(GPS) 정보가 남은 사진도 알려 준다(사진 속 얼굴·이름표, 촬영·게시 동의, 삽화·아이콘의 라이선스는 templates/asset-ledger.md에 적어 확인한다)."""
 import sys, re, os, subprocess, zipfile
 src = sys.argv[1]
 here = os.path.dirname(os.path.abspath(__file__))
@@ -33,9 +33,36 @@ for name, p, must in PAT:
         if len(hits) > 12: print(f'  … 그 밖에 {len(hits) - 12}곳')
         if must: nfix += len(hits)
         else: nwarn += len(hits)
+def gps_images(path):
+    """HWPX 안의 사진 가운데 위치 정보(EXIF GPS)가 남은 것의 이름."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return []
+    import io
+    out = []
+    z = zipfile.ZipFile(path)
+    for n in z.namelist():
+        if not n.startswith('BinData/') or not n.lower().endswith(('.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp')):
+            continue
+        try:
+            ex = Image.open(io.BytesIO(z.read(n))).getexif()
+            g = ex.get_ifd(0x8825) if ex else {}
+            if g and any(k in g for k in (1, 2, 3, 4)):
+                out.append(n.split('/')[-1])
+        except Exception:
+            pass
+    return out
+
+
 npic = 0
 if src.endswith('.hwpx'):
     npic = len([n for n in zipfile.ZipFile(src).namelist() if n.startswith('BinData/') and not n.endswith('/')])
     if npic: print(f'== 문서에 든 그림 {npic}개: 얼굴·이름표가 보이는 사진, 동의 여부, 삽화·아이콘의 출처와 라이선스를 확인 ==')
+    gps = gps_images(src)
+    if gps:
+        print(f'== 찍은 곳(GPS) 정보가 남은 사진 {len(gps)}개 (살펴봄): {", ".join(gps[:8])} ==')
+        print(f'  문서에는 보이지 않지만 파일을 받은 사람이 찍은 곳을 알 수 있다. 지우려면: python3 tools/strip_exif.py {src} 사본.hwpx')
+        nwarn += len(gps)
 print(f'\n반드시 지움 {nfix} · 살펴봄 {nwarn} · 그림 {npic}')
 sys.exit(1 if nfix else 0)

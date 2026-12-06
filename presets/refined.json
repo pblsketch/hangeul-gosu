@@ -67,5 +67,13 @@
   "shadow": 0.0,
   "cover_art": "frame",
   "image_style": "차분한 편집 디자인풍 평면 그림, 청록과 먹색, 넓은 여백, 글자 없음",
-  "page_num_side": ""
+  "page_num_side": "",
+  "outline_marks": [
+    "■",
+    "-",
+    "·",
+    "·"
+  ],
+  "outline_bold_top": true,
+  "outline_color": "#0B5C6B"
 }

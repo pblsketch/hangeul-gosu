@@ -29,7 +29,9 @@ print('1. 견본 짓기')
 o, rc = run(S('make_samples.py'), tmp)
 files = [os.path.join(tmp, f'sample_{p}.hwpx') for p in ('formal', 'refined', 'casual')]
 check('프리셋 견본 3종', rc == 0 and all(os.path.exists(f) for f in files), o[-300:])
-for name, script, out in (('쪽 구성 견본', 'make_paged.py', 'paged.hwpx'), ('보고서 견본(차례·그래프·조직도·각주)', 'make_report.py', 'report.hwpx'),
+for name, script, out in (('쪽 구성 견본', 'make_paged.py', 'paged.hwpx'), ('결과 보고서 견본(요약·실적·사전사후·리커트·검증 표·예산)', 'make_report.py', 'report.hwpx'),
+                          ('연구학교 계획서 견본(근거 상자·SWOT·체계도·순환도·추진 일정)', 'make_plan.py', 'plan.hwpx'),
+                          ('소식지 견본(두 단·단 나누기·하이퍼링크)', 'make_news.py', 'news.hwpx'),
                           ('가정통신문 견본', 'make_letter.py', 'letter.hwpx'), ('기능 시험 문서(각주·겹선·캡션·제목 줄 반복)', 'make_feature_test.py', 'feature.hwpx'),
                           ('행사 안내 견본(표지·제호·삽화·연표·회신서)', 'make_guide.py', 'guide.hwpx'),
                           ('양식 견본', 'make_form.py', 'form.hwpx'), ('높이 맞춤용 문서', 'make_calibration.py', 'calib.hwpx'),
@@ -46,12 +48,12 @@ for preset in ('formal', 'refined', 'casual'):
     parts.append(out)
 
 print('2. 지은 문서가 점검을 통과하는가')
-for f in parts + [os.path.join(tmp, 'guide.hwpx'), os.path.join(tmp, 'letter.hwpx'), os.path.join(tmp, 'report.hwpx')]:
+for f in parts + [os.path.join(tmp, x) for x in ('guide.hwpx', 'letter.hwpx', 'report.hwpx', 'plan.hwpx', 'news.hwpx')]:
     b = os.path.basename(f)
     o, rc = run(T('check_design.py'), f); check(f'디자인(그림 비율·해상도·칸 바탕) {b}', rc == 0 and last_num(o, '고칠 것') == 0, o[-300:])
 o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'guide.hwpx')); check('구조 guide.hwpx', o.endswith('OK'), o[-200:])
 o, rc = run(T('check_print.py'), os.path.join(tmp, 'guide.hwpx')); check('대비 guide.hwpx(그림 바탕 위 글 포함)', last_num(o, '대비 고칠 것') == 0, o[-300:])
-for f in files[:6]:
+for f in files[:8]:
     b = os.path.basename(f)
     o, rc = run(T('lint_hwpx.py'), f); check(f'구조 {b}', o.endswith('OK'), o[-200:])
     o, rc = run(T('lint_lines.py'), f, '4.0'); check(f'표 선 {b}', last_num(o, 'near-miss') == 0, o[-200:])
@@ -82,25 +84,161 @@ o, rc = run(S('make_guide.py'), gd2, env={'GOSU_IMAGES': imgdir})
 o, rc = run(T('images.py'), 'place', gd2, 'festival-day', src)
 o, rc = run(S('make_guide.py'), gd2, env={'GOSU_IMAGES': imgdir})
 o, rc = run(T('images.py'), 'list', gd2); check('받은 그림을 자리에 넣고 다시 지으면 빈 자리 3개', '빈 자리 3개' in o, o[:200])
-o, rc = run(T('images.py'), 'check', gd2); check('넣은 그림의 해상도·잘림 확인', '✓ festival-day' in o, o[-300:])
+o, rc = run(T('images.py'), 'check', gd2); check('넣은 그림의 해상도·잘림 확인', '○ festival-day' in o, o[-300:])
+pl = os.path.join(tmp, 'plan.hwpx')
+o, rc = run(T('images.py'), 'prompts', pl, '--json')
+try:
+    pj = json.loads(o)
+    ok = len(pj['items']) == 5 and all(it['aspect'] and 'Avoid:' in it['prompt'] and '학급 독서' in it['prompt'] for it in pj['items'])
+except Exception:
+    ok = False
+check('주문 글: 삽화 자리 5개, 문서 그림 방향·피할 것·Canva 비율이 들어감', ok, o[:300])
+rp = os.path.join(tmp, 'report.hwpx')
+o, rc = run(T('images.py'), 'prompts', rp, '--json')
+check('실적 사진 자리(kind=photo)는 주문 글을 만들지 않음', '"photo_slots"' in o and 'rep-open1' in json.loads(o)['photo_slots'] and
+      all(not it['name'].startswith('rep-open') for it in json.loads(o)['items']), o[:300])
+blank = os.path.join(tmp, 'p0.png'); _I.new('RGB', (1200, 800), '#FFFFFF').save(blank)
+pages = []
+for k, c in enumerate(('#2C4A6E', '#6B8FB0')):
+    f_ = os.path.join(tmp, f'p{k + 1}.png'); im_ = _I.new('RGB', (1200, 800), '#FFFFFF')
+    from PIL import ImageDraw as _D
+    _D.Draw(im_).rectangle((60, 40, 1140, 760), fill=c); _D.Draw(im_).ellipse((400, 200, 800, 600), fill='#F2B01E'); im_.save(f_); pages.append(f_)
+gimg = os.path.join(tmp, 'plan_images')
+o0, rc0 = run(S('make_plan.py'), pl, env={'GOSU_IMAGES': gimg})      # 그림 폴더를 시험용 폴더로 바꿔 짓는다(images.json의 그림 폴더가 이것이 된다)
+o, rc = run(T('images.py'), 'fetch', pl, '--order', 'plan-library,plan-shelf', blank, *pages)
+o2, rc2 = run(S('make_plan.py'), pl, env={'GOSU_IMAGES': gimg})
+o3, rc3 = run(T('images.py'), 'list', pl)
+check('여러 쪽 내려받기: 빈 쪽을 거르고 차례대로 넣은 뒤 다시 지으면 두 자리가 채워짐', rc == 0 and '■ plan-library' in o3 and '■ plan-shelf' in o3, (o + o3)[-300:])
 o, rc = run(T('check_design.py'), gd2); check('외부 그림을 넣은 문서의 디자인 점검', rc == 0, o[-300:])
+
+print('3-3. 다른 AI에서 쓰는 길(JSON 설계서, MCP 서버)')
+sj = os.path.join(tmp, 'spec_letter.hwpx')
+o, rc = run(T('build.py'), S('spec_letter.json'), sj, '--check')
+check('JSON 설계서로 짓고 점검: 고칠 것 0', rc == 0 and os.path.exists(sj) and '고칠 것 0' in o, o[-300:])
+bad = os.path.join(tmp, 'bad_spec.json'); json.dump({'blocks': [['no_such_part', 'x']]}, open(bad, 'w', encoding='utf8'))
+o, rc = run(T('build.py'), bad, os.path.join(tmp, 'bad.hwpx')); check('없는 부품은 알기 쉬운 말로 멈춤', rc != 0 and '없는 부품' in o, o[-200:])
+msgs = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2025-06-18'}}, {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+        {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
+        {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'build_document', 'arguments': {'spec': json.load(open(S('spec_letter.json'), encoding='utf8')),
+                                                                                                               'out_path': os.path.join(tmp, 'mcp', 'letter.hwpx')}}}]
+r_ = subprocess.run([sys.executable, T('mcp_server.py')], input='\n'.join(json.dumps(m, ensure_ascii=False) for m in msgs) + '\n', capture_output=True, text=True, timeout=300)
+try:
+    ans = {m['id']: m for m in (json.loads(l) for l in r_.stdout.strip().split('\n'))}
+    ok = (ans[1]['result']['serverInfo']['name'] == 'hangeul-gosu' and len(ans[2]['result']['tools']) == 8 and not ans[3]['result']['isError']
+          and os.path.exists(os.path.join(tmp, 'mcp', 'letter.hwpx')))
+except Exception:
+    ok = False
+check('MCP 서버: 초기화, 도구 8개, build_document로 짓기', ok, (r_.stdout + r_.stderr)[-300:])
+
+o, rc = run(T('extract.py'), os.path.join(tmp, 'plan.hwpx')); check('자료 읽기: hwpx 글 뽑기', '연구의 필요성' in o, o[:200])
+pdf = os.path.join(tmp, 'scan.pdf'); _I.new('RGB', (600, 800), '#FFFFFF').save(pdf)
+o, rc = run(T('extract.py'), pdf, '--no-ocr'); check('자료 읽기: 글 없는 PDF(스캔본)를 알림', '글이 없는 PDF' in o, o[:200])
+
+# 여러 형식 읽기: 오피스 파일은 최소 짜임을 손으로 만든다(시험에 python-docx 등이 필요 없게)
+import zipfile as _zf
+def _ooxml(path, parts):
+    with _zf.ZipFile(path, 'w') as z:
+        for n, x in parts.items():
+            z.writestr(n, x)
+_W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+_mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+fx = os.path.join(tmp, 'fx'); os.makedirs(fx, exist_ok=True)
+_ooxml(os.path.join(fx, 'a.docx'), {'word/document.xml': f'<w:document {_W} {_mc}><w:body>'
+    '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>운영 결과</w:t></w:r></w:p>'
+    '<w:p><w:r><w:t xml:space="preserve">참여 학생 </w:t></w:r><w:r><w:t>380명</w:t></w:r><w:del><w:r><w:delText>지운 글</w:delText></w:r></w:del></w:p>'
+    '<w:p><w:r><mc:AlternateContent><mc:Choice><w:t>글상자</w:t></mc:Choice><mc:Fallback><w:t>글상자</w:t></mc:Fallback></mc:AlternateContent></w:r></w:p>'
+    '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>구분</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>11월</w:t></w:r></w:p></w:tc></w:tr>'
+    '<w:tr><w:tc><w:p><w:r><w:t>대출</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>3,180</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>',
+    'word/styles.xml': f'<w:styles {_W}><w:style w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>'})
+o, rc = run(T('extract.py'), os.path.join(fx, 'a.docx'))
+check('자료 읽기: docx 제목·문단·표', '# 운영 결과' in o and '참여 학생 380명' in o and '▦ 대출 | 3,180' in o, o[:300])
+check('자료 읽기: docx 지운 글·대체 내용은 빼고 한 번만', '지운 글' not in o and o.count('글상자') == 1, o[:300])
+_S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+_ooxml(os.path.join(fx, 'b.xlsx'), {
+    'xl/workbook.xml': f'<workbook {_S}><sheets><sheet name="1학기" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/sharedStrings.xml': f'<sst {_S}><si><t>학년</t></si><si><r><t>비율</t></r></si></sst>',
+    'xl/styles.xml': f'<styleSheet {_S}><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="9"/><xf numFmtId="164"/><xf numFmtId="14"/><xf numFmtId="2"/></cellXfs></styleSheet>',
+    'xl/worksheets/sheet1.xml': f'<worksheet {_S}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+        '<row r="2"><c r="A2"><v>3</v></c><c r="B2" s="1"><v>0.384</v></c><c r="C2" s="2"><v>4560</v></c><c r="D2" s="3"><v>46447</v></c><c r="E2" s="4"><v>3.7333333</v></c><c r="F2"><f>B2*2</f></c></row></sheetData></worksheet>'})
+o, rc = run(T('extract.py'), os.path.join(fx, 'b.xlsx'))
+check('자료 읽기: xlsx 수치를 엑셀 표시대로(%, 쉼표, 날짜, 소수)', '▦ 3 | 38% | 4,560 | 2027. 3. 1. | 3.73' in o and '계산값이 저장되지 않은 수식 1칸' in o, o[:400])
+o, rc = run(T('extract.py'), os.path.join(fx, 'b.xlsx'), '--raw', '--json')
+try:
+    _rows = json.loads(o)['tables'][0]['rows']
+except Exception:
+    _rows = []
+check('자료 읽기: xlsx --json --raw는 저장된 값 그대로', _rows[:2] == [['학년', '비율', '', '', ''], ['3', '0.384', '4560', '46447', '3.7333333']], o[:300])
+o, rc = run(T('extract.py'), os.path.join(fx, 'b.xlsx'), '--range', 'B1:C2')
+check('자료 읽기: 필요한 범위만(--range)', '(행 2, 열 2)' in o and '▦ 38% | 4,560' in o and '학년' not in o, o[:300])
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from extract import table as _table
+check('자료 읽기: 파이썬 table()로 행 받기', _table(os.path.join(fx, 'b.xlsx'), rng='A2:C2') == [['3', '38%', '4,560']], str(_table(os.path.join(fx, 'b.xlsx'))))
+_P = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+_ooxml(os.path.join(fx, 'c.pptx'), {
+    'ppt/presentation.xml': f'<p:presentation {_P}><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>',
+    'ppt/_rels/presentation.xml.rels': '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="x" Target="slides/slide1.xml"/></Relationships>',
+    'ppt/slides/slide1.xml': f'<p:sld {_P}><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>연구 개요</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>'})
+o, rc = run(T('extract.py'), os.path.join(fx, 'c.pptx'))
+check('자료 읽기: pptx 슬라이드 글', '슬라이드 1' in o and '연구 개요' in o, o[:200])
+open(os.path.join(fx, 'd.csv'), 'wb').write('학년,학생 수\n3학년,95\n'.encode('cp949'))
+o, rc = run(T('extract.py'), os.path.join(fx, 'd.csv'))
+check('자료 읽기: 한국어 엑셀 csv(CP949)', '▦ 3학년 | 95' in o, o[:200])
+open(os.path.join(fx, 'e.html'), 'w', encoding='utf8').write('<html><head><title>안내</title><script>var x</script></head><body><h2>행사</h2><table><tr><td>장소</td><td>강당</td></tr></table></body></html>')
+o, rc = run(T('extract.py'), os.path.join(fx, 'e.html'))
+check('자료 읽기: html 제목·표, 스크립트 뺌', '## 행사' in o and '▦ 장소 | 강당' in o and 'var x' not in o, o[:200])
+open(os.path.join(fx, 'f.rtf'), 'wb').write(b"{\\rtf1\\ansi\\ansicpg949{\\fonttbl{\\f0 Batang;}}\\f0 \\'c7\\'d1\\'b1\\'db \\u54620?\\u44544?\\par}")
+o, rc = run(T('extract.py'), os.path.join(fx, 'f.rtf'))
+check('자료 읽기: rtf 한국어(CP949·유니코드)', o.strip() == '한글 한글', repr(o[:100]))
+_gz = os.path.join(fx, 'g.zip')
+with _zf.ZipFile(_gz, 'w') as z:
+    z.writestr('AAAAAAAAA.md', '# 첨부 글')
+_b = open(_gz, 'rb').read().replace(b'AAAAAAAAA.md', '공문 첨부.md'.encode('cp949'))      # 윈도 압축처럼 이름을 CP949로
+open(_gz, 'wb').write(_b)
+o, rc = run(T('extract.py'), _gz)
+check('자료 읽기: 압축 안 파일과 한국어 이름', '# 첨부 글' in o, o[:200])
+_gj = os.path.join(fx, 'h.jpg'); _ex = _I.Exif(); _ex[0x8825] = {1: 'N', 2: (37.0, 18.0, 0.0), 3: 'E', 4: (126.0, 50.0, 0.0)}
+_I.new('RGB', (64, 48), '#88AA99').save(_gj, exif=_ex.tobytes())
+o, rc = run(T('extract.py'), _gj, '--no-ocr')
+check('자료 읽기: 그림 크기와 찍은 곳 정보', '찍은 곳(GPS) 정보가 남아 있음' in o and '64×48' in o, o[:300])
+open(os.path.join(fx, 'x.cell'), 'wb').write(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1' + bytes(504))
+o, rc = run(T('extract.py'), os.path.join(fx, 'x.cell'))
+check('자료 읽기: 한셀 파일은 xlsx로 저장하라고 안내', 'xlsx' in o and '한셀' in o, o[:200])
+
+# 사진 정보 지우기: 엔진으로 넣은 사진, HWPX 안의 사진
+sys.path.insert(0, os.path.join(ROOT, 'engine'))
+from gosu import Book as _Book
+_bk = _Book('formal'); _bk.photo(_gj, 40); _ph = os.path.join(tmp, 'photo.hwpx'); _bk.save(_ph)
+o, rc = run(T('check_privacy.py'), _ph)
+check('사진 정보: 엔진으로 넣으면 찍은 곳 정보가 지워짐', '찍은 곳(GPS)' not in o, o[-300:])
+_raw = os.path.join(tmp, 'photo_raw.hwpx')
+with _zf.ZipFile(_ph) as zi, _zf.ZipFile(_raw, 'w') as zo:
+    for it in zi.infolist():
+        data = open(_gj, 'rb').read() if it.filename.startswith('BinData/') else zi.read(it.filename)      # 한글에서 사진을 그대로 넣은 것처럼
+        zo.writestr(it, data)
+o, rc = run(T('check_privacy.py'), _raw)
+check('사진 정보: 한글에서 넣은 사진의 찍은 곳 정보를 살펴볼 것으로', '찍은 곳(GPS) 정보가 남은 사진' in o and rc == 0, o[-300:])
+_clean = os.path.join(tmp, 'photo_clean.hwpx')
+o, rc = run(T('strip_exif.py'), _raw, _clean)
+o2, rc2 = run(T('check_privacy.py'), _clean)
+check('사진 정보: strip_exif로 지운 사본(화질 그대로)', '개에서 사진 정보를 지웠습니다' in o and not o.startswith('0') and '찍은 곳(GPS)' not in o2 and _zf.ZipFile(_clean).namelist()[0] == 'mimetype', o + o2[-200:])
 
 print('4. 확정 문구, 전후 목록, 인용, 양식 채우기')
 rep = os.path.join(tmp, 'report.hwpx')
 txt, _ = run(T('dumptext.py'), rep)
-para = next(l for l in txt.split('\n') if l.startswith('학급 문고를 정비하고'))
+para = next(l for l in txt.split('\n') if l.startswith('3~6학년 380명에게'))
 lock = os.path.join(tmp, 'locked.txt'); open(lock, 'w', encoding='utf8').write(para + '\n')
 o, rc = run(T('check_locked.py'), rep, lock); check('확정 문구가 그대로면 통과', rc == 0, o[-200:])
-alt = os.path.join(tmp, 'altered.txt'); open(alt, 'w', encoding='utf8').write(txt.replace('한 해 동안 운영하였다', '일 년 동안 운영하였다'))
+alt = os.path.join(tmp, 'altered.txt'); open(alt, 'w', encoding='utf8').write(txt.replace('같은 문항으로 물었다', '같은 질문으로 물었다'))
 o, rc = run(T('check_locked.py'), alt, lock); check('확정 문구가 바뀌면 잡음', rc == 1 and '바뀐 것 1' in o, o[-200:])
 base = os.path.join(tmp, 'base.txt'); open(base, 'w', encoding='utf8').write(txt)
 o, rc = run(T('difftext.py'), base, alt); check('전후 목록: 바뀐 문단 1', '바뀐 문단 1 · 새 문단 0 · 없어진 문단 0' in o, o[:200])
-o, rc = run(T('check_refs.py'), rep); check('인용: 참고문헌 2건, 확인 표시 1', '참고문헌 2건' in o and last_num(o, '확인 표시') == 1, o[-200:])
+o, rc = run(T('check_refs.py'), rep); check('인용: 참고문헌 3건, 확인 표시 1', '참고문헌 3건' in o and last_num(o, '확인 표시') == 1, o[-200:])
 o, rc = run(T('fill_form.py'), os.path.join(tmp, 'form.hwpx'), os.path.join(tmp, 'form_filled.hwpx'), S('form_data.json'))
 check('양식 채우기: 못 찾음 0', rc == 0 and '못 찾음 0종' in o, o[-200:])
 o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'form_filled.hwpx')); check('채운 양식의 구조', o.endswith('OK'), o[-200:])
 cfg = os.path.join(tmp, 'doc.json')
-json.dump({'max_pages': 4, 'locked': 'locked.txt', 'required': ['운영 목적', '참고문헌'], 'criteria': [{'name': '결과 분석', 'find': ['운영 결과', '다음 해 운영 방향']},
+json.dump({'max_pages': 10, 'locked': 'locked.txt', 'required': ['운영 개요', '참고문헌'], 'criteria': [{'name': '결과 분석', 'find': ['운영 결과', '결론과 제언']},
                                                                                               {'name': '없는 기준', 'find': ['국제 교류']}]},
           open(cfg, 'w', encoding='utf8'), ensure_ascii=False)
 o, rc = run(T('check_all.py'), rep, cfg, '--no-render')
@@ -117,7 +255,9 @@ if '--render' in sys.argv:
         check('쪽 채움: 2쪽으로 끝남', bool(re.findall(r'쪽수 2\(넓힌 판 2\)', o)) and '?' not in o.split('\n')[-2], o[-300:])
         o, rc = run(T('autofit.py'), S('make_report.py'), os.path.join(tmp, 'fit', 'report.hwpx'))
         o, rc = run(T('toc.py'), S('make_report.py'), os.path.join(tmp, 'fit', 'report.hwpx'))
-        check('차례 쪽 번호: 01장 1쪽, 02장 2쪽', bool(re.search(r'01\. 운영 요약\s+1\b', o)) and bool(re.search(r'02\. 운영 결과\s+2\b', o)), o[-400:])
+        check('차례 쪽 번호: 01장 1쪽, 02장 2쪽', bool(re.search(r'01\. 운영 요약\s+1\b', o)) and bool(re.search(r'02\. 운영 실적\s+2\b', o)), o[-400:])
+        o, rc = run(T('render.py'), os.path.join(tmp, 'plan.hwpx'), os.path.join(tmp, 'rp')); check('계획서 견본: 표지·차례 + 8쪽 = 10쪽', 'pages 10' in o, o[-200:])
+        o, rc = run(T('render.py'), os.path.join(tmp, 'news.hwpx'), os.path.join(tmp, 'rn')); check('소식지 견본: 두 단으로 2쪽(빈 쪽 없음)', 'pages 2' in o, o[-200:])
         o, rc = run(T('autofit.py'), S('make_letter.py'), os.path.join(tmp, 'fit', 'letter.hwpx'))
         check('가정통신문 쪽 채움(늘림 자리): 1쪽으로 끝남', bool(re.findall(r'쪽수 1\(넓힌 판 1\)', o)) and '?' not in o.split('\n')[-2], o[-300:])
         rd = os.path.join(tmp, 'rb')

@@ -12,6 +12,7 @@ Book에 섞여 들어가는 부품 묶음이다(gosu.Book이 이 클래스를 �
 부품마다 생김새(style)는 프리셋의 look(formal | refined | casual)을 따르고, style=로 따로 고를 수 있다.
 """
 import os, re, math, json
+from xml.sax.saxutils import escape
 from hwpx import Cell, mm, ICONS, register_icons
 import shapes as S
 from art import Art, tint, shade, mix
@@ -74,11 +75,13 @@ class Deco:
         return d.p_obj(self._pic(path, w, h, alt), pp=d.pp(align=align, line=100))
 
     # ------------------------------------------------------------------ 그림 자리(외부 그림 연결)
-    def slot(self, name, w, h, brief='', fallback=None, shape='round', r=None, focus=(0.5, 0.5)):
+    def slot(self, name, w, h, brief='', fallback=None, shape='round', r=None, focus=(0.5, 0.5), kind='art'):
         """그림 자리. images 폴더에 name.png|jpg|jpeg|webp가 있으면 그 그림을 w×h mm에 맞춰 잘라 쓰고,
         없으면 대신할 그림(fallback: ('scene', 이름) | ('spot', 아이콘) | 파일 경로 | None=자리 표시)을 쓴다.
         자리 목록은 <출력>.images.json에 적힌다: 외부 도구로 만든 그림을 그 이름으로 넣고 다시 지으면 바뀐다.
-        brief: 그 자리에 들어갈 그림을 설명하는 글(그림 생성 도구에 줄 주문)."""
+        brief: 그 자리에 들어갈 그림을 설명하는 글(그림 생성 도구에 줄 주문).
+        kind='art'(삽화: 생성 도구로 만들어도 된다) | 'photo'(실제 사진 자리: 행사·수업 실적 사진은 학교가 찍은 사진만 넣는다.
+        생성 그림을 실제 사진처럼 넣지 않는다. tools/images.py prompts는 이 자리의 주문을 만들지 않는다)."""
         found = None
         for ext in ('png', 'jpg', 'jpeg', 'webp'):
             p = os.path.join(self.image_dir, f'{name}.{ext}')
@@ -87,11 +90,13 @@ class Deco:
                 break
         rr = self.T.get('radius', 3.0) if r is None else r
         rec = {'name': name, 'w_mm': round(w, 1), 'h_mm': round(h, 1), 'min_px': [int(w / 25.4 * 200), int(h / 25.4 * 200)],
-               'brief': brief, 'style': self.T.get('image_style', ''), 'status': 'filled' if found else 'empty',
+               'brief': brief, 'style': self.T.get('image_style', ''), 'status': 'filled' if found else 'empty', 'kind': kind,
                'file': os.path.join(self.image_dir, f'{name}.png')}
         self.slots = [s for s in self.slots if s['name'] != name] + [rec]
         if found:
             return self.A.photo(found, w, h, shape=shape, r=rr, focus=focus)
+        if kind == 'photo':      # 실적 사진 자리는 꾸밈 그림으로 메우지 않고 사진 자리임을 그대로 보인다(옅은 회색 판 + 점선 + 사진기)
+            return self.A.placeholder(w, h, r=rr if shape != 'rect' else 0)
         if isinstance(fallback, str) and os.path.exists(fallback):
             return self.A.photo(fallback, w, h, shape=shape, r=rr, focus=focus)
         if isinstance(fallback, tuple) and fallback[0] == 'scene':
@@ -134,6 +139,8 @@ class Deco:
                 aw, ah = 48.0, 32.0
                 if art and os.path.exists(str(art)):
                     pic = self.A.photo(art, aw, ah, r=self.T.get('radius', 3.0))
+                elif isinstance(art, tuple):
+                    pic = self._side_art(art, aw, ah, brief=title)
                 elif art:
                     pic = self.slot(str(art), aw, ah, brief=title, fallback=('scene', scene) if scene else None)
                 else:
@@ -212,7 +219,7 @@ class Deco:
             r1 = []
             for i, it in enumerate(items):
                 ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=110), size=15, bold=True, color=C['accent'], font=F['num'],
-                          after_runs=(f'<hp:run charPrIDRef="{d.cp(9.5, C["muted"], False, None, F["body"])}"><hp:t> {it[1]}</hp:t></hp:run>' if it[1] else ''))]
+                          after_runs=(f'<hp:run charPrIDRef="{d.cp(9.5, C["muted"], False, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else ''))]
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='CENTER', line=120, keep_word=True), size=8.4, color=C['muted'], font=F['body']))
                 r1.append(Cell(ps, bfid=d.bf(b=self._ln(0.3, C['ink']), l=self._ln() if i else None), va='CENTER', margin=(1.0, 1.0, 0.8, 0.8)))
@@ -224,7 +231,7 @@ class Deco:
             top, bot = ('SOLID', 0.5, C['accent']), ('SOLID', 0.2, C['accent'])
             for i, it in enumerate(items):
                 ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=21, bold=True, color=C['accent'], font=F['num'],
-                          after_runs=(f'<hp:run charPrIDRef="{d.cp(10.0, C["muted"], False, None, F["body"])}"><hp:t> {it[1]}</hp:t></hp:run>' if it[1] else '')),
+                          after_runs=(f'<hp:run charPrIDRef="{d.cp(10.0, C["muted"], False, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')),
                       d.p(it[2], pp=d.pp(align='CENTER', line=125, prev=0.6, keep_word=True), size=9.2, bold=True, color=C['ink'], font=F['head'])]
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='CENTER', line=120, prev=0.2, keep_word=True), size=8.2, color=C['muted'], font=F['body']))
@@ -236,7 +243,7 @@ class Deco:
             if style == 'rule':
                 ps.append(d.p(it[2], pp=d.pp(align='LEFT', line=120, nxt=0.8), size=8.8, bold=True, color=C['muted'], font=F['head']))
                 ps.append(d.p(f'{it[0]}', pp=d.pp(align='LEFT', line=100), size=24, bold=True, color=C['ink'], font=F['num'],
-                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], False, None, F["body"])}"><hp:t> {it[1]}</hp:t></hp:run>' if it[1] else '')))
+                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], False, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')))
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='LEFT', line=125, prev=0.6), size=8.6, color=C['accent'], bold=True, font=F['body']))
                 cells.append(Cell(ps, bfid=d.bf(l=self._ln(0.15, C['line']) if i else None, t=('SOLID', 0.6, C['ink']), b=self._ln(0.15, C['ink'])), va='CENTER',
@@ -244,7 +251,7 @@ class Deco:
             else:
                 bg = self.A.card(ws[i], hh, fill=tint(col, 0.92), r=self.T.get('radius', 3.2), shadow=self.T.get('shadow', 0.0), pad=1.0)
                 ps.append(d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=22, bold=True, color=col, font=F['num'],
-                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], True, None, F["body"])}"><hp:t> {it[1]}</hp:t></hp:run>' if it[1] else '')))
+                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], True, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')))
                 ps.append(d.p(it[2], pp=d.pp(align='CENTER', line=125, prev=0.5, keep_word=True), size=9.2, bold=True, color=C['ink'], font=F['head']))
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='CENTER', line=120, prev=0.2, keep_word=True), size=8.2, color=C['muted'], font=F['body']))
@@ -359,8 +366,8 @@ class Deco:
         r = self.T.get('radius', 3.0)
         if isinstance(art, tuple) and art[0] in ('scene', 'spot'):
             return self._fit_art(self.A.scene(art[1], max(w, h * 1.5)) if art[0] == 'scene' else self.A.spot(art[1], max(w, h)), w, h, r, 'round')
-        if isinstance(art, tuple):
-            return self.slot(str(art[0]), w, h, brief=brief, fallback=art[1])
+        if isinstance(art, tuple):      # (자리 이름, 대신할 그림[, 그림 주문 글])
+            return self.slot(str(art[0]), w, h, brief=art[2] if len(art) > 2 else brief, fallback=art[1])
         if os.path.exists(str(art)):
             return self.A.photo(art, w, h, r=r)
         return self.slot(str(art), w, h, brief=brief)
@@ -502,16 +509,23 @@ class Deco:
         """알약 모양 이름표 줄(핵심어, 대상, 분류). 한글 도형(둥근 사각형 + 글)이라 그대로 고칠 수 있다."""
         d, C, F = self.D, self.C, self.F
         fill = (self.look == 'formal') if fill is None else fill
-        runs = ''
-        for i, x in enumerate(items):
+        lines, runs, used = [], '', 0.0
+        for i, x in enumerate(items):      # 줄 너비를 넘으면 다음 줄로(글자처럼 취급한 개체의 줄 나눔을 렌더러마다 다르게 하지 않게 직접 나눈다)
             col = color or (self.hue(i) if self.T.get('hue_cycle') else C['accent'])
             w = round(d.est_mm(x, size) + 5.6, 1)
+            if runs and used + w + 2.6 > self.W:
+                lines.append(runs)
+                runs, used = '', 0.0
             tp = d.p(x, pp=d.pp(align='CENTER', line=100), size=size, bold=True, color='#FFFFFF' if fill else col, font=F['head'])
             ob = self.G.el('rect', w, 5.6, text=tp, fill=col if fill else '#FFFFFF', line=S.NOLINE if fill else ('SOLID', 0.3, col), round_=50, margin=(0.5, 0.5, 0, 0))
-            runs += f'<hp:run charPrIDRef="{d.cp(4.0)}">{ob}<hp:t> </hp:t></hp:run>'
-        pid = d._next_pid()
-        self.add(f'<hp:p id="{pid}" paraPrIDRef="{d.pp(align=align, line=100, prev=0.0 if self._top() else 0.6, nxt=1.0)}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
-                 f'{runs}</hp:p>')
+            runs += f'<hp:run charPrIDRef="{d.cp(7.0)}">{ob}<hp:t> </hp:t></hp:run>'      # 이름표 사이 틈
+            used += w + 2.6
+        if runs:
+            lines.append(runs)
+        for k, rr in enumerate(lines):
+            pid = d._next_pid()
+            self.add(f'<hp:p id="{pid}" paraPrIDRef="{d.pp(align=align, line=100, prev=(0.0 if self._top() else 0.6) if k == 0 else 1.0, nxt=1.0 if k == len(lines) - 1 else 0)}" '
+                     f'styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">{rr}</hp:p>')
 
     # ------------------------------------------------------------------ 그래프
     def donuts(self, items, size=None, color=None):
@@ -534,7 +548,7 @@ class Deco:
         cols[-1] = round(self.W - sum(cols[:-1]), 2)
         self._obj(d.table(cols, [cells], heights=[s], grid=False), prev=1.2, nxt=1.2)
 
-    def linechart(self, labels, series, names=None, h=34.0, unit='', values=True, colors=None, ymin=None, ymax=None):
+    def linechart(self, labels, series, names=None, h=34.0, unit='', values=True, colors=None, ymin=None, ymax=None, area=False):
         """선 그래프. labels: 가로 이름, series: [[값…], …], names: 계열 이름. 그림 아래에 가로 이름과 값 줄을 표로 붙인다(값은 글이라 고칠 수 있다)."""
         d, C, F = self.D, self.C, self.F
         n = len(labels)
@@ -542,8 +556,8 @@ class Deco:
         cwid = self.W - lw
         cw = round(cwid / n, 2)
         cols = ([lw] if lw else []) + [cw] * (n - 1) + [round(cwid - cw * (n - 1), 2)]
-        colors = colors or ([C['accent'], C['accent2']] + self.P)
-        img = self.A.linechart(series, cwid, h, colors=colors, centers=True, ymin=ymin, ymax=ymax)
+        colors = colors or ([C['accent'], '#9AA3AD'] + self.P)      # 견주는 계열(지난해 등)은 회색으로 물러나게
+        img = self.A.linechart(series, cwid, h, colors=colors, centers=True, ymin=ymin, ymax=ymax, area=area)
         rows = [([Cell('', margin=(0, 0, 0, 0))] if lw else []) + [Cell([self._picp(img, cwid, h, align='LEFT')], cs=n, margin=(0, 0, 0, 0))]]
         size = self.Z['table'] - 0.2
         rows.append(([Cell(unit and f'({unit})', align='CENTER', va='CENTER', size=size - 0.6, color=C['muted'], line=110, bfid=d.bf(t=self._ln(0.3, C['ink'])))] if lw else []) +
@@ -568,8 +582,8 @@ class Deco:
         if caption:
             self.caption(caption)
 
-    def gallery(self, items, cols=3, h=None, shape='round', gap=3.0, caption_size=None):
-        """사진·삽화 여러 장을 한 줄에. items = [(파일 경로나 그림 자리 이름, 설명[, 대신할 그림]), …]. 자르는 비율은 모두 같다.
+    def gallery(self, items, cols=3, h=None, shape='round', gap=3.0, caption_size=None, kind='art'):
+        """사진·삽화 여러 장을 한 줄에. items = [(파일 | 그림 자리 이름, 캡션[, 대신할 그림[, 주문 글]]), …]. 자르는 비율은 모두 같다.
         그림 자리 이름을 주면 images 폴더에서 그 이름의 그림을 찾고, 없으면 대신할 그림(('scene', 'books') 등)이나 자리 표시를 넣는다."""
         d, C, F = self.D, self.C, self.F
         n = len(items)
@@ -587,7 +601,8 @@ class Deco:
                     c0.append(Cell('', margin=(0, 0, 0, 0))); c1.append(Cell('', margin=(0, 0, 0, 0))); continue
                 src, cap = row[i][0], row[i][1]
                 fb = row[i][2] if len(row[i]) > 2 else None      # 그림을 아직 받지 못했을 때 대신 넣을 그림: ('scene', 이름) | ('spot', 아이콘) | 파일
-                p = self.A.photo(src, cw, h, shape=shape, r=self.T.get('radius', 3.0)) if os.path.exists(str(src)) else self.slot(str(src), cw, h, brief=cap, fallback=fb)
+                brief = row[i][3] if len(row[i]) > 3 else cap      # 넷째 값: 그림 생성 도구에 줄 주문 글(없으면 캡션)
+                p = self.A.photo(src, cw, h, shape=shape, r=self.T.get('radius', 3.0)) if os.path.exists(str(src)) else self.slot(str(src), cw, h, brief=brief, fallback=fb, kind=kind)
                 c0.append(Cell([self._picp(p, cw, h, alt=cap or '사진입니다.')], margin=(0, 0, 0, 0)))
                 c1.append(Cell(cap, align='CENTER', va='TOP', size=caption_size or self.Z['table'] - 0.4, color=C['muted'], line=128, margin=(0.5, 0.5, 1.0, 0.4), font=F['body'], word=True))
             widths[-1] = round(self.W - sum(widths[:-1]), 2)
@@ -785,7 +800,8 @@ class Deco:
             ps.append(d.p(title, pp=d.pp(align='LEFT', line=128, nxt=0.8, keep_word=True), size=self.Z['body'] + 1.0, bold=True, color=C['ink'], font=F['head']))
         if text:
             ps.append(d.p(text, pp=d.pp(align='LEFT', line=142, keep_word=True), size=self.Z['table'], color=C['text'], font=F['body']))
-        ps.append(d.p(url, pp=d.pp(align='LEFT', line=130, prev=0.8), size=self.Z['table'] - 0.6, color=C['muted'], font=F['body']))
+        ps.append(d.p('', pp=d.pp(align='LEFT', line=130, prev=0.8), size=self.Z['table'] - 0.6,
+                      extra_runs=d.link_runs(url, url, size=self.Z['table'] - 0.6, color=C['muted'])))      # 누르면 열리는 주소(하이퍼링크)
         t = d.table([w + 2.0, self.W - w - 2.0], [[Cell([self._picp(img, w, w, align='LEFT', alt='QR 코드입니다.')], va='CENTER', margin=(0, 0, 0, 0)),
                                                    Cell(ps, va='CENTER', margin=(3.0, 1.0, 0.5, 0.5))]], heights=[w], grid=False)
         self._obj(t, prev=1.0, nxt=1.0)

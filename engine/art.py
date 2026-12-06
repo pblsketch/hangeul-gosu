@@ -398,7 +398,8 @@ class Art:
         b = ''
         for g in range(grid + 1):
             y = py + (h - 2 * py) * g / grid
-            b += f'<path d="M{px},{y:.2f}H{w - px}" stroke="#D5DAE1" stroke-width="0.12" {"" if g == grid else "stroke-dasharray=\"0.6 0.6\""}/>'
+            dash = '' if g == grid else 'stroke-dasharray="0.6 0.6"'
+            b += f'<path d="M{px},{y:.2f}H{w - px}" stroke="#D5DAE1" stroke-width="0.12" {dash}/>'
         for k, s in enumerate(series):
             c = (colors or self.colors)[k % len(colors or self.colors)]
             pts = [xy(i, v, len(s)) for i, v in enumerate(s)]
@@ -448,24 +449,14 @@ class Art:
         b = back + f'<g transform="translate(11.4 11.4) scale(1.05)">{self._icon_svg(name, c, stroke)}</g>'
         return self._png('ico', f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {V} {V}">{b}</svg>', size, ppmm=max(self.ppmm, 16))
 
-    def spot(self, name, size=30.0, color=None, bg=None, accent=None, seed=None, stroke=1.7):
-        """삽화 한 컷: 얼룩 바탕 + 큰 아이콘 + 작은 장식. 주제에 맞는 아이콘 이름만 고르면 된다."""
-        c = color or self.ink
-        base = bg or tint(self.col(0), 0.78)
-        ac = accent or self.col(2)
-        sd = seed if seed is not None else sum(map(ord, name))
-        rnd = random.Random(sd)
+    def spot(self, name, size=30.0, color=None, bg=None, accent=None, seed=None, stroke=1.6):
+        """아이콘 판: 옅은 둥근 사각 바탕 + 가운데 아이콘. 얼룩·색 점·반짝임 같은 기성 꾸밈은 넣지 않는다(rules/design.md 2절).
+        사진이나 장면 삽화를 아직 받지 못한 자리를 차분하게 채울 때 쓴다."""
+        c = color or self.col(0)
+        base = bg or tint(self.col(0), 0.90)
         V = 100.0
-        b = f'<path d="{_blob_path(50, 52, 37, sd, n=8, wobble=0.16)}" fill="{base}"/>'
-        b += f'<circle cx="{rnd.uniform(74, 84):.1f}" cy="{rnd.uniform(16, 24):.1f}" r="6.5" fill="{ac}"/>'
-        b += f'<circle cx="{rnd.uniform(12, 20):.1f}" cy="{rnd.uniform(70, 80):.1f}" r="4.2" fill="{self.col(1)}"/>'
-        x, y = rnd.uniform(14, 22), rnd.uniform(18, 26)      # 반짝임
-        b += f'<path d="M{x},{y - 5}v10M{x - 5},{y}h10" stroke="{self.col(0)}" stroke-width="1.8" stroke-linecap="round"/>'
-        x, y = rnd.uniform(80, 88), rnd.uniform(70, 80)
-        b += f'<path d="M{x},{y - 3.4}v6.8M{x - 3.4},{y}h6.8" stroke="{self.col(1)}" stroke-width="1.5" stroke-linecap="round"/>'
-        # 아이콘에 흰 받침을 깔아 얼룩 위에서 또렷하게
-        b += f'<g transform="translate(26.5 28.5) scale(1.96)">{self._icon_svg(name, "#FFFFFF", stroke + 2.6)}</g>'
-        b += f'<g transform="translate(26.5 28.5) scale(1.96)">{self._icon_svg(name, c, stroke)}</g>'
+        b = f'<rect x="0" y="0" width="{V}" height="{V}" rx="6" fill="{base}"/>'
+        b += f'<g transform="translate(32 32) scale(1.5)">{self._icon_svg(name, c, stroke)}</g>'
         return self._png('spot', f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {V} {V}">{b}</svg>', size)
 
     # ------------------------------------------------------------------ 장면 삽화
@@ -694,8 +685,9 @@ class Art:
         """사진 자리 표시 그림(사진을 아직 받지 못했을 때): 옅은 바탕 + 아이콘."""
         c = color or self.col(1)
         s = min(w, h) * 0.34
-        b = (f'<rect width="{w}" height="{h}" rx="{r}" fill="{tint(c, 0.86)}"/>'
-             f'<g transform="translate({(w - s) / 2:.2f} {(h - s) / 2:.2f}) scale({s / 24:.4f})">{self._icon_svg(label_icon, tint(c, 0.35), 1.6)}</g>')
+        s = min(w, h) * 0.22
+        b = (f'<rect x="0.3" y="0.3" width="{w - 0.6}" height="{h - 0.6}" rx="{r}" fill="#F3F4F6" stroke="#C9CDD2" stroke-width="0.35" stroke-dasharray="1.6 1.2"/>'
+             f'<g transform="translate({(w - s) / 2:.2f} {(h - s) / 2:.2f}) scale({s / 24:.4f})">{self._icon_svg("camera", "#9AA3AD", 1.4)}</g>')
         return self._png('ph', self._svg(w, h, b), w, matte='#FFFFFF')
 
     # ------------------------------------------------------------------ QR

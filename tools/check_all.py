@@ -86,6 +86,14 @@ add('인쇄: 작은 글자·흑백 겹침·목록 밖 글꼴', warn=(1 if num(o,
 # 9. 개인정보
 o, rc = run('check_privacy.py', src)
 add('개인정보 흔적', fix=num(o, '반드시 지움'), warn=num(o, '살펴봄'), note=f'그림 {num(o, "그림")}개: 동의·라이선스 확인' if num(o, '그림') else '')
+# 9-2. 그림 자리: 비어 있는 실적 사진 자리(학교가 찍은 사진을 넣어야 할 곳)와 비어 있는 삽화 자리
+ij = src + '.images.json'
+if os.path.exists(ij):
+    sl = json.load(open(ij, encoding='utf8')).get('slots', [])
+    ph = [s['name'] for s in sl if s.get('kind') == 'photo' and s['status'] != 'filled']
+    art_ = [s['name'] for s in sl if s.get('kind') != 'photo' and s['status'] != 'filled']
+    add('그림 자리', warn=len(ph), note=(f'사진 자리 {len(ph)}곳 빔(학교 사진을 넣는다)' if ph else '') + (f' · 삽화 자리 {len(art_)}곳은 대신할 그림' if art_ else ''))
+    log.append('##### 그림 자리\n' + '\n'.join(f'  {"사진" if s.get("kind") == "photo" else "삽화"} {s["status"]} {s["name"]}' for s in sl) + '\n')
 # 10. 꼭 있어야 할 것, 심사 기준
 if cfg.get('required'):
     miss = [x for x in cfg['required'] if re.sub(r'\s', '', x) not in flat]

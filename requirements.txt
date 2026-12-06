@@ -3,3 +3,6 @@ lxml
 resvg-py
 qrcode
 numpy
+olefile
+pypdf
+xlrd

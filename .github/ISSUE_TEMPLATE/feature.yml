@@ -1,0 +1,16 @@
+name: 기능 제안
+description: 새 부품, 새 문서 갈래, 점검 규칙, 외부 도구 연결을 제안합니다.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 어떤 문서를 만들 때 필요한가요?
+      description: 문서 갈래(계획서, 보고서, 가정통신문, 공문 등)와 쓰는 자리를 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 참고할 모습
+      description: 공개된 문서의 쪽 그림이나 손그림을 붙여 주세요. 다른 기관 문서를 올릴 때는 공개 자료인지 확인해 주세요.

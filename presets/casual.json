@@ -68,5 +68,14 @@
   "shadow": 0.0,
   "cover_art": "field",
   "image_style": "색연필과 수채 물감으로 그린 듯한 따뜻한 손그림 삽화, 초록과 주황 위주의 차분한 색, 흰 바탕, 글자 없음",
-  "page_num_side": ""
+  "page_num_side": "",
+  "outline_marks": [
+    "●",
+    "○",
+    "-",
+    "·"
+  ],
+  "outline_bold_top": true,
+  "outline_color": "#1E7A5A",
+  "wrap": "word"
 }

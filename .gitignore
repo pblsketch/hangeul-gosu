@@ -18,3 +18,8 @@ tools/rhwp_www/doc.hwpx
 .DS_Store
 !samples/*.fit.json
 !samples/*.toc.json
+!samples/*.tight.json
+# 외부 도구로 만든 그림은 싣지 않는다(이용 조건이 도구마다 다르다)
+samples/images/
+/images/
+dist/

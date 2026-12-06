@@ -8,7 +8,8 @@ from gosu import Book
 
 out = sys.argv[1] if len(sys.argv) > 1 else 'out/paged.hwpx'
 b = Book(preset=os.environ.get('GOSU_PRESET', 'formal'), running_head='2027 독서교육 선도학교 운영 계획서(견본)',
-         fit_state=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'paged.fit.json'))      # 쪽 채움 결과(tools/autofit.py가 만든 것)
+         fit_state=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'paged.fit.json'),
+         tight_state=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'paged.tight.json'))      # 쪽 채움 결과(tools/autofit.py가 만든 것)
 
 b.page(1)
 b.chapter('Ⅰ', '운영의 개요')
@@ -60,7 +61,7 @@ b.table([20, 80, 80], ['시기', '추진 내용', '산출물'],
                                            (10, '수업 공개', '수업 영상'), (11, '독서 기록 결과 분석', '분석 자료'), (12, '사례집 제작, 관내 공유', '수업 사례집')]],
         row_h=7.4)
 b.section(3, '예산 계획(견본)')
-b.table([40, 100, 40], ['항목', '내용', '금액(천원)'],
+b.table([40, 100, 40], ['항목', '내용', '금액(천 원)'],
         [['도서 구입', '학년별 학급 문고 도서, 교과 연계 도서', '3,000'], ['자료 제작', '독서 기록장, 수업 자료', '800'],
          ['연수·협의', '교사 연수 강사비, 협의회 운영', '700'], ['공유', '수업 사례집 제작, 수업 공개', '500'], ['계', '', '5,000']],
         aligns=['CENTER', 'LEFT', 'CENTER'])

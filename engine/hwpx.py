@@ -16,7 +16,7 @@
     ⇢                  오른쪽 탭 + 점선 채움(차례의 쪽 번호 앞)
     ↵                  강제 줄 바꿈,  U+00A0 묶음 빈칸
 """
-import os, re, zipfile, shutil, copy
+import os, re, io, zipfile, shutil, copy
 import hashlib as _hashlib
 from xml.sax.saxutils import escape
 from PIL import Image
@@ -63,6 +63,102 @@ def register_badges(colors, light=None):
     LIGHT.update(light or {})
 
 
+
+def _jpeg_drop_meta(data, keep_app1=None):
+    """JPEG에서 사진 정보 덩이(APP1 Exif·XMP, APP13 IPTC)만 떼어 낸다. 그림 자료는 다시 압축하지 않는다.
+    keep_app1: 대신 넣을 APP1 내용(방향 정보만 남길 때). 짜임이 낯설면 None."""
+    if data[:2] != b'\xff\xd8':
+        return None
+    out, i, n, put = [b'\xff\xd8'], 2, len(data), False
+    while i + 4 <= n:
+        if data[i] != 0xFF:
+            return None
+        m = data[i + 1]
+        if m == 0xFF:
+            i += 1
+            continue
+        if m == 0xDA or m == 0xD9:          # 그림 자료 시작: 나머지는 그대로
+            if keep_app1 and not put:
+                out.append(b'\xff\xe1' + (len(keep_app1) + 2).to_bytes(2, 'big') + keep_app1)
+            out.append(data[i:])
+            return b''.join(out)
+        if 0xD0 <= m <= 0xD7 or m == 0x01:
+            out.append(data[i:i + 2])
+            i += 2
+            continue
+        size = int.from_bytes(data[i + 2:i + 4], 'big')
+        seg = data[i:i + 2 + size]
+        body = seg[4:]
+        meta = (m == 0xE1 and (body.startswith(b'Exif') or body.startswith(b'http://ns.adobe.com/xap'))) or m == 0xED
+        if not meta:
+            out.append(seg)
+        i += 2 + size
+    return None
+
+
+def _png_drop_meta(data):
+    """PNG에서 사진 정보 덩이(eXIf, 글 덩이의 Exif·XMP)만 떼어 낸다."""
+    if data[:8] != b'\x89PNG\r\n\x1a\n':
+        return None
+    out, i = [data[:8]], 8
+    while i + 8 <= len(data):
+        ln = int.from_bytes(data[i:i + 4], 'big')
+        typ = data[i + 4:i + 8]
+        chunk = data[i:i + 12 + ln]
+        body = data[i + 8:i + 8 + ln]
+        drop = typ == b'eXIf' or (typ in (b'tEXt', b'zTXt', b'iTXt') and (body.startswith(b'Raw profile type exif') or body.startswith(b'XML:com.adobe.xmp')))
+        if not drop:
+            out.append(chunk)
+        i += 12 + ln
+        if typ == b'IEND':
+            break
+    return b''.join(out)
+
+
+def drop_meta(data, keep_orientation=False):
+    """그림 파일(bytes)에서 사진 정보(위치·기기·날짜)를 다시 압축하지 않고 지운다. 지울 것이 없거나 모르는 짜임이면 None."""
+    if data[:2] == b'\xff\xd8':
+        keep = None
+        if keep_orientation:
+            try:
+                im = Image.open(io.BytesIO(data))
+                o = im.getexif().get(0x0112, 1)
+                if o not in (1, None):
+                    ex = Image.Exif()
+                    ex[0x0112] = o
+                    keep = ex.tobytes()
+            except Exception:
+                pass
+        out = _jpeg_drop_meta(data, keep)
+    elif data[:8] == b'\x89PNG\r\n\x1a\n':
+        out = _png_drop_meta(data)
+    else:
+        return None
+    return out if out is not None and out != data else None
+
+
+def put_image(src, dst):
+    """그림을 문서에 넣을 때 사진 정보(EXIF: 위치·기기·날짜)를 지운다. 읽는 사람에게 보이지 않는 정보라 지워도 잃는 것이 없다.
+    휴대전화 세로 사진처럼 방향 정보가 있으면 그림을 실제로 돌려 다시 저장하고, 아니면 다시 압축하지 않고 정보 덩이만 뗀다."""
+    try:
+        data = open(src, 'rb').read()
+        im = Image.open(io.BytesIO(data))
+        if im.format == 'JPEG' and im.getexif().get(0x0112, 1) not in (1, None):
+            from PIL import ImageOps
+            icc = im.info.get('icc_profile')
+            out = ImageOps.exif_transpose(im)
+            if out.mode not in ('RGB', 'L', 'CMYK'):
+                out = out.convert('RGB')
+            out.save(dst, 'JPEG', quality=95, **({'icc_profile': icc} if icc else {}))
+            return
+        clean = drop_meta(data)
+        if clean:
+            open(dst, 'wb').write(clean)
+            return
+    except Exception:
+        pass
+    shutil.copy(src, dst)
+
 class Doc:
     def __init__(self, template_dir, base_font='고딕', base_size=10.0):
         self.tdir = template_dir
@@ -101,7 +197,7 @@ class Doc:
         return fid
 
     # ------------------------------------------------------------------ 서식
-    def cp(self, size=None, color='#222222', bold=False, shade=None, font=None, ratio=100, spacing=0, border=None):
+    def cp(self, size=None, color='#222222', bold=False, shade=None, font=None, ratio=100, spacing=0, border=None, underline=False):
         size = self.base_size if size is None else size
         size = round(size * getattr(self, 'fscale', 1.0), 1)   # 쪽별 글자 크기 배율
         font = self.base_font if font is None else font
@@ -113,7 +209,7 @@ class Doc:
             bold = False
         spacing = max(spacing + getattr(self, 'base_spacing', 0), -15)   # 문서 전체 자간(살짝 좁게)
         ratio = int(round(ratio * getattr(self, 'rscale', 1.0) * getattr(self, 'rstress', 1.0)))            # 쪽별 장평(좁은 쪽은 글자 크기 대신 장평으로 맞춘다)
-        key = (size, color, bold, shade, font, ratio, spacing, border)
+        key = (size, color, bold, shade, font, ratio, spacing, border, underline)
         if key in self.cp_ids:
             return self.cp_ids[key]
         i = self.next_cp
@@ -128,8 +224,9 @@ class Doc:
         x = (f'<hh:charPr id="{i}" height="{int(round(size * 100))}" textColor="{color}" shadeColor="{shade or "none"}" '
              f'useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="{bfid}">'
              f'<hh:fontRef {f}/><hh:ratio {r}/><hh:spacing {sp}/><hh:relSz {z}/><hh:offset {o}/>'
-             + ('<hh:bold/>' if bold else '') +
-             '<hh:underline type="NONE" shape="SOLID" color="#000000"/><hh:strikeout shape="NONE" color="#000000"/>'
+             + ('<hh:bold/>' if bold else '')
+             + (f'<hh:underline type="BOTTOM" shape="SOLID" color="{color}"/>' if underline else '<hh:underline type="NONE" shape="SOLID" color="#000000"/>') +
+             '<hh:strikeout shape="NONE" color="#000000"/>'
              '<hh:outline type="NONE"/><hh:shadow type="NONE" color="#C0C0C0" offsetX="10" offsetY="10"/></hh:charPr>')
         self.cp_xml.append(x)
         self.cp_ids[key] = i
@@ -205,7 +302,7 @@ class Doc:
         self.images.append((item, path, os.path.splitext(path)[1].lower().lstrip('.')))
         return item
 
-    def bf(self, fill=None, l=None, r=None, t=None, b=None, all=None, img=None, img_mode='TOTAL', grad=None):
+    def bf(self, fill=None, l=None, r=None, t=None, b=None, all=None, img=None, img_mode='TOTAL', grad=None, diag=None):
         """테두리: (종류, 굵기mm, 색) 튜플. 종류 SOLID/DASH/DOT/DOUBLE_SLIM/NONE.
         fill: 바탕색. img: 바탕 그림 파일(칸 크기에 맞춰 늘인다. img_mode='TILE'이면 바둑판). grad: (색1, 색2, 각도) 그러데이션."""
         if all is not None:
@@ -214,7 +311,7 @@ class Doc:
         def norm(x):
             return x if x else ('NONE', 0.1, '#000000')
         sides = tuple(norm(x) for x in (l, r, t, b))
-        key = (fill, sides) if not (img or grad) else (fill, sides, img, img_mode, grad)
+        key = (fill, sides) if not (img or grad or diag) else (fill, sides, img, img_mode, grad, diag)
         if key in self.bf_ids:
             return self.bf_ids[key]
         i = self.next_bf
@@ -230,9 +327,12 @@ class Doc:
         else:
             fx = (f'<hc:fillBrush><hc:winBrush faceColor="{fill}" hatchColor="#999999" alpha="0"/></hc:fillBrush>'
                   if fill else '')
+        sl = 'CENTER' if diag == '/' else 'NONE'
+        bsl = 'CENTER' if diag == chr(92) else 'NONE'      # chr(92) = 역빗금(파이썬 3.11 이하는 f-string 안에 역빗금을 못 쓴다)
         x = (f'<hh:borderFill id="{i}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">'
-             f'<hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>'
-             f'{bx}<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>{fx}</hh:borderFill>')
+             f'<hh:slash type="{sl}" Crooked="0" isCounter="0"/>'
+             f'<hh:backSlash type="{bsl}" Crooked="0" isCounter="0"/>'
+             f'{bx}<hh:diagonal type="SOLID" width="{sides[3][1] if diag else 0.1} mm" color="{sides[3][2] if diag else "#000000"}"/>{fx}</hh:borderFill>')
         self.bf_xml.append(x)
         self.bf_ids[key] = i
         return i
@@ -508,6 +608,26 @@ class Doc:
                 f'<hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/></hp:autoNum></hp:ctrl></hp:run>'
                 f'{body}</hp:p></hp:subList></hp:footNote></hp:ctrl></hp:run>')
 
+    def colpr(self, n=1, gap_mm=6.0, line=None, balance=False):
+        """다단 설정 run XML. n=1이면 한 단으로 돌아간다. line=(종류, 굵기mm, 색)이면 단 사이에 선을 긋는다."""
+        ln = (f'<hp:colLine type="{line[0]}" width="{line[1]} mm" color="{line[2]}"/>' if (line and n > 1) else '')
+        return (f'<hp:run charPrIDRef="{self.cp(1.0)}"><hp:ctrl><hp:colPr id="" type="{"BALANCED_NEWSPAPER" if (n > 1 and balance) else "NEWSPAPER"}" layout="LEFT" colCount="{n}" sameSz="1" '
+                f'sameGap="{mm(gap_mm) if n > 1 else 0}">{ln}</hp:colPr></hp:ctrl></hp:run>')
+
+    def link_runs(self, text, url, size=None, color='#1F4E9E', underline=True):
+        """하이퍼링크 run XML(한글의 '하이퍼링크' 필드). 글을 누르면 url이 열린다."""
+        fid = self._next_oid() + 900000
+        esc = escape(url)
+        cmd = escape(url.replace('\\', '\\\\').replace(':', '\\:').replace(';', '\\;')) + ';1;0;0;'      # 한글 하이퍼링크 명령 문자열: 역빗금·쌍점·쌍반점을 역빗금으로 지운다
+        begin = (f'<hp:run charPrIDRef="{self.cp(size)}"><hp:ctrl><hp:fieldBegin id="{fid}" type="HYPERLINK" name="" editable="0" dirty="1" zorder="-1" fieldid="{fid}">'
+                 f'<hp:parameters cnt="6" name=""><hp:integerParam name="Prop">0</hp:integerParam><hp:stringParam name="Command">{cmd}</hp:stringParam>'
+                 f'<hp:stringParam name="Path">{esc}</hp:stringParam><hp:stringParam name="Category">HWPHYPERLINK_TYPE_URL</hp:stringParam>'
+                 f'<hp:stringParam name="TargetType">HWPHYPERLINK_TARGET_BOOKMARK</hp:stringParam><hp:stringParam name="DocOpenType">HWPHYPERLINK_JUMP_CURRENTTAB</hp:stringParam>'
+                 f'</hp:parameters></hp:fieldBegin></hp:ctrl></hp:run>')
+        body = f'<hp:run charPrIDRef="{self.cp(size, color, underline=underline)}"><hp:t>{escape(text)}</hp:t></hp:run>'
+        end = f'<hp:run charPrIDRef="{self.cp(size)}"><hp:ctrl><hp:fieldEnd beginIDRef="{fid}" fieldid="{fid}"/></hp:ctrl><hp:t/></hp:run>'
+        return begin + body + end
+
     def p_obj(self, obj_xml, pp=None, page_break=False, before='', after=''):
         """표·그림 같은 개체를 담은 문단."""
         pp = pp if pp is not None else self.pp(align='LEFT', line=100)
@@ -555,15 +675,21 @@ class Doc:
     def float_pos(float_):
         """떠 있는 개체의 자리 XML. float_ = {'x': mm, 'y': mm, 'rel': 'PAPER'|'PAGE'|'PARA', 'wrap': 'BEHIND_TEXT'|'IN_FRONT_OF_TEXT'|'TOP_AND_BOTTOM'}"""
         rel = float_.get('rel', 'PAPER')
-        hrel = 'PARA' if rel == 'PARA' else rel
-        return (f'<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="{rel}" horzRelTo="{hrel}" '
-                f'vertAlign="TOP" horzAlign="LEFT" vertOffset="{mm(float_.get("y", 0))}" horzOffset="{mm(float_.get("x", 0))}"/>')
+        hrel = float_.get('hrel', 'COLUMN' if rel == 'PARA' else rel)
+        flow = 1 if rel == 'PARA' else 0
+        return (f'<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="{flow}" allowOverlap="{0 if flow else 1}" holdAnchorAndSO="0" vertRelTo="{rel}" horzRelTo="{hrel}" '
+                f'vertAlign="TOP" horzAlign="{float_.get("align", "LEFT")}" vertOffset="{mm(float_.get("y", 0))}" horzOffset="{mm(float_.get("x", 0))}"/>')
 
     def pic(self, path, w_mm, h_mm=None, treat_as_char=True, float_=None, alt='그림입니다.'):
         """그림. float_를 주면 글자처럼 취급하지 않고 그 자리에 띄운다(표지 바탕, 쪽 장식): {'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}"""
         if os.path.exists(path):
             im = Image.open(path)
             pw, ph = im.size
+            try:
+                if im.getexif().get(0x0112, 1) in (5, 6, 7, 8):      # 휴대전화 세로 사진: 저장할 때 돌려 넣으므로 가로세로를 바꿔 잰다
+                    pw, ph = ph, pw
+            except Exception:
+                pass
         else:
             assert h_mm is not None, path
             pw, ph = int(w_mm * 16), int(h_mm * 16)
@@ -572,6 +698,7 @@ class Doc:
         item = self.img_item(path)
         W, H = mm(w_mm), mm(h_mm)
         wrap = float_.get('wrap', 'BEHIND_TEXT') if float_ else 'TOP_AND_BOTTOM'
+        om = [mm(v) for v in (float_.get('margin', (0, 0, 0, 0)) if float_ else (0, 0, 0, 0))]
         pos = self.float_pos(float_) if float_ else (
             f'<hp:pos treatAsChar="{1 if treat_as_char else 0}" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
             f'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>')
@@ -589,7 +716,7 @@ class Doc:
                 f'<hp:imgDim dimwidth="{dw}" dimheight="{dh}"/><hp:effects/>'
                 f'<hp:sz width="{W}" widthRelTo="ABSOLUTE" height="{H}" heightRelTo="ABSOLUTE" protect="0"/>'
                 f'{pos}'
-                f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>{escape(alt)}</hp:shapeComment></hp:pic>')
+                f'<hp:outMargin left="{om[0]}" right="{om[1]}" top="{om[2]}" bottom="{om[3]}"/><hp:shapeComment>{escape(alt)}</hp:shapeComment></hp:pic>')
 
     # ------------------------------------------------------------------ 표
     GRID = ('SOLID', 0.15, '#000000')
@@ -693,7 +820,11 @@ class Doc:
 
     def _table_xml(self, cols, rows, heights=None, margin=(1.8, 1.8, 1.0, 1.0), out_margin=0.0, repeat_header=False,
                    page_break='CELL', grid=None, caption=None, caption_side='TOP', flow=False):
-        self._hdr_row = bool(repeat_header)      # 제목 줄 반복: 첫 행 칸에 header="1"을 준다(표가 쪽을 넘으면 한글이 첫 행을 다시 그린다)
+        # 제목 줄 반복: 머리 행 칸에 header="1"을 준다(표가 쪽을 넘으면 한글이 머리 행을 다시 그린다). 숫자를 주면 그만큼의 행이 머리다
+        self._hdr_row = int(repeat_header) if not isinstance(repeat_header, bool) else (1 if repeat_header else 0)
+        bad = [k for k, c in enumerate(cols) if c <= 0.5]
+        if bad:
+            raise ValueError(f'표 열 너비가 0이거나 음수입니다(열 {bad}, 너비 {[round(cols[k], 1) for k in bad]}mm). 쪽이나 단이 좁으면 부품의 고정 너비를 줄이세요')
         cap = ''
         if caption:      # 표 캡션 개체(한글의 '캡션 넣기'와 같은 구조). caption은 문단 XML
             cap = (f'<hp:caption side="{caption_side}" fullSz="0" width="{mm(30)}" gap="{mm(1.5)}" lastWidth="{mm(sum(cols))}">'
@@ -742,6 +873,9 @@ class Doc:
                 tcs.append(self._tc(cell, ci, ri, w, h, margin))
                 ci += cs
             trs.append('<hp:tr>' + ''.join(tcs) + '</hp:tr>')
+        holes = [(r, c) for r in range(nrow) for c in range(ncol) if not occ[r][c]]
+        if holes:      # 빈 칸: 한글이 표를 깨뜨려 보이거나 열지 못한다
+            raise ValueError(f'표에 채우지 않은 칸이 있습니다(행, 열): {holes[:6]}. 행마다 칸 수와 합치기(cs, rs)를 확인하세요')
         W = mm(sum(cols))
         H = mm(sum(heights))
         oid = self._next_oid()
@@ -763,7 +897,7 @@ class Doc:
             m = (m[0], m[1], round(m[2] * ls, 2), round(m[3] * ls, 2))
         inner = self.cell_content(cell, w - m[0] - m[1])
         bfid = cell.bfid if cell.bfid is not None else self.bf_none
-        hdr = 1 if (getattr(self, '_hdr_row', False) and ri == 0) else 0
+        hdr = 1 if ri < getattr(self, '_hdr_row', 0) else 0
         return (f'<hp:tc name="" header="{hdr}" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="{bfid}">'
                 f'<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="{cell.va}" linkListIDRef="0" '
                 f'linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">{inner}</hp:subList>'
@@ -845,7 +979,7 @@ class Doc:
         # 그림
         items = []
         for item, path, ext in self.images:
-            shutil.copy(path, os.path.join(bd, f'{item}.{ext}'))
+            put_image(path, os.path.join(bd, f'{item}.{ext}'))
             items.append(f'<opf:item id="{item}" href="BinData/{item}.{ext}" media-type="image/{"jpeg" if ext in ("jpg", "jpeg") else ext}" isEmbeded="1"/>')
         hpf_path = os.path.join(work, 'Contents/content.hpf')
         hpf = open(hpf_path, encoding='utf-8').read()

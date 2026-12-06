@@ -66,6 +66,8 @@ def walk(texts, titles, start):
         q, at = p, pos
         while q < len(texts):
             k = texts[q].find(t, at)
+            if k < 0 and q == p and at:      # 같은 쪽 안에서는 글 순서가 그림 순서와 다를 수 있다(도형으로 그린 장 제목 등)
+                k = texts[q].find(t)
             if k >= 0:
                 p, pos = q, k + len(t); res.append(q); break
             q += 1; at = 0

@@ -13,16 +13,25 @@ description: 한글(HWPX) 계획서·보고서·가정통신문·소식지·행�
 1. **요구 조건을 받는다.** 문서 유형, 쪽수 제한, 정해진 목차·양식, 심사 기준, 글꼴·여백 제한, 제출 형식. 받은 조건은 `templates/doc.json`에 옮겨 적는다. 정해 주지 않은 것은 `refs/doc-profiles.md`의 기본값을 쓰고 무엇을 가정했는지 말한다.
 2. **문서의 방향과 말투를 정한다.** 누가 읽는가, 무엇을 설득하는가, 어떤 인상이어야 하는가. 그에 맞춰 프리셋을 고른다: `formal`(계획서·공문서형), `refined`(정책·연간 보고서), `casual`(가정통신문·소식지·행사 안내). 세 프리셋은 색만 다른 것이 아니라 글꼴, 표지, 제목, 표, 숫자 줄, 인용의 생김새가 모두 다르다. 디자인 판단은 `rules/design.md`를 따른다(색 띠 카드·그림자·무지개 색·광고 문구 투를 쓰지 않는다).
 3. **근거와 용어를 먼저 정리한다.** 근거 대장(`templates/evidence-ledger.md`), 용어 근거표(`templates/terms-table.md`), 심사 기준 대응표(`templates/criteria-map.md`)를 만든다. 수치는 받은 자료에 있는 것만 쓴다. 없는 수치는 `b.unsure('○○')`로 빨갛게 남긴다. 지어내지 않는다.
-4. **구성안을 쪽 단위로 짠다.** 쪽마다 무엇이 들어가는지, 어디서 쪽이 바뀌는지 먼저 정한다(`rules/layout.md`).
+4. **구성안을 쪽 단위로 짠다.** 쪽마다 무엇이 들어가는지, 어디서 쪽이 바뀌는지 먼저 정한다(`rules/layout.md`). 갈래별 짜임과 쪽마다 형식을 섞는 기준은 `rules/content.md`를 따른다: 한 쪽에 형식 두 가지 이상(서술 + 표, 개조식 + 도식, 표 + 그래프, 사진 + 설명), 쪽마다 눈이 먼저 가는 것 하나, 그래프·표 뒤에는 해석 한두 줄.
 5. **내용 파일과 조판 코드를 나눠 쓴다.** 글은 내용 파일에, 조판은 `Book` 부품 호출로. 합의·확정된 문구는 `locked.txt`에 적어 두고 바꾸지 않는다.
-6. **쪽을 아래까지 채우고 그림을 넣는다.** 쪽 구성을 정한 문서는 쪽마다 `b.page(n)`을 부르고 `tools/autofit.py`로 쪽을 채운다. 쪽 아래나 옆에 빈 자리가 남으면(`tools/check_blank.py`) 관련 그림·핵심 숫자·인용·확인 목록으로 메운다. 그림은 사용자가 준 것 → 연결된 이미지 생성 도구로 만든 것 → 내장 삽화 차례로 쓴다(아래 '그림').
+6. **쪽을 아래까지 채우고 그림을 넣는다.** 쪽 구성을 정한 문서는 쪽마다 `b.page(n)`을 부르고 `tools/autofit.py`로 쪽을 채운다. 쪽 아래나 옆에 빈 자리가 남으면(`tools/check_blank.py`) 간격으로 벌리지 말고 그 문서 갈래에 실제로 들어가는 내용(근거 상자, 시사점, 성과 지표, 일반화 계획, 사례 사진, 운영 예시 표)으로 메운다. 그림은 사용자가 준 것 → 연결된 이미지 생성 도구로 만든 것(문서의 그림 방향에 맞춰, 아래 '그림') → 내장 삽화 차례로 쓴다.
 7. **점검한다.** `python3 tools/check_all.py out.hwpx doc.json`. '고칠 것'이 0이 될 때까지 고치고, '살펴볼 것'은 하나씩 판단한다.
 8. **한글에서 확인한다.** 렌더러로 본 것은 확인이 아니다. 한글에서 열어 쪽수, 쪽이 시작하는 자리, 줄 나눔을 본다(`refs/hangul-check.md`).
 9. **전달한다.** 파일, 고친 곳 전후 목록(`tools/difftext.py`), 사람이 정해야 할 것과 채워야 할 것을 `templates/handoff.md` 꼴로 함께 준다.
 
 받은 양식에 내용만 채우는 일은 1 → 3 → `tools/fill_form.py` → 7 → 8 → 9로 간다.
+받은 자료는 `python3 tools/extract.py 자료`로 읽는다(폴더·zip을 주면 안의 파일을 모두). 한글(hwp·hwpx), PDF, 워드·엑셀·파워포인트(docx·xlsx·pptx, 오픈오피스 포함), csv, md, txt, html, rtf, json, 그림을 읽고, 옛 형식(doc·xls·ppt)은 리브레오피스가 있으면 읽는다(`--formats`로 목록).
+- **수치는 원자료에서 그대로 가져오고, 표 모양은 문서에 맞게 다시 짠다.** 필요한 범위만 꺼내(`--sheet 1학기 --range B2:F14`, 파이썬은 `from extract import table`) `b.table()`에 넘긴다. 값만 한글의 일반 표로 들어가므로 한글에서 고치기 쉽고, 엑셀 수식은 따라오지 않는다. 시트를 통째로 옮기지 않는다(`rules/content.md` '엑셀·csv에서 가져온 표'). 엑셀 수치는 엑셀 화면에 보이는 모양(소수 자리, 쉼표, %)으로 읽히고, 날짜는 '2027. 3. 1.'로 바뀐다. 저장된 값 그대로가 필요하면 `--raw`.
+- 그림 속 글자는 AI가 그림을 직접 보고 읽는다(tesseract와 한국어 데이터가 있으면 글자 인식 결과도 붙지만 틀릴 수 있다).
+- 사진의 찍은 곳(GPS)·기기 정보는 엔진이 넣을 때 알아서 지운다(문서에 보이지 않는 정보라 지워도 잃는 것이 없다). 따로 할 일은 없다.
+- 한셀(.cell)·한쇼(.show)는 읽지 않고 xlsx·pptx로 저장해 달라고 한다(형식 설명이 공개되지 않아 수치가 틀리게 읽힐 수 있다). 배포용·암호 HWP와 스캔 PDF(글자 인식 프로그램이 없을 때)는 못 읽는다고 알린다.
+한글이 없는 사람에게 보여 줄 때는 `python3 tools/preview_pdf.py out.hwpx 미리보기.pdf`(렌더러 그림, 제출용 아님)를 함께 주고, 제출 PDF는 한글의 'PDF로 저장하기'로 만들라고 알린다. HWP(바이너리)로 직접 저장하지 않는다.
 
 ## 엔진 쓰는 법
+
+코드 대신 JSON 설계서(`docs/spec.md`)로 지을 수도 있다: `python3 tools/build.py spec.json out.hwpx --check`. 부품 목록은 `docs/parts.md`(또는 `build.py --parts`). 다른 AI(ChatGPT, Gemini, Cursor)와 MCP 연결은 `docs/ai-platforms.md`, `AGENTS.md`, `tools/mcp_server.py`.
+
 
 ```python
 import sys; sys.path.insert(0, '<이 스킬 폴더>/engine')
@@ -48,9 +57,11 @@ b.references(['저자(2026). 제목. 발행처.', '저자(2025). 제목. ' + b.u
 b.save('out/plan.hwpx')
 ```
 
-- 기본 부품: `cover, toc, page, chapter(lede=한 줄 요약), section, sub, para, line, bullets, table, keyvalue, callout, flow, cards, org, bars, note, caption, figure, references, gap, flex, page_break`.
+- 기본 부품: `cover(scene=), toc, page, chapter(lede=한 줄 요약), section, sub, para, line, bullets, table, keyvalue, callout, flow, cards, org, bars, note, caption, figure, references, gap, flex, page_break`.
+- 계획서·보고서 부품(`engine/blocks.py`, 47편 분석에서 자주 나온 형식): `outline`(□ ○ - · 개조식, `numbers='①②③'`), `evidence`(필요성의 근거 숫자 + 출처), `summary`(요약 상자), `swot`(2×2 + SO·ST·WO·WT 전략), `system`(연구 체계도: 비전 → 주제 → 과제 → 실천 과제 → 기대 효과), `acronym`(머리글자 모형), `cycle`(순환 도식, 한글 도형 묶음), `gantt`(월별 추진 일정 막대표, 학기 머리), `likert`(5단계 응답 100% 막대), `prepost`(사전·사후 막대와 차이), `bar_table`(표 + 값 막대), `photo_story`(사진과 제목·설명), `task`(연구과제 머리, 차례에 오른다), `columns(n)`·`column_break()`(소식지 다단), `link_line`(누르면 열리는 주소).
+- `table(..., unit='명, %', source='자료 출처', note='주', total=True, zebra=True, corner=('열 이름', '행 이름'))`: 단위, 자료·주, 합계 줄, 줄무늬, 대각선 머리칸. `header=[[…], […]]`로 두 줄 머리, 칸은 `(글, 가로 합칠 수, 세로 합칠 수)`.
 - 디자인 부품(`engine/deco.py`): `hero`(제호), `tiles`(핵심 숫자), `icon_cards`, `steps`(번호 단계), `timeline`(연표), `compare`(앞뒤 비교), `quote`, `checklist`, `tags`, `donuts`, `linechart`, `info`(일시·장소 같은 안내 줄), `photo`, `gallery`, `spot_text`(그림 + 글), `calendar`, `qr`, `cutline` + `slip`(절취선과 회신서), `approval`(결재란), `sign`(발신 명의), `divider`. 생김새는 프리셋을 따르고 `style=`로 따로 고를 수 있다.
-- 견본: 가정통신문 `samples/make_letter.py`(casual, 1쪽), 행사 안내 `make_guide.py`(casual, 표지 + 2쪽), 보고서 `make_report.py`(refined, 표지·차례 + 2쪽), 계획서 `make_paged.py`(formal, 2쪽), 부품 견본 `make_parts.py <프리셋>`(세 프리셋으로 같은 부품을 견줘 본다).
+- 견본: 연구학교 계획서 `samples/make_plan.py`(formal, 표지·차례 + 8쪽: 필요성 근거부터 예산·참고문헌까지), 결과 보고서 `make_report.py`(refined, 표지·차례 + 6쪽), 소식지 `make_news.py`(casual, 두 단 2쪽), 가정통신문 `make_letter.py`(casual, 1쪽), 행사 안내 `make_guide.py`(casual, 표지 + 2쪽), 계획서 짧은 판 `make_paged.py`(formal, 2쪽), 부품 견본 `make_parts.py <프리셋>`. 새 문서는 갈래가 같은 견본을 복사해 내용만 바꾸는 것이 가장 빠르다.
 - `table(..., caption=, repeat_header=True)`: 캡션 개체, 쪽을 넘는 긴 표의 제목 줄 반복.
 - 더 세밀한 조판(칸 합치기, 도형, 한 표로 묶은 틀)은 `hwpx.Doc`과 `shapes.Shapes`를 직접 쓴다. `Book.D`가 `Doc`, `Book.G`가 `Shapes`다(`samples/make_letter.py`의 신청서 표가 예).
 - 줄 안 표기: `**굵게**`, `{c:RRGGBB:색 글자}`, `{b:RRGGBB:굵은 색 글자}`, `{h:RRGGBB:형광펜}`, `«이름표»`, `▸⇥`(글머리표 + 내어쓰기 탭), `⇢`(점선 채움 오른쪽 탭), `↵`(강제 줄 바꿈), U+00A0(묶음 빈칸).
@@ -61,14 +72,21 @@ b.save('out/plan.hwpx')
 ## 그림
 
 ```python
-b.hero('제목', '한 줄 설명', tag='가정통신문', scene='books')          # 제호 오른쪽에 내장 삽화
-b.timeline([...], art=('festival-day', ('scene', 'school')))            # 연표 오른쪽 빈 자리에 그림: 그림 자리 이름 + 대신할 그림
-b.gallery([('booth', '책 소개 마당', ('scene', 'books')), ...])         # 그림 자리 셋
-b.photo('photos/class.jpg', 80, 55, caption='아침 독서 시간')           # 받은 사진: 둥근 모서리로 잘라 넣는다
+b.art_direction('문서 주제', audience='읽는 사람', setting='한국 초등학교 교실과 도서관', mood='단정하고 차분한')   # 문서 전체 그림 방향
+b.cover('제목', ..., scene=('cover', ('scene', 'books'), '표지에 들어갈 장면 한 문장'))     # (자리 이름, 대신할 그림, 주문 글)
+b.timeline([...], art=('roadmap', ('scene', 'growth'), '연표 옆 장면 한 문장'))            # 글이 짧아 비는 오른쪽에 그림
+b.photo_story([('rep-shelf', '제목', '설명', ('spot', 'library-big'))], kind='photo')   # 실적 사진 자리: 학교가 찍은 사진만
+b.photo('photos/class.jpg', 80, 55, caption='아침 독서 시간')                             # 받은 사진
 ```
 
-- 그림 자리(`b.slot`, `gallery`, `timeline(art=)`, `info(art=)`, `hero(art=)`)는 `images/<자리 이름>.png|jpg`가 있으면 그 그림을, 없으면 대신할 그림을 넣는다. 지을 때 `<출력>.images.json`에 자리 목록이 적힌다.
-- **연결된 이미지 생성 도구가 있으면 묻지 말고 쓴다.** 순서: ① `python3 tools/images.py list out.hwpx`로 빈 자리와 주문 글(무슨 그림, 프리셋의 그림체, 비율, 글자 없음)을 받는다 ② 도구 목록에서 이미지를 만드는 도구(이름에 image·generate가 든 것, 예: Canva의 이미지 생성)를 찾아 자리마다 만든다 ③ 받은 파일을 `python3 tools/images.py place out.hwpx <자리> <파일>`로 넣는다 ④ 다시 짓고 `tools/images.py check`와 `tools/check_design.py`로 해상도·비율을 본다. 도구가 없거나 파일을 내려받을 수 없으면 대신할 그림(내장 삽화)을 그대로 두고, 무엇을 넣지 못했는지 사용자에게 알린다.
+- 그림 자리는 `images/<자리 이름>.png|jpg`가 있으면 그 그림을, 없으면 대신할 그림(내장 장면 삽화 `('scene', 이름)`, 아이콘 판 `('spot', 아이콘)`)을 넣는다. 그림 폴더는 `Book(images=)`나 `GOSU_IMAGES`로 정한다.
+- **연결된 이미지 생성 도구가 있으면 묻지 말고 쓴다.** Canva 커넥터가 있으면 이 순서로 사람 손 없이 끝까지 간다(자세한 것은 `refs/external-tools.md` '이미지 생성 도구 연결'):
+  1. 문서를 짓고 `python3 tools/images.py prompts out.hwpx --json` → 자리마다 주문 글(그림 방향 + 그림체 + 팔레트 + 구도 + 피할 것)과 Canva 비율·형식
+  2. 자리마다 `generate-image(prompt, aspectRatio)` → `get-generate-image-job`으로 media id
+  3. 비율이 같은 것끼리 `create-design(references=[media id…], format=…, brief='참조 그림을 한 페이지에 하나씩 여백 없이')` → `get-create-design-async-job` → `export-design(png, width)`
+  4. `python3 tools/images.py fetch out.hwpx --order 자리1,자리2 <주소…>` → 다시 짓기 → `images.py check`와 쪽 그림으로 그림체·해상도 확인
+- 다른 생성 도구도 같다: 주문 글로 만들고, 파일이나 주소를 `place`/`fetch`로 넣는다. 도구가 없거나 내려받을 수 없으면 대신할 그림을 그대로 두고 무엇을 못 넣었는지 알린다.
+- 실적 사진(`kind='photo'`)은 생성 그림으로 채우지 않는다. 생성 그림을 넣은 문서는 그림·도구·주문 글을 `templates/asset-ledger.md`에 적는다.
 - 내장 그림 재료는 `engine/art.py`: 장면 삽화(`scene`: school, hills, books, team, growth, notice, desk, city), 아이콘(Lucide 2,500여 개, `b.ico('phone')`로 줄 안에), 도넛·선 그래프, 표지 그림, QR. 글자는 그림에 넣지 않는다.
 - 그림 규칙(비율, 해상도, 칸 바탕 그림, 그림체 통일, 출처 기록)은 `rules/design.md` 5절.
 
@@ -84,6 +102,7 @@ python3 tools/toc.py build.py out/plan.hwpx                  # 차례의 쪽 번
 - 결과는 `<출력>.fit.json`, `.tight.json`, `.toc.json`에 남는다. `Book(fit_state=, tight_state=, toc_state=)`로 넘겨 두면 렌더러 없이도 같은 모양으로 다시 짓는다.
 - 기본값은 렌더러 기준으로 쪽 아래 1~3mm까지 채운다. 줄 간격은 8%까지만 넓히고, 남는 높이는 장·절 제목 위와 `b.flex()` 자리에 나눠 넣는다(발신 명의나 회신서를 쪽 아래로 밀 때 `b.flex()`를 그 앞에 둔다).
 - 한글은 글꼴에 따라 렌더러보다 쪽이 몇 mm 짧게 나올 수 있다. 한글에서 쪽 아래가 남으면 `python3 tools/nudge.py out.hwpx --page 1 --mm 4`로 그만큼 더하고 다시 지어 확인한다. 넘치면 음수로 준다.
+- 다단(`columns`)은 오른쪽 단을 시작할 자리에 `b.column_break()`를 둔다. 렌더러는 두 단 길이를 맞추는 배분 다단을 그리지 못하므로, 단마다 들어갈 내용을 정해 두는 쪽이 한글과 렌더러에서 같은 모양이 된다.
 - 쪽 아래나 옆이 크게 비면 간격으로 벌리지 말고 내용으로 메운다. `PNG=1 python3 tools/render.py out.hwpx out/r && python3 tools/check_blank.py out/r`가 쪽마다 가장 큰 빈 자리를 알려 준다.
 - 배율이 한계에 닿았다는 알림이 나오면 내용이나 쪽 구성을 바꾼다. 줄 간격만으로 억지로 맞추지 않는다.
 
@@ -112,12 +131,16 @@ python3 tools/check_all.py out/plan.hwpx doc.json            # 아래를 한 번
 | `check_locked.py` | 확정 문구가 그대로인가 |
 | `check_official.py` | 항목 기호의 차례, 날짜·시간 표기, 공문의 금액·붙임·끝 표시 |
 | `check_print.py` | 글자와 바탕의 대비, 작은 글자, 흑백에서 겹치는 바탕색, 쓰인 글꼴 |
-| `check_privacy.py` | 주민등록번호·전화번호·전자우편·학년 반과 함께 적힌 이름, 문서에 든 그림 수 |
+| `check_privacy.py` | 주민등록번호·전화번호·전자우편·학년 반과 함께 적힌 이름, 문서에 든 그림 수, 찍은 곳 정보가 남은 사진(살펴봄) |
+| `strip_exif.py` | 한글에서 바로 넣은 사진의 찍은 곳·기기 정보를 지운 사본(화질 그대로) |
 | `check_design.py` | 그림 비율(늘어난 그림), 해상도, 칸 바탕 그림의 비율·비침, 글꼴과 색 가짓수 |
 | `check_blank.py` | 쪽마다 가장 큰 빈 자리(그림이나 보조 내용을 넣을 자리). 쪽 그림(PNG)이 있어야 한다 |
-| `images.py` | 그림 자리 목록과 주문 글, 받은 그림 넣기, 넣은 그림의 해상도·잘림 |
+| `images.py` | 그림 자리 목록, 문서 그림 방향을 담은 주문 글(`prompts`), 내려받아 넣기(`fetch`), 파일 넣기(`place`), 해상도·잘림(`check`) |
 | `render.py` + `tails.py` | 쪽수, 꼬리 줄(렌더러 필요) |
 | `difftext.py` | 두 판의 전후 목록 |
+| `extract.py` | 받은 자료 읽기: hwp·hwpx·pdf·docx·xlsx·pptx·csv·md·html·rtf·그림·zip 등(`--json` 표, `--range` 범위, `--formats` 목록) |
+| `preview_pdf.py` | 한글 없는 사람에게 보여 줄 미리 보기 PDF(제출용 아님) |
+| `build.py`, `mcp_server.py` | JSON 설계서로 짓기, MCP 도구(다른 AI에서 쓰기) |
 
 - '고칠 것'은 0이어야 한다. '살펴볼 것'과 '용어 흔들림'은 하나씩 판단한다. **보고된 용어를 기계적으로 합치지 않는다**(`rules/terms.md`).
 - 수치 점검은 틀렸다고 단정하지 않는다. 원자료와 대조할 곳을 알려 줄 뿐이다.
@@ -142,6 +165,7 @@ python3 tools/check_all.py out/plan.hwpx doc.json            # 아래를 한 번
 |---|---|
 | `rules/writing.md` | 문장 규칙: 굳은 용어, 번역 투, AI 말투, 끝맺음, 표기 |
 | `rules/terms.md` | 용어 원칙(출처 용어·의도 구분·확정 문구가 먼저) |
+| `rules/content.md` | 내용 구성: 갈래별 짜임(계획서·보고서·1매 보고서·가정통신문·소식지·공문), 쪽마다 형식 섞기, 개조식 위계, 근거와 숫자, 표·그래프·도식·사진 쓰는 법 |
 | `rules/layout.md` | 조판: 쪽 구성, 줄 나눔, 꼬리 줄, 표 선, 쪽 채움 |
 | `rules/design.md` | 디자인: 문서 말투와 글꼴, AI 티가 나는 것과 대신 쓰는 것, 쪽 채움, 그림, 색, 그래프 |
 | `rules/official-doc.md` | 공문서 표기: 항목 기호, 날짜·시간, 금액, 붙임, 끝 표시 |
