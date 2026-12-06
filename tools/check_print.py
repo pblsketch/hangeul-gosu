@@ -6,7 +6,7 @@ python3 tools/check_print.py file.hwpx [--min-pt 7.5] [--fonts "맑은 고딕,HY
 2) 작은 글자: --min-pt보다 작은 글자가 쓰인 곳(빈 줄의 1pt 글자는 뺀다)
 3) 흑백: 한 표 안에서 색은 다른데 회색으로 바꾸면 밝기가 거의 같은 바탕색 짝
 4) 글꼴: 실제로 쓰인 글꼴. --fonts를 주면 그 밖의 글꼴을 알린다(받는 쪽 PC에 없으면 다른 글꼴로 바뀐다)"""
-import sys, re, zipfile, collections
+import sys, os, re, zipfile, collections
 from lxml import etree
 f = sys.argv[1]
 arg = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
@@ -135,9 +135,14 @@ print('== 흑백으로 찍으면 같아지는 바탕색(한 표 안) ==')
 for a, b in sorted(gray_pairs): print(f'  {a} ↔ {b} (회색 밝기 {gray(a):.0f} / {gray(b):.0f})')
 print('== 쓰인 글꼴 ==')
 nfont = 0
+try:      # 한글에 딸려 오는 글꼴(엔진의 HANGUL_FONTS). 허용 목록(--fonts)이 없으면 이 목록으로 본다
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine'))
+    from hwpx import HANGUL_FONTS
+except Exception:
+    HANGUL_FONTS = set()
 for k, v in used.most_common():
-    bad = ALLOW and k not in ALLOW
+    bad = (ALLOW and k not in ALLOW) or (not ALLOW and HANGUL_FONTS and k not in HANGUL_FONTS)
     nfont += bool(bad)
-    print(f'  {k} {v}자' + ('  ← 허용 목록에 없음' if bad else ''))
+    print(f'  {k} {v}자' + (('  ← 허용 목록에 없음' if ALLOW else '  ← 한글에 딸려 오지 않는 글꼴(받는 쪽에 없을 수 있음)') if bad else ''))
 print(f'\n대비 고칠 것 {nfix} · 대비 살펴볼 것 {nwarn} · 작은 글자 {sum(small.values())}자 · 흑백 겹침 {len(gray_pairs)} · 목록 밖 글꼴 {nfont}')
 sys.exit(1 if nfix else 0)

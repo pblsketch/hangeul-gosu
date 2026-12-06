@@ -50,15 +50,112 @@ def _src(t, head='자료'):
 
 
 # 주제 색. 주색(accent)과 강조색(pop) 두 가지에서 나머지를 끌어낸다. 이름 대신 ('#1D4E89', '#C8651B')처럼 두 색을 줘도 된다.
-THEMES = {      # (주색, 강조색, 셋째, 넷째): 과제·영역 색. 채도와 밝기를 맞춰 넷이 함께 놓여도 요란하지 않게 골랐다
+THEMES = {      # (주색, 강조색, 셋째, 넷째): 과제·영역 색. 엔진이 흰 글자 대비 4.6 이상이 되게 밝기만 내린다(색상·채도는 지킨다)
+    # 단정: 계획서·공문·기관 보고서
     'navy-amber': ('#1D4E89', '#C8651B', '#2F8560', '#7B4C9C'),
+    'indigo-vermilion': ('#33407A', '#D2462F', '#2B8579', '#B0507A'),
+    'slate-lime': ('#334E5C', '#7A9A2E', '#D08A2E', '#4C78B0'),
     'teal-coral': ('#0F6E6E', '#D2593F', '#7C4F9A', '#3F64A8'),
+    'monochrome-blue': ('#1E3A68', '#3F6FB0', '#2E8BB8', '#5C7A99'),
+    'emerald-gold': ('#0F7A5C', '#C49A2C', '#2B4A7A', '#9C3A4E'),
+    # 세련: 결과 보고서·정책 보고서·제안서
+    'graphite-mint': ('#3A4048', '#2FA187', '#4E7DB8', '#D29A2A'),
+    'nordic-sand': ('#3D5A80', '#B98B54', '#6A8B5B', '#B5614A'),
+    'clubroom': ('#2B2F36', '#B8862B', '#8C2F39', '#2F6670'),
+    'hidden-gem': ('#3C6E64', '#A65060', '#B98A2E', '#34507A'),
+    'plum-gold': ('#5B3A6E', '#C9962B', '#2E7A8A', '#BC5468'),
+    # 2026 흐름(팬톤·핀터레스트·페인트 회사들이 꼽은 색)
+    'cool-persimmon': ('#2F6DB5', '#E0573A', '#3E9C82', '#6B3A6E'),
+    'wasabi-plum': ('#5E2D6B', '#8DB33A', '#3E6E8E', '#D9634A'),
+    'mermaid': ('#12807C', '#2A9DBF', '#8A6BC0', '#D9637E'),
+    'tangerine-disco': ('#5B3FA0', '#F07C24', '#C2407A', '#1E8C86'),
+    'mocha-mousse': ('#8A5A44', '#6E8B6A', '#5D7CA0', '#C06C73'),
+    'warm-mahogany': ('#7A2E24', '#C08A3E', '#6C7A3A', '#3C6E72'),
+    # 젊은·산뜻: 안내문·소식지·행사·청소년 대상
+    'cobalt-tangerine': ('#2A55C8', '#EA7A1E', '#23A08A', '#C2407A'),
+    'lavender-lime': ('#7357C4', '#7CA824', '#2B8BC8', '#E2795A'),
+    'mint-coral': ('#139A85', '#EE6352', '#D9A21B', '#4A55B5'),
+    'berry-sky': ('#B4366E', '#2C86C9', '#E0A21A', '#3D9A54'),
+    'citrus-pop': ('#5DA12F', '#F08A1C', '#1F9CC0', '#D23F6A'),
+    'peach-fuzz': ('#E07F60', '#44556E', '#7A9A6E', '#9A7CB8'),
+    'neo-mint': ('#24375F', '#3CB79A', '#F06B5B', '#7B5CC9'),
+    # 따뜻·자연
     'winter': ('#2C5F8A', '#D9822B', '#3C8C83', '#B5507A'),
     'autumn': ('#B04A2C', '#2F6F5E', '#6A7425', '#55679E'),
     'forest': ('#2E7D5B', '#D99A2B', '#3A72AE', '#C25A47'),
-    'indigo-vermilion': ('#33407A', '#D2462F', '#2B8579', '#B0507A'),
-    'plum-gold': ('#5B3A6E', '#C9962B', '#2E7A8A', '#BC5468'),
-    'slate-lime': ('#334E5C', '#7A9A2E', '#D08A2E', '#4C78B0'),
+    'terracotta-sage': ('#B5573A', '#6E8B6A', '#C9962B', '#4F6E8E'),
+    # 한국의 색
+    'dancheong': ('#1F7A6E', '#C8452F', '#D2A12E', '#2D4A8A'),
+    'obangsaek': ('#1F5AA6', '#C8372D', '#D9A520', '#2B2B2B'),
+    'hanji-seal': ('#2E3136', '#B52F2A', '#4F9A8C', '#2F4E7A'),
+    'celadon-clay': ('#2F7A6E', '#A65B3A', '#4A6A9A', '#8E6AA8'),
+}
+
+FONT_SETS = {      # 글꼴 짝(본문, 제목, 표지·큰 제목, 숫자, 표). 모두 윈도용 한글을 깔면 함께 깔리는 글꼴(한글 2022에서 찍어 확인, 2026. 12.)
+    'classic': ('함초롬바탕', '한컴 윤고딕 250', 'HY헤드라인M', 'HY헤드라인M', '한컴 윤고딕 230'),
+    'modern': ('한컴 윤고딕 230', '한컴 윤고딕 250', '한컴 윤고딕 250', '한컴 윤고딕 250', '한컴 윤고딕 230'),
+    'impact': ('한컴 윤고딕 230', '한컴 윤고딕 760', '한컴 윤고딕 760', '한컴 윤고딕 760', '한컴 윤고딕 230'),
+    'friendly': ('한컴산뜻돋움', '한컴 말랑말랑 Bold', '한컴 말랑말랑 Bold', '한컴 말랑말랑 Bold', '한컴산뜻돋움'),
+    'humanist': ('한컴 윤체 L', '한컴 윤체 B', '한컴 윤체 B', '한컴 윤체 B', '한컴 윤체 L'),
+    'myeongjo': ('휴먼명조', 'HY견명조', 'HY견명조', 'HY견명조', '함초롬바탕'),
+    'press': ('HY신명조', 'HY견고딕', 'HY헤드라인M', 'HY헤드라인M', 'HY중고딕'),
+    'round': ('한컴산뜻돋움', '휴먼둥근헤드라인', '휴먼둥근헤드라인', '휴먼둥근헤드라인', '한컴산뜻돋움'),
+    'poster': ('함초롬돋움', 'HY견고딕', '휴먼엑스포', '휴먼엑스포', '함초롬돋움'),
+    'sturdy': ('한컴산뜻돋움', '양재튼튼체B', '양재튼튼체B', '양재튼튼체B', '한컴산뜻돋움'),
+    'handwrite': ('한컴산뜻돋움', 'HY엽서M', 'HY엽서M', 'HY엽서M', '한컴산뜻돋움'),
+    'heritage': ('함초롬바탕', 'HY견명조', 'HY궁서B', 'HY견명조', '함초롬바탕'),
+    'basic': ('함초롬바탕', '함초롬돋움', '함초롬돋움', '함초롬돋움', '함초롬돋움'),
+}
+
+FONT_INFO = {      # 이름: (우리말 이름, 어울리는 문서)
+    'classic': ('단정 명조 + 고딕 제목', '계획서, 공문, 기관 보고서(격식형 기본)'),
+    'modern': ('모던 고딕', '결과·정책 보고서, 제안서(정제형 기본)'),
+    'impact': ('굵은 고딕 제목', '발표 자료, 캠페인, 청소년 행사'),
+    'friendly': ('부드러운 돋움', '가정통신문, 소식지, 행사 안내(캐주얼형 기본)'),
+    'humanist': ('윤체(손맛 있는 고딕)', '문화·예술 사업, 인문 보고서'),
+    'myeongjo': ('인문 명조', '연구 보고서, 기념 문집, 인문 자료'),
+    'press': ('신문 조판', '보도 자료, 소식지 기사, 정책 브리핑'),
+    'round': ('둥근 헤드라인', '어린이 행사, 체험 안내, 동아리'),
+    'poster': ('포스터 제목', '행사 포스터형 안내, 캠페인'),
+    'sturdy': ('튼튼한 손맛 제목', '체육 행사, 축제, 동아리 모집'),
+    'handwrite': ('엽서 손글씨 제목', '편지글, 감사 인사, 학급 소식'),
+    'heritage': ('궁서 전통 제목', '전통문화, 한글날, 지역 축제'),
+    'basic': ('함초롬 두 가지', '한컴독스 웹·맥·모바일처럼 글꼴이 적을 수 있는 곳'),
+}
+
+THEME_INFO = {      # 이름: (무리, 우리말 이름, 어울리는 문서)
+    'navy-amber': ('단정', '남색·호박색', '계획서, 공문, 기관 보고서'),
+    'indigo-vermilion': ('단정', '쪽빛·주홍', '공모 계획서, 제안서'),
+    'slate-lime': ('단정', '청회색·연두', '기술·환경 보고서'),
+    'teal-coral': ('단정', '청록·산호', '사업 계획, 연구 보고서'),
+    'monochrome-blue': ('단정', '푸른 한 색 계열', '공문, 결재 문서, 색을 아껴야 하는 문서'),
+    'emerald-gold': ('단정', '에메랄드·금색', '기념·성과 보고서'),
+    'graphite-mint': ('세련', '흑연·민트', '데이터 보고서, IT·디지털'),
+    'nordic-sand': ('세련', '북유럽 청색·모래', '정책 보고서, 연구 요약'),
+    'clubroom': ('세련', '먹색·금색', '연례 보고서, 표창·기념 자료'),
+    'hidden-gem': ('세련', '스모키 비취·로즈우드', '문화·예술, 인문 보고서'),
+    'plum-gold': ('세련', '자두색·금색', '행사 기획, 문화 사업'),
+    'cool-persimmon': ('2026 흐름', '쿨 블루·감색(퍼시먼)', '홍보 자료, 사업 소개'),
+    'wasabi-plum': ('2026 흐름', '와사비·플럼 누아르', '청년·창업, 캠페인'),
+    'mermaid': ('2026 흐름', '물빛 청록·진주 보라', '해양·환경, 과학 행사'),
+    'tangerine-disco': ('2026 흐름', '귤색·보라', '축제, 공연, 청소년 행사'),
+    'mocha-mousse': ('2026 흐름', '모카·세이지', '복지·상담, 가정 안내'),
+    'warm-mahogany': ('2026 흐름', '마호가니·올리브', '역사·지역 문화, 인문'),
+    'cobalt-tangerine': ('젊은', '코발트·탠저린', '학생 대상 안내, 동아리, 체육'),
+    'lavender-lime': ('젊은', '라벤더·라임', '디지털·AI 교육, 캠프'),
+    'mint-coral': ('젊은', '민트·코럴', '소식지, 가정통신문, 봄 행사'),
+    'berry-sky': ('젊은', '베리·하늘색', '어린이 행사, 체험 안내'),
+    'citrus-pop': ('젊은', '라임·오렌지', '운동회, 여름 행사, 캠페인'),
+    'peach-fuzz': ('젊은', '피치·남회색', '상담·복지, 부드러운 안내'),
+    'neo-mint': ('젊은', '네오 민트·남색', '미래·과학, 메이커'),
+    'winter': ('따뜻·자연', '겨울 청색·주황', '겨울 행사, 방학 안내'),
+    'autumn': ('따뜻·자연', '가을 적갈색·녹색', '가을 행사, 독서 주간'),
+    'forest': ('따뜻·자연', '숲 녹색·황금', '생태·환경, 텃밭'),
+    'terracotta-sage': ('따뜻·자연', '테라코타·세이지', '마을·공동체, 생활 안내'),
+    'dancheong': ('한국의 색', '단청(녹청·주홍·황·남)', '전통문화, 한글날, 지역 축제'),
+    'obangsaek': ('한국의 색', '오방색(청·적·황·흑)', '명절 행사, 국악·전통 체험'),
+    'hanji-seal': ('한국의 색', '먹·인주·청자', '서예·인문, 격식 있는 기념 문서'),
+    'celadon-clay': ('한국의 색', '청자·흙빛', '공예·미술, 박물관 연계'),
 }
 
 
@@ -85,8 +182,11 @@ def apply_theme(T, theme):
 
 class Book(Deco, Blocks, Show):
     def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None,
-                 images='images', art_dir=None, theme=None, tabs=None):
-        """preset: 프리셋 이름이나 json 경로. overrides: 문서별 조정({'color': {...}, 'size': {...}, 'font': {...}, 'palette': [...]}).
+                 images='images', art_dir=None, theme=None, tabs=None, fonts=None):
+        """fonts: 글꼴 짝 이름(FONT_SETS: classic·modern·impact·friendly·humanist·myeongjo·press·round·poster·sturdy·handwrite·heritage·basic)이나
+        (본문, 제목, 표지, 숫자, 표) 다섯 글꼴. 정하지 않으면 프리셋의 글꼴. 'basic'은 함초롬바탕·함초롬돋움만 써서 한컴독스(웹)·맥·모바일 뷰어처럼
+        글꼴이 적은 곳에서도 모양이 그대로 보인다.
+        preset: 프리셋 이름이나 json 경로. overrides: 문서별 조정({'color': {...}, 'size': {...}, 'font': {...}, 'palette': [...]}).
         images: 외부에서 만든 그림을 두는 폴더(그림 자리 b.slot()이 여기서 이름으로 찾는다). art_dir: 만든 그림 재료를 둘 폴더.
         fit_state / tight_state / toc_state: 쪽 채움·꼬리 줄 정리·차례 쪽 번호 결과 파일(<출력>.fit.json, .tight.json, .toc.json).
         한 번 맞춘 문서를 렌더러 없이 같은 모양으로 다시 만들 때 준다.
@@ -108,6 +208,10 @@ class Book(Deco, Blocks, Show):
         f = self.T.get('font', {})
         self.F = {'body': f.get('body', '고딕'), 'head': f.get('head', '고딕')}      # 글꼴 구실: 본문, 제목·이름 칸, 표지·큰 제목, 숫자, 표
         self.F.update(display=f.get('display', self.F['head']), num=f.get('num', self.F['head']), table=f.get('table'))
+        fonts = fonts or os.environ.get('GOSU_FONTS')
+        if fonts:      # 글꼴 짝: FONT_SETS의 이름이나 (본문, 제목, 표지, 숫자, 표). 'basic'은 어디서나 같은 모양(함초롬 두 가지)
+            fs_ = FONT_SETS[fonts] if isinstance(fonts, str) else tuple(fonts)
+            self.F = dict(zip(('body', 'head', 'display', 'num', 'table'), fs_))
         self.P = list(self.T.get('palette') or [self.C['accent'], self.C['accent2'], '#F2B01E', '#364FC7'])      # 그림·장 색에 쓰는 색 목록
         self.art_dir = art_dir or os.path.join(tempfile.gettempdir(), 'gosu-art')
         self.image_dir, self.slots, self._art, self._chap_i = os.environ.get('GOSU_IMAGES') or images, [], None, 0      # GOSU_IMAGES: 그림 폴더를 바꿔 만들 때
@@ -283,6 +387,7 @@ class Book(Deco, Blocks, Show):
         art: 표지 그림 종류(art.Art.cover의 kind)나 그림 파일 경로. scene: 표지에 올릴 그림(그림 파일 | (그림 자리, 대신할 그림[, 주문 글]) | 삽화 이름).
         field: 공모 서식의 표지 칸 [('연구 영역', '교육과정'), ('과제 번호', '교-4')]: 왼쪽 위에 작은 표로 둔다.
         figures: 편집형 표지에 크게 싣는 핵심 숫자 [(값, 단위, 이름), …](결과 보고서처럼 숫자가 내용을 말할 때. 그림 대신)."""
+        self._doc_title = getattr(self, '_doc_title', '') or re.sub(r'\s+', ' ', str(title).replace('↵', ' ')).strip()
         d, C, F = self.D, self.C, self.F
         self._has_cover = self._need_ctrl = True
         style = self.T['cover']
@@ -379,7 +484,12 @@ class Book(Deco, Blocks, Show):
             if block:
                 bg = self.G.el('rect', 210, 150, fill=C['accent'], line=S.NOLINE, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
                 bar = self.G.el('rect', 210, 3.0, fill=pop, line=S.NOLINE, float_={'x': 0, 'y': 150, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
-                self.add(d.p_obj(bg + bar, pp=d.pp(align='LEFT', line=100)))
+                # 색 면 오른쪽에 겹친 원 장식(색 면 안에서만): 옅은 원 면 + 가는 고리 + 강조색 점
+                deco = self.G.el('ellipse', 132, 132, fill=_tint2(C['accent'], 0.08), line=S.NOLINE, float_={'x': 156, 'y': -4, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                deco += self.G.el('ellipse', 86, 86, fill=_tint2(C['accent'], 0.16), line=S.NOLINE, float_={'x': 179, 'y': 19, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                deco += self.G.el('ellipse', 146, 146, fill=None, line=('SOLID', 0.5, _tint2(C['accent'], 0.34)), float_={'x': 149, 'y': -11, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                deco += self.G.el('ellipse', 8, 8, fill=pop, line=S.NOLINE, float_={'x': 166, 'y': 108, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                self.add(d.p_obj(bg + deco + bar, pp=d.pp(align='LEFT', line=100)))
             self.gap(30)
             if tag:
                 self.add(d.p(tag, pp=d.pp(align='LEFT', line=120, left=left, nxt=5.0), size=10.5, bold=True, color='#FFFFFF' if block else C['accent'], font=F['head'], spacing=10))
@@ -437,6 +547,8 @@ class Book(Deco, Blocks, Show):
         d, C, Z = self.D, self.C, self.Z
         style = self.T['chapter']
         self.heads.append([1, str(num), title])
+        if lede and not getattr(self, '_first_lede', ''):
+            self._first_lede = re.sub(r'\{[a-z]:[0-9A-Fa-f]{6}:([^}]*)\}', r'\1', lede)[:200]
         self._chap_i += 1
         self._cur_ch = (self._chap_i, str(num))
         fx = 0.0 if self._top(page_break) else self._fx(1.5)
@@ -515,14 +627,14 @@ class Book(Deco, Blocks, Show):
         """장 색인 탭(쪽 바깥 여백의 색 띠에 장 번호). 한글 도형이라 글자를 고칠 수 있고, 장마다 내려가며 놓인다."""
         d, C = self.D, self.C
         k, num = self._cur_ch
-        w, h = 9.0, 22.0
+        w, h = 8.6, 22.0      # 종이 끝에서 4mm 안쪽에 둔다(프린터가 찍지 못하는 가장자리에 걸리지 않게)
         y = 36.0 + (k - 1) * (h + 4.0)
         if y + h > 270:
             y = 36.0 + ((k - 1) % 8) * (h + 4.0)
         tp = d.p(num, pp=d.pp(align='CENTER', line=100), size=10.5, bold=True, font=self.F['num'], color='#FFFFFF')
         col = C['accent']      # 장 색인 탭은 주색 하나(과제 색과 겹쳐 뜻이 둘이 되지 않게)
-        shp = self.G.el('rect', w + 3.0, h, text=tp, fill=col, line=S.NOLINE, round_=30, margin=(0, 3.0, 0, 0),
-                        float_={'x': 210.0 - w, 'y': y, 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'})
+        shp = self.G.el('rect', w, h, text=tp, fill=col, line=S.NOLINE, round_=40, margin=(0, 0, 0, 0),
+                        float_={'x': 210.0 - 4.0 - w, 'y': y, 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'}, valign='CENTER')
         return f'<hp:run charPrIDRef="{d.cp(1.0)}">{shp}<hp:t/></hp:run>'
 
     def section(self, num, title, page_break=False):
@@ -677,18 +789,23 @@ class Book(Deco, Blocks, Show):
         return need
 
     def table(self, cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6,
-              caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=True):
+              caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=True, hl=None):
         """머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비. None이면 글 길이로 나눔), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈.
         프리셋의 table: grid(선 표, 머리·이름 칸 바탕) | open(가로선만) | band(색 머리줄, 줄무늬 바탕).
         caption: 표 위에 붙는 캡션(예: '<표 1> 추진 일정'). repeat_header: 쪽을 넘는 긴 표로 만들고(글자처럼 취급하지 않음) 머리행을 쪽마다 다시 보인다.
         unit: 표 오른쪽 위의 단위('명, %'). source / note: 표 아래의 자료 출처와 주. total=True: 마지막 줄을 합계 줄로(굵게, 윗선).
         header를 [[…], […]]처럼 두 줄로 주면 머리행이 두 줄이 된다. 칸은 글 또는 (글, 가로 합칠 수, 세로 합칠 수).
-        corner=('열 이름', '행 이름'): 첫 머리칸에 대각선을 긋고 두 이름을 나눠 적는다."""
+        corner=('열 이름', '행 이름'): 첫 머리칸에 대각선을 긋고 두 이름을 나눠 적는다.
+        hl=[열 번호, …]: 그 열을 강조색 옅은 바탕 + 굵은 글로(학습한 계획서에서 '시사점'·'반영 사항' 열에 자주 쓴 꼴)."""
         d, C, style = self.D, self.C, self.T['table']
         size = size or self.Z['table']
         n = len(rows)
         if cols is None:      # 칸 너비를 글 길이로 나눈다(엑셀·csv에서 가져온 표처럼 너비를 정하기 어려울 때)
             cols = self._auto_cols(header, rows, size)
+        elif self.W * 0.85 <= sum(cols) < self.W - 0.5:      # 본문보다 조금 좁은 표는 본문 너비로 늘린다(오른쪽 끝이 어긋나 보이지 않게)
+            k = self.W / sum(cols)
+            cols = [round(c * k, 2) for c in cols]
+            cols[-1] = round(self.W - sum(cols[:-1]), 2)
         elif sum(cols) > self.W + 0.5:      # 본문보다 넓은 표는 본문 너비에 맞춰 줄인다(쪽 밖으로 나가지 않게)
             import sys as _sys
             print(f'[표] 칸 너비 합 {sum(cols):g}mm가 본문 너비 {self.W:g}mm보다 넓어 비율대로 줄였습니다. cols=None이면 글 길이로 나눕니다.', file=_sys.stderr)
@@ -714,6 +831,8 @@ class Book(Deco, Blocks, Show):
                     c.cs, c.rs = (h[1] if len(h) > 1 else 1), (h[2] if len(h) > 2 else 1)
                 else:
                     c = self._hcell(h, j, len(hr))
+                    if len(hrows) == 1 and j < len(aligns) and aligns[j] in ('R', 'RIGHT') and getattr(c, 'align', 'CENTER') == 'CENTER':
+                        c.align = 'RIGHT'      # 오른쪽에 맞춘 수치 열(금액)은 머리도 오른쪽에: 머리와 숫자의 끝선을 맞춘다
                 row_.append(c)
             out.append(row_)
         if corner and out:
@@ -772,8 +891,13 @@ class Book(Deco, Blocks, Show):
                 elif zb and style != 'band':
                     bf = d.bf(fill=C['tint'], t=self._ln() if (i or not header) else None, b=('SOLID', 0.5, C['accent']) if last else self._ln(),
                               l=self._ln() if (j and style == 'grid') else None)
-                r.append(Cell(self._b(c), bfid=bf, align=aligns[j], va='CENTER', size=size, bold=lab, color=C['ink'] if lab else C['text'], line=self.T['line']['table'],
-                              bullet=self.pp_cell_bul if bullets else None, font=self.F['head'] if lab else None))
+                hj = bool(hl) and j in hl and not tot
+                if hj:      # 강조 열: 옅은 강조색 바탕, 굵은 짙은 강조색 글
+                    bf = d.bf(fill=_tint2(C['pop'], 0.9), t=self._ln() if (i or not header) else None,
+                              b=('SOLID', 0.5, C['accent']) if (last and style != 'open') else (('SOLID', 0.6, C['ink']) if last else self._ln()),
+                              l=self._ln() if (j and style == 'grid') else None, r=self._ln() if (j < len(row) - 1 and style == 'grid') else None)
+                r.append(Cell(self._b(c), bfid=bf, align=aligns[j], va='CENTER', size=size, bold=lab or hj, color=(_shade(C['pop'], 0.35) if hj else (C['ink'] if lab else C['text'])),
+                              line=self.T['line']['table'], bullet=self.pp_cell_bul if bullets else None, font=self.F['head'] if (lab or hj) else None))
             out.append([x for x in r if x is not None])      # 세로로 합친 칸에 덮인 자리는 뺀다
         cap = d.p(caption, pp=d.pp(align='CENTER', line=130), size=size, bold=True, font=self.F['head'], color=C['ink']) if caption else None
         if caption and self._cur_page is not None:
@@ -1030,8 +1154,25 @@ class Book(Deco, Blocks, Show):
                           'avoid': avoid or '', 'people': people}
         return self.direction
 
+    def doc_info(self, subject='', keywords=(), description='', author=''):
+        """문서 정보(한글의 파일 > 문서 정보). 주제·핵심어·설명·지은이. 주지 않으면 저장할 때 제목·장 제목·첫 장 요약으로 채운다.
+        지은이는 따로 줄 때만 적는다(받는 사람에게 이름이 보이므로)."""
+        self._info = {'subject': subject, 'keyword': ', '.join(keywords) if not isinstance(keywords, str) else keywords,
+                      'description': description, 'creator': author}
+        return self
+
     def save(self, out_path):
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        inf = dict(getattr(self, '_info', None) or {})      # 문서 정보: 비면 제목·장 제목·첫 장 요약으로
+        heads1 = [h[2] for h in self.heads if h and h[0] == 1][:8] or [h[2] for h in self.heads if h and h[0] == 2][:8]
+        inf.setdefault('subject', ''); inf.setdefault('keyword', ''); inf.setdefault('description', '')
+        dt = getattr(self, '_doc_title', '')      # 표지·제호 제목(머리말 글이 없을 때 문서 제목으로)
+        if dt and getattr(self.D, 'title', '문서') in ('', '문서'):
+            self.D.title = re.sub(r'\{[a-z]:[0-9A-Fa-f]{6}:([^}]*)\}', r'\1', dt)
+        inf['subject'] = inf['subject'] or getattr(self.D, 'title', '')
+        inf['keyword'] = inf['keyword'] or ', '.join(re.sub(r'\s+', ' ', str(t)).strip() for t in heads1)
+        inf['description'] = inf['description'] or getattr(self, '_first_lede', '')
+        self.D.meta = inf
         body = self.D.body
         if self._toc:      # 차례 줄은 저장할 때 만들어 제자리에 끼운다(저장이 끝나면 본문 목록은 원래대로 둔다)
             self.D.body = body[:self._toc['at']] + self._toc_xml(out_path) + body[self._toc['at']:]

@@ -17,7 +17,7 @@
     ⇢                  오른쪽 탭 + 점선 채움(차례의 쪽 번호 앞)
     ↵                  강제 줄 바꿈,  U+00A0 묶음 빈칸
 """
-import os, re, io, zipfile, shutil, copy
+import os, re, io, zipfile, shutil, copy, time
 import hashlib as _hashlib
 from xml.sax.saxutils import escape
 from PIL import Image
@@ -31,13 +31,32 @@ def mm(v):
 
 LANGS = ['hangul', 'latin', 'hanja', 'japanese', 'other', 'symbol', 'user']
 FONT = {'돋움': 0, '바탕': 1, '고딕': 2, '헤드': 3}
-# 글꼴이 없는 컴퓨터에서 대신 쓸 글꼴. 여기 없는 글꼴은 '맑은 고딕'으로 바꿔 보인다.
-FONT_FALLBACK = {'휴먼명조': '함초롬바탕', '한컴바탕': '함초롬바탕', 'HY신명조': '함초롬바탕', 'HY견명조': '함초롬바탕', '바탕': '함초롬바탕',
-                 '나눔명조': '함초롬바탕', 'KoPub바탕체 Light': '함초롬바탕', 'KoPub바탕체 Medium': '함초롬바탕', '궁서': '함초롬바탕',
-                 'HY견고딕': 'HY헤드라인M', '휴먼엑스포': 'HY헤드라인M', 'HY울릉도M': 'HY헤드라인M', 'HY울릉도B': 'HY헤드라인M',
-                 '한컴 말랑말랑 Bold': 'HY헤드라인M', '휴먼둥근헤드라인': 'HY헤드라인M', '한컴 윤고딕 250': 'HY헤드라인M', '한컴 윤고딕 240': '맑은 고딕',
-                 '한컴 윤고딕 230': '맑은 고딕', '한컴산뜻돋움': '함초롬돋움', '한컴 고딕': '맑은 고딕', '한컴 말랑말랑 Regular': '맑은 고딕',
-                 '휴먼고딕': '맑은 고딕', 'HY중고딕': '맑은 고딕', 'HY그래픽': '맑은 고딕', '나눔고딕': '맑은 고딕', '돋움': '함초롬돋움', '굴림': '함초롬돋움'}
+# 글꼴이 없는 곳(한컴독스 웹·맥·모바일, 글꼴을 지운 컴퓨터)에서 대신 쓸 글꼴. 함초롬바탕·함초롬돋움은 한글 2018~2024, 한컴독스
+# 설치형·웹·모바일 어디에나 있는 한컴 기본 글꼴이라 대체 글꼴은 이 둘로만 둔다. 명조 계열은 함초롬바탕, 나머지는 함초롬돋움.
+_SERIF = ('명조', '바탕', '궁서', '신명조', '견명조', '백제', '솔잎', '훈민정음')
+FONT_FALLBACK = {}
+
+
+def fallback_font(face):
+    """글꼴 이름으로 대체 글꼴을 고른다: 명조·바탕 계열은 함초롬바탕, 그 밖은 함초롬돋움."""
+    if face in FONT_FALLBACK:
+        return FONT_FALLBACK[face]
+    return '함초롬바탕' if any(k in face for k in _SERIF) else '함초롬돋움'
+
+
+# 윈도용 한글(한컴오피스)을 깔면 함께 깔리는 글꼴. 한글 2022에서 같은 글을 찍어 대신 그려지지 않음을 확인했고(2026. 12.),
+# 한컴오피스가 함께 까는 글꼴 목록과도 맞춰 보았다. 한글 2024(마지막 연식판)와 한컴독스 설치형도 같은 글꼴 묶음을 쓴다.
+# 한컴독스 웹·맥·모바일에서는 일부가 다른 글꼴로 바뀔 수 있어 그런 곳에 낼 문서는 fonts='basic'(함초롬)을 쓴다.
+HANGUL_FONTS = {'함초롬바탕', '함초롬돋움', '한컴 윤고딕 230', '한컴 윤고딕 240', '한컴 윤고딕 250', '한컴 윤고딕 720', '한컴 윤고딕 740', '한컴 윤고딕 760',
+                '한컴 고딕', '한컴산뜻돋움', '한컴 말랑말랑 Regular', '한컴 말랑말랑 Bold', '한컴 윤체 L', '한컴 윤체 M', '한컴 윤체 B',
+                '한컴 백제 M', '한컴 백제 B', '한컴 소망 M', '한컴 소망 B', '한컴 솔잎 M', '한컴 솔잎 B', '한컴 쿨재즈 M', '한컴 쿨재즈 B',
+                '한컴 바겐세일 M', '한컴 바겐세일 B', '한컴 훈민정음 가로쓰기',
+                'HY헤드라인M', 'HY견고딕', 'HY중고딕', 'HY그래픽', 'HY신명조', 'HY견명조', 'HY엽서L', 'HY엽서M', 'HY얕은샘물M', 'HY동녘B', 'HY동녘M',
+                'HY나무B', 'HY나무M', 'HY수평선B', 'HY크리스탈M', 'HY바다M', 'HY둥근고딕', 'HY목각파임B', 'HY궁서B', 'HY태백B', 'HY백송B', 'HY산B',
+                'HY강B', 'HY강M', 'HY울릉도B', 'HY울릉도M',
+                '휴먼명조', '휴먼고딕', '휴먼옛체', '휴먼매직체', '휴먼아미체', '휴먼가는샘체', '휴먼굵은팸체', '휴먼둥근헤드라인', '휴먼엑스포',
+                '양재튼튼체B', '양재참숯체B', '양재소슬체S', '양재매화체S', '양재붓꽃체L', '양재다운명조M', '양재본목각체M', '양재샤넬체M', '양재인장체M',
+                '맑은 고딕', '바탕', '돋움', '굴림', '궁서'}
 
 BADGE = {}       # 색 이름표 «이름»의 바탕색, ‹이름›의 글자색. register_badges()로 문서마다 정한다
 LIGHT = {}       # 옅은 이름표 ‹이름›의 바탕색
@@ -190,11 +209,11 @@ class Doc:
     # ------------------------------------------------------------------ 글꼴
     def font_id(self, face, fallback=None):
         """글꼴 이름으로 글꼴을 쓴다. 서식 파일에 없는 글꼴은 여기서 등록한다.
-        fallback: 그 글꼴이 없는 컴퓨터에서 대신 쓸 글꼴(대체 글꼴). 정하지 않으면 FONT_FALLBACK 표나 '맑은 고딕'을 쓴다."""
+        fallback: 그 글꼴이 없는 곳에서 대신 쓸 글꼴(대체 글꼴). 정하지 않으면 fallback_font()가 함초롬바탕이나 함초롬돋움을 고른다."""
         if face in self.fonts:
             return self.fonts[face][0]
         fid = 4 + len(self.fonts)
-        self.fonts[face] = (fid, fallback or FONT_FALLBACK.get(face, '맑은 고딕'))
+        self.fonts[face] = (fid, fallback or fallback_font(face))
         return fid
 
     # ------------------------------------------------------------------ 서식
@@ -595,7 +614,7 @@ class Doc:
             text = self.glue_tail(text)
         # 인용 표시 '(저자, 2026c)'는 쉼표 뒤를 묶음 빈칸으로: 연도만 다음 줄로 넘어가지 않게
         text = re.sub(r'(\([^()\n]{1,26}),\s(\d{4}[a-c]?\))', lambda m: m.group(1) + ',' + chr(160) + m.group(2), text)
-        key = _hashlib.md5(re.sub(r'\s', '', text).encode('utf8')).hexdigest()[:12]
+        key = _hashlib.md5(re.sub(r'\{([a-z]):[0-9A-Fa-f]{6}:', r'{\1:', re.sub(r'\s', '', text)).encode('utf8')).hexdigest()[:12]      # 줄 안 표기의 색 번호는 빼고 잰다(주제 색을 바꿔도 조정이 남게)
         self.pidmap[pid] = key      # 문단 번호 → 글 지문(내용이 바뀌어도 조정이 다른 문단으로 옮겨 가지 않게)
         if key in self.tight:   # 한두 글자만 넘어가는 문단: 자간을 살짝 줄임
             kw['spacing'] = kw.get('spacing', 0) + max(-5, int(round(self.tight[key])))      # 자간은 -5%까지만(그 이상 눌리면 글자가 붙어 보인다)
@@ -1001,6 +1020,14 @@ class Doc:
         hpf = hpf.replace('<opf:item id="settings" href="settings.xml" media-type="application/xml"/>',
                           '<opf:item id="settings" href="settings.xml" media-type="application/xml"/>' + ''.join(items))
         hpf = re.sub(r'<opf:title>.*?</opf:title>', '<opf:title>' + escape(getattr(self, 'title', '문서')) + '</opf:title>', hpf)
+        # 문서 정보(파일 > 문서 정보): 주제·핵심어·설명·지은이·만든 날. 한컴 문서 찾기와 문서 데이터화에서 이 값을 읽는다.
+        # 지은이는 정해 줄 때만 적는다(개인정보). 날짜는 저장한 때(세계 표준시).
+        meta = dict(getattr(self, 'meta', None) or {})
+        now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+        for name, val in (('subject', meta.get('subject', '')), ('description', meta.get('description', '')), ('keyword', meta.get('keyword', '')),
+                          ('creator', meta.get('creator', '')), ('CreatedDate', now), ('ModifiedDate', now)):
+            hpf = re.sub(r'<opf:meta name="%s" content="text"(?:/>|>.*?</opf:meta>)' % name,
+                         lambda m, n=name, v=val: f'<opf:meta name="{n}" content="text">{escape(str(v))}</opf:meta>' if v else f'<opf:meta name="{n}" content="text"/>', hpf)
         open(hpf_path, 'w', encoding='utf-8').write(hpf)
         # 본문
         sec = open(os.path.join(self.tdir, 'Contents/section0.xml'), encoding='utf-8').read()

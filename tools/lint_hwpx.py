@@ -3,6 +3,7 @@
 1) 표 안의 표  2) 폭 6mm 미만 칸의 글자  3) 칸 안쪽 너비보다 넓은 그림  4) 색 꼬리표 바로 뒤의 탭
 5) 시작하는 칸이 없는 표 줄(한글이 '파일을 읽거나 저장하는데 오류'로 파일을 열지 못한다)
 6) 좌우 여백이 칸 너비보다 넓은 칸(한글이 칸을 넓혀 표가 오른쪽 끝선을 넘는다)
+7) 묶음 도형 안에서 글이 든 도형끼리 겹치거나 묶음 밖으로 나간 것(글이 서로 가린다)
 python3 lint_hwpx.py file.hwpx"""
 import sys, zipfile, re
 from lxml import etree
@@ -51,4 +52,50 @@ for tc in x.findall('.//hp:tc', ns):
     if (int(m.get('left')) + int(m.get('right'))) / U > w - 0.5:
         tightm += 1
 print('여백보다 좁은 칸', tightm); bad += tightm
+clash = 0
+TXT = ('rect', 'ellipse', 'polygon')
+for g in x.iter('{http://www.hancom.co.kr/hwpml/2011/paragraph}container'):
+    if g.get('groupLevel', '0') != '0':
+        continue
+    gw = int(g.find('hp:curSz', ns).get('width')) / U
+    gh = int(g.find('hp:curSz', ns).get('height')) / U
+    boxes = []
+    for ch in g:
+        tag = ch.tag.split('}')[-1]
+        if tag not in TXT:
+            continue
+        txt = ''.join(t.text or '' for t in ch.findall('.//hp:t', ns)).strip()
+        if not txt:
+            continue
+        o, sz = ch.find('hp:offset', ns), ch.find('hp:curSz', ns)
+        bx, by = int(o.get('x')) / U, int(o.get('y')) / U
+        bw, bh = int(sz.get('width')) / U, int(sz.get('height')) / U
+        tm = ch.find('.//hp:textMargin', ns)      # 글이 놓이는 자리는 도형에서 글 여백을 뺀 곳
+        if tm is not None:
+            ml, mr, mt, mb = (int(tm.get(k, '0')) / U for k in ('left', 'right', 'top', 'bottom'))
+            bx, by, bw, bh = bx + ml, by + mt, max(bw - ml - mr, 0.1), max(bh - mt - mb, 0.1)
+        boxes.append((bx, by, bw, bh, txt[:10]))
+        if bx < -0.6 or by < -0.6 or bx + bw > gw + 0.6 or by + bh > gh + 0.6:
+            clash += 1; print('  묶음 밖으로 나간 글:', repr(txt[:12]), round(bx, 1), round(by, 1), round(bw, 1), round(bh, 1), '/', round(gw, 1), round(gh, 1))
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            a, b_ = boxes[i], boxes[j]
+            ix = min(a[0] + a[2], b_[0] + b_[2]) - max(a[0], b_[0])
+            iy = min(a[1] + a[3], b_[1] + b_[3]) - max(a[1], b_[1])
+            if ix > 0.8 and iy > 0.8:
+                small = min(a[2] * a[3], b_[2] * b_[3])
+                inner = (a[0] <= b_[0] and a[1] <= b_[1] and a[0] + a[2] >= b_[0] + b_[2] and a[1] + a[3] >= b_[1] + b_[3]) or \
+                        (b_[0] <= a[0] and b_[1] <= a[1] and b_[0] + b_[2] >= a[0] + a[2] and b_[1] + b_[3] >= a[1] + a[3])
+                if ix * iy > 0.08 * small and not inner:
+                    clash += 1; print('  서로 겹친 글 도형:', repr(a[4]), repr(b_[4]), round(ix, 1), 'x', round(iy, 1), 'mm')
+print('겹친 글 도형', clash); bad += clash
+# 도형 안 글의 세로 자리: 글이 든 도형(원·다각형·사각형)은 가운데 맞춤이어야 한다. 위쪽에 붙으면 원 안 이름이 원 위로 쏠린다.
+# 표지의 날짜·기관 이름처럼 일부러 아래에 붙인 것(BOTTOM)은 그대로 둔다.
+top = 0
+for dt in x.iter('{%s}drawText' % ns['hp']):
+    sl = dt.find('hp:subList', ns)
+    txt = ''.join(t.text or '' for t in dt.findall('.//hp:t', ns)).strip()
+    if txt and sl is not None and sl.get('vertAlign', 'TOP') == 'TOP':
+        top += 1; print('  위쪽에 붙은 도형 글:', repr(txt[:14]))
+print('위쪽에 붙은 도형 글', top); bad += top
 print('OK' if not bad else 'FAIL')

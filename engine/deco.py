@@ -140,6 +140,7 @@ class Deco:
         style: masthead(왼쪽 큰 제목 + 오른쪽 삽화 + 굵은 밑줄: 소식지·가정통신문) | head(왼쪽 정렬 큰 제목 + 위아래 선: 보고서) |
                rule(가운데 제목 + 겹선: 공문서형) | art(그림 띠 바탕) | block(색 면). 정하지 않으면 look을 따른다.
         scene: 장면 삽화 이름, art: 그림 파일이나 그림 자리 이름(외부에서 만든 그림), issue: 제호 아래 한 줄(발행일·호수·기관)."""
+        self._doc_title = getattr(self, '_doc_title', '') or __import__('re').sub(r'\s+', ' ', str(title).replace('↵', ' ')).strip()
         d, C = self.D, self.C
         style = style or {'casual': 'masthead', 'refined': 'head', 'formal': 'rule'}[self.look]
         color = color or self.hue()

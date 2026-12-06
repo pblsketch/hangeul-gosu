@@ -47,8 +47,9 @@
 
 ## 표
 
-- `table(cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6, caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=False)`  
+- `table(cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6, caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=False, hl=None)`  
   머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비. None이면 글 길이로 자동), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈. merge_labels=True: 첫 칸에 같은 이름이 이어지면 한 칸으로 합침. 수치 열은 가운데 정렬.
+  hl=[열 번호, …]: 그 열을 강조색 옅은 바탕 + 굵은 짙은 글로(학습한 계획서의 '시사점'·'반영 사항' 열). 표 너비가 본문 너비의 85% 이상이면 본문 너비까지 넓힌다.
 - `keyvalue(pairs, label_w=27.0, size=None)`  
   이름 칸 | 내용 칸 표(머리행 없음).
 - `bar_table(header, rows, value_col, cols=None, max_value=None, unit='', size=None, bar_w=46.0, aligns=None, caption=None, source=None)`  
@@ -93,20 +94,24 @@
 
 - `pillars(items, top=None, bottom=None, size=None, gap=3.0, arrow=True, mono=False)`  
   과제 기둥형 모형: 주제 띠 → 기둥(큰 번호 원, 색 테 카드, 항목, 색 화살표, 결과 칸) → 성과 띠. items = [(제목, 부제, [항목…], 결과), …](2~4개). mono=True면 주색 하나(결재 문서처럼 과제를 색으로 가를 까닭이 없을 때).
-- `swot(S, W, O, T, strategy=None, style='petal')`, `swot_petal(...)`  
-  가운데로 모이는 꽃잎 네 장(큰 글자 S·W·O·T) + 양옆 항목 + 색 머리 전략 칸.
+- `swot(S, W, O, T, strategy=None, style='petal' | 'circle')`, `swot_petal(...)`, `swot_circle(...)`  
+  petal: 가운데로 모이는 꽃잎 네 장(큰 글자 S·W·O·T) + 양옆 항목 + 색 머리 전략 칸. circle: 원을 네 조각으로 나눈 가운데 그림 + 네 모서리 항목 칸 + 전략 칸.
 - `chevrons(items, icons=None, size=None, h=13.0, shades=None)`  
   화살 띠: items = [(이름, [항목…] 또는 글), …](3~5개). 옅은 색에서 짙은 색으로 가고, icons=['search', …]이면 띠 안에 아이콘.
-- `venn(items, center='', side=None, size=None, dia=None)`  
-  겹친 원 2~3개: items = [(이름, 짧은 글), …]. 겹친 곳은 두 색을 섞은 조각을 덮어 한글과 렌더러가 똑같이 그린다. side=[(머리, 글), …]이면 오른쪽 설명.
+- `venn(items, center='', side=None, size=None, dia=None, overlaps=None)`  
+  겹친 원 2~3개: items = [(이름, 짧은 글), …]. 겹친 곳은 두 색을 곱해 섞은 조각을 덮어 한글과 렌더러가 똑같이 그리고, 원 테두리는 맨 위에 다시 그려 잘리지 않는다. overlaps=['두 원이 겹친 자리 이름', …](1·2, 1·3, 2·3 차례)이면 겹친 자리에 이름을 넣는다. center는 셋이 겹친 가운데. side=[(머리, 글), …]이면 오른쪽에 점 목록.
+- `ring(items, center='', side=None, size=None, dia=None, inner=0.5, sub='')`  
+  조각 고리 모형: 가운데 흰 원(center, sub) 둘레를 영역 조각 3~8개가 감싼다. 조각 이름은 조각 가운데에 맞춰 넣고, 바깥에 점선 고리를 두른다. side=[(머리, 글), …]이면 오른쪽에 번호 목록.
+- `hexagons(items, center=None, size=None, hx=None, side=None)`  
+  벌집 모형: 가운데 육각형(center = (이름, 짧은 글), 짙은 주색) 둘레에 영역 육각형 2~6개(과제 색 테). hx는 육각형 한 변(mm).
 - `radial(center, items, side=None, size=None, box=None)`  
-  가운데 원을 둘러싼 영역 원(3~8개): items = [(이름, 짧은 글[, 설명]), …]. side=True면 가운데 원 + 양옆 카드(왼쪽·오른쪽 카드 수가 달라도 두 줄 높이를 맞춰 한쪽이 비지 않는다).
+  가운데 원을 둘러싼 영역 원(3~8개): items = [(이름, 짧은 글[, 설명]), …]. side=True면 가운데 원(옅은 테두리 원 포함) + 양옆 둥근 카드를 화살표 선으로 잇는다. 카드 쪽 끝에 색 점, 원 쪽 끝에 화살촉. 왼쪽·오른쪽 카드 수가 달라도 한쪽 높이를 꽉 채운다.
 - `voices(items, cols=2, size=None)`  
   면담·설문에서 들은 말: items = [(아이콘 이름, 누구, 말), …]. 얼굴 자리는 아이콘 원, 말은 말풍선 도형.
 - `keyline(text, mark='★', color=None, size=None, style=None)`  
   핵심 문장 띠(한 문서에 한두 번). style: star(격식형, 별은 한글 도형) | rule(정제형, 위아래 선) | marker(캐주얼형, 형광 띠).
 - `stack(items, total=None, unit='', h=9.0, label='')`  
-  구성비 띠 막대(가로 100%): items = [(이름, 값), …]. 칸 너비가 값에 비례하는 한 줄 표, 아래 줄에 이름과 값. 예산·응답 구성비에 쓴다(도넛 여러 개보다 견주기 쉽다).
+  구성비 띠 막대(가로 100%): items = [(이름, 값), …]. 칸 너비가 값에 비례하는 한 줄 표, 아래 줄에 이름과 값. 예산·응답 구성비에 쓴다(도넛 여러 개보다 견주기 쉽다). 작은 칸도 이름과 값이 한 줄에 들어가도록 너비를 넉넉히 잡는다.
 - `logo(text, parts=None)` → 줄 안 표기  
   프로그램 이름을 낱자마다 과제 색으로: `b.para(b.logo('READ') + ' 모형은 …')`. `b.running_head = b.logo('READ') + ' 운영 계획서'`처럼 머리말에도 쓴다.
 - `series(i)` → 색  

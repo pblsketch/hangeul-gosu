@@ -37,7 +37,8 @@ for name, script, out in (('쪽 구성 견본', 'make_paged.py', 'paged.hwpx'), 
                           ('양식 견본', 'make_form.py', 'form.hwpx'), ('높이 맞춤용 문서', 'make_calibration.py', 'calib.hwpx'),
                           ('이음새 맞춤용 문서', 'make_junctions.py', 'junc.hwpx'),
                           ('기관 보고서 견본(결재란·도넛·과제 기둥)', 'make_memo.py', 'memo.hwpx'),
-                          ('과제 색 도식 견본(겹친 원·화살 띠·방사형 카드·말풍선)', 'make_diagrams.py', 'diagrams.hwpx')):
+                          ('과제 색 도식 견본(겹친 원·조각 고리·방사형 화살표·원형 SWOT·벌집·강조 열 표)', 'make_diagrams.py', 'diagrams.hwpx'),
+                          ('주제 색 견본(32가지)', 'make_themes.py', 'themes.hwpx'), ('글꼴 짝 견본(13가지)', 'make_fonts.py', 'fonts.hwpx')):
     o, rc = run(S(script), os.path.join(tmp, out), env={'GOSU_IMAGES': os.path.join(tmp, 'no_images')})      # 견본 그림 없이 만들어 그림 자리 기능을 시험한다
     check(name, rc == 0 and os.path.exists(os.path.join(tmp, out)), o[-300:])
     files.append(os.path.join(tmp, out))
@@ -49,14 +50,33 @@ for preset in ('formal', 'refined', 'casual'):
     check(f'부품 견본 {preset}', rc == 0 and os.path.exists(out), o[-300:])
     parts.append(out)
 
+# 한글 판·환경: 글꼴 짝은 모두 한글에 딸려 오는 글꼴이고, 대체 글꼴은 함초롬뿐이며, 문서 정보가 채워진다
+sys.path.insert(0, os.path.join(ROOT, 'engine'))
+import zipfile as _zf
+from gosu import FONT_SETS, Book as _Book
+from hwpx import HANGUL_FONTS
+check('글꼴 짝 13가지가 모두 한글에 딸려 오는 글꼴', len(FONT_SETS) >= 13 and all(f in HANGUL_FONTS for v in FONT_SETS.values() for f in v),
+      str([f for v in FONT_SETS.values() for f in v if f not in HANGUL_FONTS]))
+_hdr = _zf.ZipFile(os.path.join(tmp, 'fonts.hwpx')).read('Contents/header.xml').decode('utf8')
+_subs = set(re.findall(r'<hh:substFont face="([^"]+)"', _hdr))
+check('대체 글꼴은 함초롬바탕·함초롬돋움뿐(한컴독스 웹·맥·모바일)', bool(_subs) and _subs <= {'함초롬바탕', '함초롬돋움'}, str(_subs))
+_hpf = _zf.ZipFile(os.path.join(tmp, 'letter.hwpx')).read('Contents/content.hpf').decode('utf8')
+check('문서 정보(제목·주제·핵심어) 채움', bool(re.search(r'name="subject" content="text">[^<]+<', _hpf)) and bool(re.search(r'name="keyword" content="text">[^<]+<', _hpf))
+      and '<opf:title>문서</opf:title>' not in _hpf, _hpf[-400:])
+_own = {k for k in _Book.__dict__ if not k.startswith('_')}      # Book이 부품 이름을 가리면 그 부품이 조용히 사라진다(예: info)
+_wrapped = {'donuts', 'linechart', 'acronym', 'cycle', 'likert', 'prepost', 'swot', 'system'}      # 캡션을 붙이려고 일부러 감싼 것
+_clash = sorted({k for base in _Book.__mro__[1:] for k in base.__dict__ if not k.startswith('_')} & _own - _wrapped)
+check('Book 메서드가 부품 이름을 가리지 않음', not _clash, str(_clash))
+
 print('2. 만든 문서가 점검을 통과하는가')
 for f in parts + [os.path.join(tmp, x) for x in ('guide.hwpx', 'letter.hwpx', 'report.hwpx', 'plan.hwpx', 'news.hwpx')]:
     b = os.path.basename(f)
     o, rc = run(T('check_design.py'), f); check(f'디자인(그림 비율·해상도·칸 바탕) {b}', rc == 0 and last_num(o, '고칠 것') == 0, o[-300:])
 o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'guide.hwpx')); check('구조 guide.hwpx', o.endswith('OK'), o[-200:])
 for f in files + parts:      # 시작하는 칸이 없는 표 줄이 있으면 렌더러는 그려도 한글은 파일을 열지 못한다(모든 견본에서 본다)
-    o, rc = run(T('lint_hwpx.py'), f); m_ = re.search(r'칸 없는 표 줄 (\d+)', o); k_ = re.search(r'여백보다 좁은 칸 (\d+)', o)
-    check(f'한글이 여는 표 구조·표 너비 {os.path.basename(f)}', bool(m_ and k_) and m_.group(1) == '0' and k_.group(1) == '0', o[-200:])
+    o, rc = run(T('lint_hwpx.py'), f); m_ = re.search(r'칸 없는 표 줄 (\d+)', o); k_ = re.search(r'여백보다 좁은 칸 (\d+)', o); g_ = re.search(r'겹친 글 도형 (\d+)', o)
+    t_ = re.search(r'위쪽에 붙은 도형 글 (\d+)', o)
+    check(f'한글이 여는 표 구조·표 너비·도형 글 겹침·도형 글 가운데 {os.path.basename(f)}', bool(m_ and k_ and g_ and t_) and m_.group(1) == '0' and k_.group(1) == '0' and g_.group(1) == '0' and t_.group(1) == '0', o[-300:])
 o, rc = run(T('check_print.py'), os.path.join(tmp, 'guide.hwpx')); check('대비 guide.hwpx(그림 바탕 위 글 포함)', last_num(o, '대비 고칠 것') == 0, o[-300:])
 for f in files[:8]:
     b = os.path.basename(f)

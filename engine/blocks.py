@@ -195,9 +195,11 @@ class Blocks:
 
     # ------------------------------------------------------------------ SWOT
     def swot(self, S=(), W=(), O=(), T=(), strategy=None, size=None, labels=None, style=None):
-        """SWOT 분석(2×2) + 전략(SO·ST·WO·WT). 각 칸은 짧은 항목 2~4개. style='petal'이면 꽃잎형(engine/show.py)."""
+        """SWOT 분석(2×2) + 전략(SO·ST·WO·WT). 각 칸은 짧은 항목 2~4개. style='petal'이면 꽃잎형, 'circle'이면 원형(engine/show.py)."""
         if (style or self.T.get('swot')) == 'petal':
             return self.swot_petal(S, W, O, T, strategy=strategy, size=size)
+        if (style or self.T.get('swot')) == 'circle':      # 넷으로 나눈 원 + 양옆 항목
+            return self.swot_circle(S, W, O, T, strategy=strategy, size=size)
         d, C, F = self.D, self.C, self.F
         size = size or self.Z['table']
         labels = labels or {'S': '강점', 'W': '약점', 'O': '기회', 'T': '위협'}

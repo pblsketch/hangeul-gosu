@@ -20,14 +20,14 @@ python3 tools/selftest.py              # 자체 시험
 ## 문서를 만드는 세 가지 길
 
 1. **파이썬**(쪽 채움까지 가장 정밀): 같은 갈래의 견본을 복사해 내용만 바꾼다.
-   `samples/make_memo.py`(기관 내부 보고서), `make_diagrams.py`(과제 색 도식 모음: 시청 사업 계획), `make_plan.py`(공모 계획서), `make_report.py`(결과 보고서), `make_news.py`(소식지), `make_letter.py`(가정통신문), `make_guide.py`(행사 안내).
+   `samples/make_memo.py`(기관 내부 보고서), `make_diagrams.py`(과제 색 도식 모음: 시청 사업 계획, 표지 + 5쪽), `make_themes.py`(주제 색 32가지), `make_fonts.py`(글꼴 짝 13가지), `make_plan.py`(공모 계획서), `make_report.py`(결과 보고서), `make_news.py`(소식지), `make_letter.py`(가정통신문), `make_guide.py`(행사 안내).
 2. **JSON 설계서**(코드 없이): [`docs/spec.md`](docs/spec.md) 꼴로 쓰고 `python3 tools/build.py spec.json out.hwpx --check`.
 3. **MCP 도구**: `python3 tools/mcp_server.py`를 MCP 서버로 등록하면 도구 8개(`get_guide`, `list_parts`, `read_source`, `build_document`, `check_document`, `image_prompts`, `fetch_images`, `render_pages`)를 부른다([`docs/ai-platforms.md`](docs/ai-platforms.md)).
 
 ## 작업 순서
 
 1. 요구 조건(문서 갈래, 쪽수, 정해진 목차·양식, 심사 기준)을 받는다. 정해지지 않은 것은 `refs/doc-profiles.md`의 기본값을 쓰고 무엇을 가정했는지 말한다.
-2. 프리셋을 고른다: `formal`(계획서·공문서·기관 보고서), `refined`(결과·분석 보고서), `casual`(안내문·소식지·행사 안내). 주제 색은 `Book(theme='navy-amber')`처럼 이름이나 `('#주색', '#강조색')` 두 색으로 정한다(`engine/gosu.py`의 `THEMES`).
+2. 프리셋을 고른다: `formal`(계획서·공문서·기관 보고서), `refined`(결과·분석 보고서), `casual`(안내문·소식지·행사 안내). 주제 색은 `Book(theme='navy-amber')`처럼 이름(32가지, `engine/gosu.py`의 `THEMES`·`THEME_INFO`)이나 `('#주색', '#강조색')` 두 색으로 정한다. 글꼴 짝은 `Book(fonts='modern')`처럼 13가지(`FONT_SETS`)에서 고르고, 한컴독스 웹·맥·모바일에서 볼 문서는 `fonts='basic'`.
 3. 근거를 먼저 정리한다. **숫자·서지·인명은 받은 자료에 있는 것만 쓴다.** 없으면 `b.unsure('○○')`(JSON은 `[[○○]]`)로 빨갛게 남긴다.
 4. 쪽마다 무엇을 넣을지 짠다. 한 쪽에 형식 두 가지 이상(서술 + 표, 개조식 + 도식, 표 + 그래프), 그래프·표 뒤에 해석 한두 줄. 갈래별 짜임은 [`rules/content.md`](rules/content.md).
 5. 만든다. 쪽 구성을 정한 문서는 쪽마다 `b.page(n)`을 부르고, 렌더러가 있으면 `python3 tools/autofit.py build.py out.hwpx --tails`로 쪽을 채운 뒤 `tools/toc.py`로 차례 쪽 번호를 채운다.

@@ -64,11 +64,22 @@ def ink_on(fill, dark='#1A1A1A'):
 
 
 def deepen(c, target=4.6):
-    """흰 글자가 올라가도 읽히도록(대비 target) 같은 색상에서 조금씩 짙게 한다."""
-    k = 0.0
-    while contrast('#FFFFFF', shade(c, k) if k else c) < target and k < 0.6:
-        k += 0.02
-    return shade(c, k) if k else c
+    """흰 글자가 올라가도 읽히도록(대비 target) 같은 색상에서 조금씩 짙게 한다.
+    검정을 섞으면 색이 탁해지므로 색상(H)은 두고 밝기(L)만 내리며 채도(S)는 조금 올려 맑은 색을 지킨다."""
+    import colorsys
+    if contrast('#FFFFFF', c) >= target:
+        return c
+    r, g, b = [v / 255 for v in _rgb(c)]
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    out = c
+    for k in range(1, 61):
+        l2 = max(0.0, l - 0.01 * k)
+        s2 = min(1.0, s * (1 + 0.004 * k)) if s > 0.08 else s
+        rr, gg, bb = colorsys.hls_to_rgb(h, l2, s2)
+        out = '#%02X%02X%02X' % (round(rr * 255), round(gg * 255), round(bb * 255))
+        if contrast('#FFFFFF', out) >= target:
+            return out
+    return out
 
 def tint(color, t):
     """흰색 쪽으로 t(0~1)만큼 옅게."""
