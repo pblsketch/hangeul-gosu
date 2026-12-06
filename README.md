@@ -4,7 +4,7 @@
 ![version](https://img.shields.io/badge/version-3.3.0-1F3A5F)
 ![license](https://img.shields.io/badge/license-MIT-2E7D5B)
 ![HWPX](https://img.shields.io/badge/HWPX-%EA%B8%B0%EB%B3%B8%20%ED%98%95%EC%8B%9D-2F6DB5)
-![Hangul 2022](https://img.shields.io/badge/%ED%95%9C%EA%B8%80%202022-%ED%99%95%EC%9D%B8-5A6577)
+![한글 2018~2024 · 한컴독스](https://img.shields.io/badge/%ED%95%9C%EA%B8%80-2018~2024%20%C2%B7%20%ED%95%9C%EC%BB%B4%EB%8F%85%EC%8A%A4%20%EB%8C%80%EC%9D%91-1F7A6E)
 
 ### 말로 부탁하면, 결재 올리고 심사에 내도 되는 한글 문서가 나옵니다.
 
