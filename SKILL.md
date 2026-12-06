@@ -22,7 +22,7 @@ description: 한글(HWPX) 계획서·보고서·가정통신문·소식지·행�
 
 받은 양식에 내용만 채우는 일은 1 → 3 → `tools/fill_form.py` → 7 → 8 → 9로 간다.
 받은 자료는 `python3 tools/extract.py 자료`로 읽는다(폴더·zip을 주면 안의 파일을 모두). 한글(hwp·hwpx), PDF, 워드·엑셀·파워포인트(docx·xlsx·pptx, 오픈오피스 포함), csv, md, txt, html, rtf, json, 그림을 읽고, 옛 형식(doc·xls·ppt)은 리브레오피스가 있으면 읽는다(`--formats`로 목록).
-- **수치는 원자료에서 그대로 가져오고, 표 모양은 문서에 맞게 다시 짠다.** 필요한 범위만 꺼내(`--sheet 1학기 --range B2:F14`, 파이썬은 `from extract import table`) `b.table()`에 넘긴다. 값만 한글의 일반 표로 들어가므로 한글에서 고치기 쉽고, 엑셀 수식은 따라오지 않는다. 시트를 통째로 옮기지 않는다(`rules/content.md` '엑셀·csv에서 가져온 표'). 엑셀 수치는 엑셀 화면에 보이는 모양(소수 자리, 쉼표, %)으로 읽히고, 날짜는 '2027. 3. 1.'로 바뀐다. 저장된 값 그대로가 필요하면 `--raw`.
+- **엑셀·csv는 수치의 원자료로 쓴다.** 자료가 말하려는 것에 맞춰 표(필요한 범위만), 그래프(흐름은 꺾은선, 비교는 막대, 구성비는 도넛), 핵심 숫자(숫자 줄·요약·문장) 가운데 고르거나 섞는다. 수치를 뽑고 계산하는 일은 코드로 한다: `sys.path.insert(0, 'tools'); from extract import data; d = data('대출.xlsx', sheet='월별', rng='A1:C13')` 뒤 `d.labels`, `d.nums('2026')`, `d.pairs('대출')`, `d.total()`, `d.change()`. 고르는 기준은 `rules/content.md` '엑셀·csv 자료 쓰기'. 값만 한글의 일반 표·도형으로 들어가므로 한글에서 고치기 쉽다(엑셀 수식은 따라오지 않는다). 엑셀 수치는 엑셀 화면에 보이는 모양(소수 자리, 쉼표, %)으로 읽히고, 날짜는 '2027. 3. 1.'로 바뀐다. 저장된 값 그대로가 필요하면 `--raw`.
 - 그림 속 글자는 AI가 그림을 직접 보고 읽는다(tesseract와 한국어 데이터가 있으면 글자 인식 결과도 붙지만 틀릴 수 있다).
 - 사진의 찍은 곳(GPS)·기기 정보는 엔진이 넣을 때 알아서 지운다(문서에 보이지 않는 정보라 지워도 잃는 것이 없다). 따로 할 일은 없다.
 - 한셀(.cell)·한쇼(.show)는 읽지 않고 xlsx·pptx로 저장해 달라고 한다(형식 설명이 공개되지 않아 수치가 틀리게 읽힐 수 있다). 배포용·암호 HWP와 스캔 PDF(글자 인식 프로그램이 없을 때)는 못 읽는다고 알린다.
@@ -83,8 +83,8 @@ b.photo('photos/class.jpg', 80, 55, caption='아침 독서 시간')             
 - **연결된 이미지 생성 도구가 있으면 묻지 말고 쓴다.** Canva 커넥터가 있으면 이 순서로 사람 손 없이 끝까지 간다(자세한 것은 `refs/external-tools.md` '이미지 생성 도구 연결'):
   1. 문서를 짓고 `python3 tools/images.py prompts out.hwpx --json` → 자리마다 주문 글(그림 방향 + 그림체 + 팔레트 + 구도 + 피할 것)과 Canva 비율·형식
   2. 자리마다 `generate-image(prompt, aspectRatio)` → `get-generate-image-job`으로 media id
-  3. 비율이 같은 것끼리 `create-design(references=[media id…], format=…, brief='참조 그림을 한 페이지에 하나씩 여백 없이')` → `get-create-design-async-job` → `export-design(png, width)`
-  4. `python3 tools/images.py fetch out.hwpx --order 자리1,자리2 <주소…>` → 다시 짓기 → `images.py check`와 쪽 그림으로 그림체·해상도 확인
+  3. 그림 하나에 디자인 하나씩 `create-design(references=[media id], format=…, brief='참조 그림 한 장을 여백 없이')` → `get-create-design-async-job` → `export-design(png, width)`(여러 장을 묶으면 그림이 되풀이되거나 차례가 바뀌는 일이 있다)
+  4. `python3 tools/images.py fetch out.hwpx 자리 <주소…>`(빈 쪽은 걸러 냄) → 다시 짓기 → `images.py check`와 쪽 그림으로 그림체·해상도 확인. 생성 한도에 걸리면 만든 그림부터 넣고 나머지는 대신할 그림으로 둔다
 - 다른 생성 도구도 같다: 주문 글로 만들고, 파일이나 주소를 `place`/`fetch`로 넣는다. 도구가 없거나 내려받을 수 없으면 대신할 그림을 그대로 두고 무엇을 못 넣었는지 알린다.
 - 실적 사진(`kind='photo'`)은 생성 그림으로 채우지 않는다. 생성 그림을 넣은 문서는 그림·도구·주문 글을 `templates/asset-ledger.md`에 적는다.
 - 내장 그림 재료는 `engine/art.py`: 장면 삽화(`scene`: school, hills, books, team, growth, notice, desk, city), 아이콘(Lucide 2,500여 개, `b.ico('phone')`로 줄 안에), 도넛·선 그래프, 표지 그림, QR. 글자는 그림에 넣지 않는다.
@@ -113,7 +113,7 @@ python3 tools/dumptext.py form.hwpx                          # 양식의 글을 
 python3 tools/fill_form.py form.hwpx out.hwpx data.json      # 글만 바꾼다. 서식·그림·다른 파일은 그대로
 ```
 
-`data.json`: `{"replace": {"{{학교명}}": "가람초"}, "cells": {"담당자": "홍길동"}, "below": {"운영 목표": "…"}}`. 못 찾은 항목이 있으면 알려 주고 종료 코드 1을 낸다. HWP(5.0) 양식은 한글에서 HWPX로 다시 저장한 뒤 쓴다.
+`data.json`: `{"replace": {"{{학교명}}": "한글초"}, "cells": {"담당자": "홍길동"}, "below": {"운영 목표": "…"}}`. 못 찾은 항목이 있으면 알려 주고 종료 코드 1을 낸다. HWP(5.0) 양식은 한글에서 HWPX로 다시 저장한 뒤 쓴다.
 
 ## 점검
 

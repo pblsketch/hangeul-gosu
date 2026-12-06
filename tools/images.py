@@ -81,12 +81,16 @@ def order(s, m):
         parts.append(f'Color palette limited to {pal} with plenty of white or off-white; no neon, no heavy gradients.')
     if D.get('people', True):
         parts.append('People, if any: Korean elementary school students and teachers, natural and modest, small in the frame or seen from the side or back, '
-                     'no close-up faces, nobody singled out.')
+                     'no close-up faces, nobody singled out. Students wear everyday casual clothes (Korean public elementary schools have no uniforms): '
+                     'sweaters, hoodies, t-shirts, jeans; no school uniforms, ties, blazers, sailor collars or pleated uniform skirts. '
+                     'Nobody holds a phone or tablet unless the subject asks for it.')
     else:
         parts.append('No people; show objects and spaces only.')
     parts.append(f'Composition: {shape} ({w:g}:{h:g}), one clear focal point near the center, calm empty margins so edges can be cropped, '
+                 'pure white background that blends into the paper (no gray floor panel), '
                  'consistent line weight and lighting with the other illustrations in the same document.')
-    avoid = 'any text, letters, numbers, signage, logos, watermarks, frames, borders, collage panels, brand products, cartoon characters'
+    avoid = ('any text, letters, numbers, signage, logos, watermarks, frames, borders, collage panels, brand products, cartoon characters, '
+             'school uniforms, smartphones, adults standing with crossed arms, Japanese-style classrooms or sliding doors, colored floor shadows or blobs under the scene')
     if D.get('avoid'):
         avoid += ', ' + D['avoid']
     parts.append(f'Avoid: {avoid}.')
@@ -218,7 +222,7 @@ def main():
         if '--order' in sys.argv:      # 한 디자인에 여러 그림을 쪽마다 하나씩 넣어 내보낸 경우: 빈 쪽을 빼고 차례대로 자리에 넣는다
             k = sys.argv.index('--order')
             names = sys.argv[k + 1].split(',')
-            urls = [x for x in sys.argv[3:] if x not in ('--order', sys.argv[k + 1])]
+            urls = [x for x in sys.argv[3:] if x not in ('--order', sys.argv[k + 1]) and not x.startswith('--')]
             tmp = tempfile.mkdtemp(prefix='gosu-img-')
             pages = []
             for i, u in enumerate(urls):
@@ -238,7 +242,7 @@ def main():
             mp = json.load(open(sys.argv[sys.argv.index('--map') + 1], encoding='utf8'))
             jobs = [(k, v if isinstance(v, list) else [v]) for k, v in mp.items()]
         else:
-            jobs = [(sys.argv[3], sys.argv[4:])]
+            jobs = [(sys.argv[3], [x for x in sys.argv[4:] if not x.startswith('--')])]
         for name, urls in jobs:
             tmp = tempfile.mkdtemp(prefix='gosu-img-')
             files = []

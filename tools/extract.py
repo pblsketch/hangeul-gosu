@@ -14,9 +14,11 @@
 
 - 표는 '▦ 칸 | 칸' 줄로 보인다(tools/dumptext.py와 같다). --json이면 표마다 행과 열이 그대로 나온다.
 - 엑셀 수치는 엑셀 화면에 보이는 모양(소수 자리, 천 단위 쉼표, %, 날짜)으로 읽는다. 날짜는 공문서 표기 '2027. 3. 1.'로 쓴다.
-- 값만 가져와 한글의 일반 표로 새로 짓는다(엑셀 개체를 붙이지 않으므로 한글에서 칸을 고치기는 직접 친 표와 같다. 수식은 따라오지 않는다).
-  시트를 통째로 옮기지 말고 필요한 범위(--range)만 가져와 문서에 맞게 다시 짠다(rules/content.md '엑셀·csv에서 가져온 표').
-  파이썬에서는 from extract import table; rows = table('통계.xlsx', sheet='1학기', rng='A1:E12').
+- 엑셀·csv는 수치의 원자료다. 자료에 맞춰 표(필요한 범위만 --range), 그래프, 핵심 숫자 문장 가운데 고르거나 섞는다
+  (rules/content.md '엑셀·csv 자료 쓰기'). 파이썬: from extract import data; d = data('통계.xlsx', sheet='월별', rng='A1:C13') 뒤
+  표 b.table(None, d.header, d.body), 그래프 b.linechart(d.labels, [d.nums('2026')]), 문장 d.total('대출'), d.change('대출').
+  JSON 설계서는 {"$data": "통계.xlsx", "get": "nums", "col": "2026"}처럼 값을 파일에서 바로 가져온다(docs/spec.md).
+  값만 한글의 일반 표·도형으로 들어가므로 한글에서 고치기 쉽다(엑셀 수식은 따라오지 않는다).
 - 그림 파일은 크기, 찍은 날, 찍은 곳(GPS) 정보가 남아 있는지를 알려 준다. 그림 속 글자는 AI가 그림을 직접 보고 읽는 쪽이
   정확하다. tesseract와 한국어 데이터(kor)가 깔려 있으면 글자 인식(OCR) 결과도 붙인다(틀릴 수 있으니 원본과 대조).
 - 한셀(.cell)·한쇼(.show)는 형식 설명이 공개되지 않아 읽지 않는다: 한셀·한쇼에서 xlsx·pptx로 저장해서 쓴다.
@@ -173,6 +175,7 @@ def read_hwp(path, opt):
                     chars.append(chr(c))
                 k += 1
             t = ''.join(chars).rstrip()
+            t = t.encode('utf-16-le', 'surrogatepass').decode('utf-16-le', 'replace')      # 한자 확장 글자 같은 짝 글자를 합친다
             if t:
                 r.lines.append(t)
     ole.close()
@@ -1095,6 +1098,91 @@ def _cut(res, rng):
     return out
 
 
+def num(s):
+    """표에 적힌 글자에서 수치를 읽는다: '4,560' → 4560, '38%' → 38, '(1,200)' → -1200, '3.2권' → 3.2. 수치가 없으면 None('-', 빈칸)."""
+    if s is None:
+        return None
+    if isinstance(s, (int, float)):
+        return float(s)
+    t = str(s).strip().replace(',', '').replace('\u2212', '-')
+    neg = t.startswith('(') and t.endswith(')')
+    m = re.search(r'[-+]?\d+(?:\.\d+)?', t)
+    if not m or t in ('-', '–'):
+        return None
+    v = float(m.group(0))
+    return -v if neg else v
+
+
+class Data:
+    """엑셀·csv 표를 문서에 쓰기 좋게 다루는 작은 상자. 표, 그래프, 문장 어디에든 쓴다.
+        d = data('대출.xlsx', sheet='월별', rng='A1:C10')     # 첫 줄이 머리줄
+        d.labels                → 첫 열(가로 이름): ['3월', '4월', …]
+        d.col('2026학년도')      → 그 열의 글자 그대로
+        d.nums('2026학년도')     → 그 열의 수치(쉼표·% 뗌)
+        d.rows                  → 표 전체(머리줄 포함): b.table(None, d.header, d.body)에 바로
+        d.pick('학년', '대출')   → 고른 열만 남긴 새 Data(열 차례도 바꿈)
+        d.total('대출'), d.change('대출')  → 합계, 처음과 끝의 차이·증가율(%)
+    수치 계산은 여기서 하고 문장에 넣는다(손으로 계산하지 않는다). 반올림 자리는 문서에서 정한다."""
+    def __init__(self, rows, header=True):
+        rows = [list(r) for r in rows]
+        self.header = rows[0] if (header and rows) else [f'열{i + 1}' for i in range(len(rows[0]) if rows else 0)]
+        self.body = rows[1:] if (header and rows) else rows
+        self.rows = [self.header] + self.body
+
+    def _i(self, key):
+        if isinstance(key, int):
+            return key
+        if key in self.header:
+            return self.header.index(key)
+        hit = [i for i, h in enumerate(self.header) if key in h]
+        if len(hit) == 1:
+            return hit[0]
+        if hit:
+            raise KeyError(f'"{key}"가 여러 열과 맞습니다: {", ".join(self.header[i] for i in hit)}. 머리줄 이름을 다 적거나 번호(0부터)로 고르세요')
+        raise KeyError(f'열 "{key}"를 찾지 못했습니다(머리줄: {", ".join(self.header)})')
+
+    @property
+    def labels(self):
+        return [r[0] for r in self.body]
+
+    def col(self, key):
+        i = self._i(key)
+        return [r[i] if i < len(r) else '' for r in self.body]
+
+    def nums(self, key):
+        v = [num(x) for x in self.col(key)]
+        if v and all(x is None for x in v):
+            raise ValueError(f'"{self.header[self._i(key)]}" 열에 수치가 없습니다. 계산값이 저장되지 않은 수식이면 엑셀에서 열어 저장한 뒤 다시 읽으세요')
+        return v
+
+    def pick(self, *keys):
+        idx = [self._i(k) for k in keys]
+        return Data([[r[i] if i < len(r) else '' for i in idx] for r in self.rows])
+
+    def where(self, fn):
+        """조건에 맞는 행만: d.where(lambda r: r[0] != '합계')"""
+        return Data([self.header] + [r for r in self.body if fn(r)])
+
+    def total(self, key):
+        return sum(v for v in self.nums(key) if v is not None)
+
+    def change(self, key):
+        v = [x for x in self.nums(key) if x is not None]
+        if len(v) < 2:
+            return None, None
+        diff = v[-1] - v[0]
+        return diff, (diff / v[0] * 100 if v[0] else None)
+
+    def pairs(self, key, label=0):
+        """[(이름, 수치)]: b.bars(), b.donuts() 같은 부품에 넣기 좋게."""
+        return [(a, b) for a, b in zip(self.col(label), self.nums(key)) if b is not None]
+
+
+def data(path, sheet=None, rng=None, raw=False, header=True):
+    """엑셀·csv 표를 Data로 읽는다(Data 설명 참고). 값은 엑셀 화면에 보이는 모양으로 읽고, nums()로 수치를 뽑는다."""
+    return Data(table(path, sheet, rng, raw), header)
+
+
 def table(path, sheet=None, rng=None, raw=False):
     """엑셀·csv 표 하나를 행 목록(글자)으로 돌려준다. 파이썬 견본에서 b.table()에 바로 넘긴다.
         sys.path.insert(0, 'tools'); from extract import table
@@ -1103,6 +1191,9 @@ def table(path, sheet=None, rng=None, raw=False):
     res = read(path, {'sheet': sheet, 'range': rng, 'raw': raw})[0][1]
     if not isinstance(res, Result) or not res.tables:
         raise ValueError(f'표를 찾지 못했습니다: {path} {res if isinstance(res, str) else ""}')
+    for n in res.notes:      # 계산값 없는 수식, 합친 칸 같은 알림은 파이썬에서도 보인다
+        if '수식' in n or '합친 칸' in n:
+            print(f'[자료] {os.path.basename(path)}: {n}', file=sys.stderr)
     return res.tables[0]['rows']
 
 
@@ -1155,10 +1246,10 @@ def main():
             chunks.append(head + body)
         text = '\n\n'.join(chunks)
     if out:
-        open(out, 'w', encoding='utf8').write(text)
+        open(out, 'w', encoding='utf8', errors='replace').write(text)
         print(f'{out}: {len(results)}개 파일, {len(text):,}자')
     else:
-        print(text)
+        sys.stdout.write(text.encode('utf-8', 'replace').decode('utf-8') + '\n')
     bad = sum(1 for _, res in results if not isinstance(res, Result) and res.startswith('(읽지 못함'))
     if bad and bad == len(results):
         sys.exit(1)

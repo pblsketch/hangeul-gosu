@@ -42,6 +42,11 @@ def _tint(color, t):
     return '#%02X%02X%02X' % tuple(int(round(v + (255 - v) * t)) for v in (r, g_, b))
 
 
+def _src(t, head='자료'):
+    """'자료: 학교 기록'처럼 앞에 붙여 준 머리말을 떼어 '자료: 자료: …'를 막는다."""
+    return re.sub(r'^\s*(%s|출처)\s*[:：]\s*' % head, '', str(t))
+
+
 class Book(Deco, Blocks):
     def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None,
                  images='images', art_dir=None):
@@ -93,7 +98,11 @@ class Book(Deco, Blocks):
     # 문단 모양은 쓸 때마다 만든다(쪽별 줄 간격 배율이 그때의 값으로 들어간다)
     @property
     def pp_body(self):
-        return self.D.pp(align='JUSTIFY', line=self.T['line']['body'], keep_word=self.T.get('wrap', 'char') == 'word', indent=self.T.get('indent', 0.0))
+        return self.D.pp(align=self._body_align(), line=self.T['line']['body'], keep_word=self.T.get('wrap', 'char') == 'word', indent=self.T.get('indent', 0.0))
+
+    def _body_align(self):
+        """좁은 단(100mm 미만)에서 어절 단위로 나누면 양쪽 정렬이 낱말 사이를 크게 벌리므로 왼쪽 정렬로 둔다."""
+        return 'LEFT' if (self.W < 100 and self.T.get('wrap', 'char') == 'word') else 'JUSTIFY'
 
     @property
     def pp_bul(self):
@@ -223,16 +232,26 @@ class Book(Deco, Blocks):
         return (kind, self.T['rule']['thin'] if w is None else w, color or self.C['line'])
 
     # ------------------------------------------------------------------ 표지
-    def cover(self, title, subtitle='', org='', date='', tag='', art=None, scene=None):
+    def cover(self, title, subtitle='', org='', date='', tag='', art=None, scene=None, field=None, figures=None, figures_note=''):
         """표지. 프리셋의 cover: band(색 바탕 제목 칸) | rule(위아래 선) | card(둥근 색 판) | classic(겹선 틀) |
         editorial(왼쪽 정렬 큰 제목 + 색 면 그림) | art(전면 그림 바탕 + 큰 제목).
-        art: 표지 그림 종류(art.Art.cover의 kind)나 그림 파일 경로. scene: 표지에 올릴 장면 삽화 이름."""
+        art: 표지 그림 종류(art.Art.cover의 kind)나 그림 파일 경로. scene: 표지에 올릴 그림(그림 파일 | (그림 자리, 대신할 그림[, 주문 글]) | 삽화 이름).
+        field: 공모 서식의 표지 칸 [('연구 영역', '교육과정'), ('과제 번호', '교-4')]: 왼쪽 위에 작은 표로 둔다.
+        figures: 편집형 표지에 크게 싣는 핵심 숫자 [(값, 단위, 이름), …](결과 보고서처럼 숫자가 내용을 말할 때. 그림 대신)."""
         d, C, F = self.D, self.C, self.F
         self._has_cover = self._need_ctrl = True
         style = self.T['cover']
         if style in ('art', 'editorial'):
+            self._cover_figures, self._cover_fnote = figures, figures_note
             return self._cover_art(style, title, subtitle, org, date, tag, art, scene)
-        self.gap(38)
+        if field:
+            ln = self._ln(0.25, C['ink'])
+            rows = [[Cell(k, bfid=d.bf(all=ln, fill=C['head_fill']), align='CENTER', va='CENTER', size=9.0, bold=True, color=C['ink'], font=F['head']),
+                     Cell(v, bfid=d.bf(all=ln), align='CENTER', va='CENTER', size=9.5, color=C['ink'], font=F['head'])] for k, v in field]
+            self._obj(d.table([24, 40], rows, heights=[7.0] * len(rows), grid=False), align='LEFT', prev=0.0, nxt=0.0)
+            self.gap(max(10, 38 - 7.4 * len(field)))
+        else:
+            self.gap(38)
         if tag:
             self.add(d.p(tag, pp=d.pp(align='CENTER', line=130), size=12, color=C['muted'], bold=True, font=F['head']))
             self.gap(6)
@@ -281,9 +300,10 @@ class Book(Deco, Blocks):
         d, C, F = self.D, self.C, self.F
         title = title.replace('\n', '↵')
         kind = art or self.T.get('cover_art', 'bloom' if style == 'art' else 'frame')
-        path = kind if os.path.exists(str(kind)) else self.A.cover(kind)
-        bgp = d.pic(path, 210, 297, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt='표지 바탕 그림입니다.')
-        self.add(d.p_obj(bgp, pp=d.pp(align='LEFT', line=100)))
+        if not (style == 'editorial' and (scene or getattr(self, '_cover_figures', None))):      # 편집형 표지에 그림·숫자를 주면 색 면 바탕 대신 그것을 크게 싣는다
+            path = kind if os.path.exists(str(kind)) else self.A.cover(kind)
+            bgp = d.pic(path, 210, 297, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt='표지 바탕 그림입니다.')
+            self.add(d.p_obj(bgp, pp=d.pp(align='LEFT', line=100)))
         left = 6.0 if style == 'art' else 2.0
         if style == 'art':
             self.gap(22 if kind == 'field' else 46)
@@ -299,8 +319,12 @@ class Book(Deco, Blocks):
             self.add(d.p(title, pp=d.pp(align='LEFT', line=120, left=left, keep_word=True), size=tsz, bold=True, color=C['ink'], font=F['display'], spacing=-4))
             if subtitle:
                 self.add(d.p(subtitle, pp=d.pp(align='LEFT', line=140, left=left, prev=4.0, keep_word=True), size=13.5, color=C['text'], font=F['body']))
-            if scene:      # 삽화는 정해진 자리에 띄운다(field 표지는 색 면 바로 위에 올려놓는다)
-                sp = scene if os.path.exists(str(scene)) else self.A.scene(scene, 108)
+            if scene:      # 삽화는 정해진 자리에 띄운다(field 표지는 색 면 바로 위에 올려놓는다). 그림 파일 | 그림 자리 (이름, 대신할 그림[, 주문 글]) | 삽화 이름
+                if isinstance(scene, tuple):
+                    sp = self.slot(str(scene[0]), 108, 72, brief=scene[2] if len(scene) > 2 else f'문서 표지의 대표 그림: {title.replace("↵", " ")}',
+                                   fallback=scene[1], r=self.T.get('radius', 3.0))
+                else:
+                    sp = scene if os.path.exists(str(scene)) else self.A.scene(scene, 108)
                 sy = (297 * 0.70 - 2.2 - 72.0 + 3.4) if kind == 'field' else 150.0
                 self.add(d.p_obj(d.pic(sp, 108, 72, float_={'x': 210 - 15 - 108, 'y': sy, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt='표지 삽화입니다.'),
                                  pp=d.pp(align='LEFT', line=100)))
@@ -313,6 +337,32 @@ class Book(Deco, Blocks):
             self._obj(d.table([46], [[Cell('', bfid=d.bf(t=('SOLID', 1.2, C['accent'])), margin=(0, 0, 0, 0))]], heights=[1.2], grid=False), prev=5.0, nxt=4.0)
             if subtitle:
                 self.add(d.p(subtitle, pp=d.pp(align='LEFT', line=145, left=left, keep_word=True), size=12.5, color=C['text'], font=F['body']))
+            if scene:
+                sw, sh = self.W - left, round((self.W - left) * 0.56, 1)
+                if os.path.exists(str(scene)):
+                    sp = self.A.photo(scene, sw, sh, r=0)
+                elif isinstance(scene, tuple):
+                    sp = self.slot(str(scene[0]), sw, sh, brief=scene[2] if len(scene) > 2 else f'문서 표지의 대표 그림: {title.replace("↵", " ")}', fallback=scene[1], r=0)
+                else:
+                    sp = self._fit_art(self.A.scene(scene, sw), sw, sh, 0, 'rect')
+                self.gap(16)
+                self.add(self._picp(sp, sw, sh, align='RIGHT', alt='표지 그림입니다.'))
+            figs = getattr(self, '_cover_figures', None)
+            if figs:      # 핵심 숫자: 큰 숫자 + 단위, 아래에 이름(가는 선으로 나눔)
+                self.gap(62)
+                n = len(figs)
+                cw = round((self.W - left) / n, 2)
+                cells = []
+                for k, it in enumerate(figs):
+                    v, u, lab = it[0], it[1], it[2]
+                    p1 = d.p(str(v), pp=d.pp(align='LEFT', line=100), size=34, bold=True, color=C['accent'], font=F['display'],
+                             after_runs=(f'<hp:run charPrIDRef="{d.cp(13, C["accent"], True, None, F["head"])}"><hp:t>{"" if str(u).startswith("%") else " "}{escape(str(u))}</hp:t></hp:run>' if u else ''))
+                    p2 = d.p(lab, pp=d.pp(align='LEFT', line=130, prev=1.6, keep_word=True), size=10.5, color=C['text'], font=F['body'])
+                    cells.append(Cell([p1, p2], bfid=d.bf(t=('SOLID', 0.6, C['accent']), l=self._ln(0.12, C['line']) if k else None), va='TOP', margin=(3.0 if k else 0.0, 2.0, 3.2, 1.0)))
+                self._obj(d.table([cw] * (n - 1) + [round(self.W - left - cw * (n - 1), 2)], [cells], heights=[32], grid=False), align='RIGHT', prev=0.0, nxt=0.0)
+                fn = getattr(self, '_cover_fnote', '')
+                if fn:
+                    self.add(d.p(fn, pp=d.pp(align='LEFT', line=140, left=left, prev=4.0, keep_word=True), size=10.0, color=C['muted'], font=F['body']))
             self._cover_foot = (org, date, 'LEFT', left)
         # 발행 기관·날짜는 종이 아래쪽 정해진 자리에 띄운 글상자로 둔다(위 내용 길이와 상관없이 같은 자리)
         org_, date_, al, lf = self._cover_foot
@@ -431,7 +481,7 @@ class Book(Deco, Blocks):
             dot = self.G.el('ellipse', 6.2, 6.2, text=nump, fill=col, line=S.NOLINE, margin=(0, 0, 0, 0))
             t = d.table([8.2, self.W - 8.2],
                         [[Cell([d.p_obj(dot, pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)),
-                          Cell(title, bfid=d.bf(b=('DOT', 0.4, _tint2(col, 0.35))), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110,
+                          Cell(title, bfid=d.bf(b=('SOLID', 0.12, _tint2(col, 0.45))), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110,
                                margin=(0.8, 0, 0.3, 0.9))]],
                         heights=[7.2], grid=False)
             self._obj(t, prev=prev, nxt=1.2, page_break=page_break, keep_next=True)
@@ -444,13 +494,21 @@ class Book(Deco, Blocks):
                         heights=[6.8], grid=False)
             self._obj(t, prev=prev, nxt=0.8, page_break=page_break, keep_next=True)
 
+    def heading(self, title, page_break=False):
+        """번호 없는 제목(참고문헌, 부록). 차례에는 장과 같은 수준으로 오른다."""
+        d, C, Z = self.D, self.C, self.Z
+        self.heads.append([1, '', title])
+        prev = 0 if self._top(page_break) else self.T['gap']['section'] + 1.0 + self._fx(1.0)
+        self.add(d.p(title, pp=d.pp(align='LEFT', line=130, prev=prev, nxt=1.2, keep_next=True), size=Z['section'], bold=True, color=C['ink'],
+                     font=self.F['head'], page_break=page_break))
+
     def sub(self, text, page_break=False):
         """소제목(가. 나. …)."""
         d, C = self.D, self.C
         mark = self.T['sub_mark']
         mc = self.hue() if self.T.get('hue_cycle') else C['accent2']
         self.add(d.p((f'{{c:{mc[1:]}:{mark}}} ' if mark else '') + text,
-                     pp=d.pp(align='LEFT', line=140, prev=0 if self._top(page_break) else 1.0 + self._fx(0.5), nxt=0.5, keep_next=True),
+                     pp=d.pp(align='LEFT', line=140, prev=0 if self._top(page_break) else 2.4 + self._fx(0.5), nxt=0.5, keep_next=True),
                      size=self.Z['sub'], color=C['ink'], bold=True, font=self.F['head'], page_break=page_break))
 
     # ------------------------------------------------------------------ 본문
@@ -462,8 +520,10 @@ class Book(Deco, Blocks):
             if self._cur_page is not None and self._cur_page not in self._fn_pages:
                 self._fn_pages.append(self._cur_page)
         pp = self.pp_body
+        if prev is None and not self._top() and self.D.body and '</hp:tbl>' in self.D.body[-1][-200:]:
+            prev = 1.6      # 표 바로 아래 줄글: 표 선에 붙지 않게 띄운다
         if prev is not None and not self._top():
-            pp = self.D.pp(align='JUSTIFY', line=self.T['line']['body'], keep_word=self.T.get('wrap', 'char') == 'word', indent=self.T.get('indent', 0.0), prev=prev)
+            pp = self.D.pp(align=self._body_align(), line=self.T['line']['body'], keep_word=self.T.get('wrap', 'char') == 'word', indent=self.T.get('indent', 0.0), prev=prev)
         self.add(self.D.p(text, pp=pp, size=size or self.Z['body'], color=self.C['text'], **kw))
 
     def line(self, text, align='LEFT', size=None, bold=False, color=None, prev=0.0, nxt=0.0):
@@ -508,9 +568,40 @@ class Book(Deco, Blocks):
             col = '#FFFFFF'
         return Cell(text, bfid=bf, align='CENTER', va='CENTER', size=self.Z['table'], color=col, bold=True, font=self.F['head'], line=122, **kw)
 
+    def _auto_cols(self, header, rows, size):
+        """글 길이로 칸 너비를 정한다: 짧은 칸은 글만큼, 긴 글 칸이 나머지를 나눠 갖는다. 합은 본문 너비."""
+        hrows = header if (header and isinstance(header[0], (list, tuple)) and not (len(header[0]) in (2, 3) and isinstance(header[0][1], int))) else ([header] if header else [])
+        ncol = max([len(r) for r in rows] + [sum((h[1] if isinstance(h, (list, tuple)) and len(h) > 1 else 1) for h in hr) for hr in hrows] or [1])
+        need = [8.0] * ncol
+        for r in list(rows) + [hr for hr in hrows if all(not isinstance(h, (list, tuple)) for h in hr)]:
+            for j, c in enumerate(r[:ncol]):
+                t = str(c.content if hasattr(c, 'content') else c)
+                longest = max((self.D.est_mm(x, size) for x in t.split('\n')), default=0)
+                need[j] = max(need[j], min(longest + 5.0, 70.0))
+        W = self.W
+        if sum(need) <= W:
+            extra = W - sum(need)
+            grow = [j for j in range(ncol) if need[j] >= 30.0] or list(range(ncol))
+            for j in grow:
+                need[j] += extra / len(grow)
+        else:
+            short = [j for j in range(ncol) if need[j] < 30.0]
+            left = W - sum(need[j] for j in short)
+            longs = [j for j in range(ncol) if j not in short]
+            if longs and left > 15 * len(longs):
+                tot = sum(need[j] for j in longs)
+                for j in longs:
+                    need[j] = left * need[j] / tot
+            else:
+                k = W / sum(need)
+                need = [x * k for x in need]
+        need = [round(x, 2) for x in need]
+        need[-1] = round(W - sum(need[:-1]), 2)
+        return need
+
     def table(self, cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6,
-              caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None):
-        """머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈.
+              caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=True):
+        """머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비. None이면 글 길이로 나눔), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈.
         프리셋의 table: grid(선 표, 머리·이름 칸 바탕) | open(가로선만) | band(색 머리줄, 줄무늬 바탕).
         caption: 표 위에 붙는 캡션(예: '<표 1> 추진 일정'). repeat_header: 쪽을 넘는 긴 표로 만들고(글자처럼 취급하지 않음) 머리행을 쪽마다 다시 보인다.
         unit: 표 오른쪽 위의 단위('명, %'). source / note: 표 아래의 자료 출처와 주. total=True: 마지막 줄을 합계 줄로(굵게, 윗선).
@@ -519,6 +610,22 @@ class Book(Deco, Blocks):
         d, C, style = self.D, self.C, self.T['table']
         size = size or self.Z['table']
         n = len(rows)
+        if cols is None:      # 칸 너비를 글 길이로 나눈다(엑셀·csv에서 가져온 표처럼 너비를 정하기 어려울 때)
+            cols = self._auto_cols(header, rows, size)
+        elif sum(cols) > self.W + 0.5:      # 본문보다 넓은 표는 본문 너비에 맞춰 줄인다(쪽 밖으로 나가지 않게)
+            import sys as _sys
+            print(f'[표] 칸 너비 합 {sum(cols):g}mm가 본문 너비 {self.W:g}mm보다 넓어 비율대로 줄였습니다. cols=None이면 글 길이로 나눕니다.', file=_sys.stderr)
+            k = self.W / sum(cols)
+            cols = [round(c * k, 2) for c in cols]
+            cols[-1] = round(self.W - sum(cols[:-1]), 2)
+        if aligns is None:      # 수치만 있는 열은 가운데
+            ncol = len(cols)
+            aligns = ['CENTER'] + ['LEFT'] * (ncol - 1)
+            for j in range(1, ncol):
+                vals = [str(r[j]).strip() for r in rows if j < len(r) and isinstance(r[j], (str, int, float))]
+                vals = [v for v in vals if v]
+                if vals and all(re.fullmatch(r'[-+]?[\d,]+(\.\d+)?\s*(%|%p|명|권|건|회|개|원|천 원|점|시간|분|일|학급|쪽)?', v) or v == '-' for v in vals):
+                    aligns[j] = 'CENTER'
         aligns = aligns or (['CENTER'] + ['LEFT'] * (len(cols) - 1))
         hrows = header if (header and isinstance(header[0], (list, tuple)) and not (len(header[0]) in (2, 3) and isinstance(header[0][1], int))) else ([header] if header else [])
         out = []
@@ -541,9 +648,31 @@ class Book(Deco, Blocks):
             else:
                 c0.bfid = d.bf(fill=C['head_fill'] if style != 'open' else None, t=('SOLID', 0.5, C['accent'] if style == 'grid' else C['ink']), b=self._ln(0.25, C['ink']),
                                r=self._ln(), diag=chr(92))
+        if caption and unit:      # 캡션(표 위 가운데) 다음에 단위(오른쪽): 단위가 캡션 위로 올라가지 않게
+            self.add(d.p(caption, pp=d.pp(align='CENTER', line=130, prev=0.0 if self._top() else max(prev, 2.6), nxt=0.0, keep_word=True), size=size, bold=True,
+                         font=self.F['head'], color=C['ink']))
+            if self._cur_page is not None:
+                self._cap_pages[str(self._cur_page)] = self._cap_pages.get(str(self._cur_page), 0) + 1
+            caption, prev = None, 0.0
+        elif caption:
+            prev = prev if self._top() else max(prev, 2.6)      # 캡션 위는 앞 덩어리와 띄운다
         if unit:
             self.add(d.p(f'(단위: {unit})', pp=d.pp(align='RIGHT', line=120, prev=0.0 if self._top() else prev, nxt=0.3), size=size - 1.0, color=C['muted'], font=self.F['body']))
             prev = 0.0
+        if merge_labels and label_col and not total and n > 1:      # 첫 칸에 같은 이름이 이어지면 세로로 합친다
+            rows = [list(r) for r in rows]
+            i = 0
+            while i < n:
+                v = rows[i][0] if rows[i] else None
+                k = i + 1
+                while isinstance(v, str) and v.strip() and k < n and rows[k] and rows[k][0] == v:
+                    k += 1
+                if k - i > 1:
+                    rows[i][0] = Cell(v, rs=k - i, align='CENTER', va='CENTER', size=size, bold=True, color=C['ink'], line=125, font=self.F['head'],
+                                      bfid=d.bf(t=self._ln() if (i or not header) else None, b=self._ln(), r=self._ln() if style == 'grid' else None, l=None))
+                    for m in range(i + 1, k):
+                        rows[m][0] = None
+                i = k
         for i, row in enumerate(rows):
             r, last = [], i == n - 1
             tot = total and last
@@ -568,7 +697,7 @@ class Book(Deco, Blocks):
                               l=self._ln() if (j and style == 'grid') else None)
                 r.append(Cell(self._b(c), bfid=bf, align=aligns[j], va='CENTER', size=size, bold=lab, color=C['ink'] if lab else C['text'], line=self.T['line']['table'],
                               bullet=self.pp_cell_bul if bullets else None, font=self.F['head'] if lab else None))
-            out.append(r)
+            out.append([x for x in r if x is not None])      # 세로로 합친 칸에 덮인 자리는 뺀다
         cap = d.p(caption, pp=d.pp(align='CENTER', line=130), size=size, bold=True, font=self.F['head'], color=C['ink']) if caption else None
         if caption and self._cur_page is not None:
             self._cap_pages[str(self._cur_page)] = self._cap_pages.get(str(self._cur_page), 0) + 1
@@ -577,7 +706,7 @@ class Book(Deco, Blocks):
                     caption=cap, repeat_header=(len(hrows) if (repeat_header and header) else False), flow=bool(repeat_header))
         self._obj(t, prev=prev, nxt=0.3 if (source or note) else nxt)
         if source or note:
-            txt = '   '.join(x for x in ((f'자료: {source}' if source else ''), (f'주: {note}' if note else '')) if x)
+            txt = '   '.join(x for x in ((f'자료: {_src(source)}' if source else ''), (f'주: {_src(note, "주")}' if note else '')) if x)
             self.add(d.p(txt, pp=d.pp(align='LEFT', line=125, prev=1.0, nxt=nxt + 0.6, keep_word=True), size=size - 1.0, color=C['muted'], font=self.F['body']))
 
     def keyvalue(self, pairs, label_w=27.0, size=None):
@@ -590,6 +719,8 @@ class Book(Deco, Blocks):
         d, C, style = self.D, self.C, self.T['callout']
         size = size or self.Z['table'] + 0.2
         lw = 22.0
+        if style in ('label', 'rule'):      # 글 칸은 구절 자리에서 미리 나눈다(줄 수를 알아야 칸 높이가 맞는다)
+            text, _ = d.phrase_wrap(text, self.W - lw - (4.4 if style == 'label' else 1.6), size, 100)
         if style == 'label':
             ln = ('SOLID', 0.4, C['accent'])
             t = d.table([lw, self.W - lw],
@@ -684,10 +815,14 @@ class Book(Deco, Blocks):
                 if f and os.path.exists(f):
                     pages = json.load(open(f, encoding='utf8')).get('pages', {})
                     break
-            rows = [(lv, f'{num}. {title}', str(pages.get(str(i), ''))) for i, (lv, num, title) in enumerate(self.heads) if lv <= t['levels']]
+            rows = [(lv, f'{num}. {title}' if num else title, str(pages.get(str(i), ''))) for i, (lv, num, title) in enumerate(self.heads) if lv <= t['levels']]
         out = []
+        n1 = sum(1 for r in rows if r[0] == 1)
+        avail = 225.0 - 2.2 * max(0, n1 - 1)      # 차례 제목 아래 남는 높이(mm)를 줄 수로 나눠 쪽 아래까지 고르게 벌린다
+        per = avail / max(1, len(rows))
+        line = int(max(150, min(230, per / (Z['body'] * 0.3528) * 100)))
         for k, (lv, text, pg) in enumerate(rows):
-            pp = d.pp(align='LEFT', line=150, prev=2.2 if (lv == 1 and k) else 0.0, tab=d.tabstop(self.W, 'RIGHT', 'DASH'), keep_word=True)
+            pp = d.pp(align='LEFT', line=line, prev=2.2 if (lv == 1 and k) else 0.0, tab=d.tabstop(self.W, 'RIGHT', 'DASH'), keep_word=True)
             pad = '\u3000' * (lv - 1)      # 아래 수준은 전각 빈칸으로 들여 쓴다(왼쪽 여백을 쓰면 탭 자리가 줄마다 달라진다)
             out.append(d.p(f'{pad}{text}⇢{pg}', pp=pp, size=Z['body'] + (0.6 if lv == 1 else 0), bold=lv == 1, color=C['ink'] if lv == 1 else C['text']))
         return out
@@ -822,3 +957,36 @@ class Book(Deco, Blocks):
                   open(out_path + '.heads.json', 'w', encoding='utf8'), ensure_ascii=False)
         json.dump(self.marks, open(out_path + '.marks.json', 'w', encoding='utf8'), ensure_ascii=False)      # 쪽 표지: 자동 쪽 채움용
         return out_path
+
+
+def _figure_parts():
+    """그래프 부품에 caption=(그림 아래 캡션)과 source=(자료 줄)를 붙인다. 표 부품(table, bar_table, gantt)은 따로 받는다."""
+    import functools, inspect
+
+    def wrap(fn):
+        @functools.wraps(fn)
+        def w(self, *a, caption=None, source=None, **k):
+            r = fn(self, *a, **k)
+            if caption:
+                self.caption(caption)
+            if source:
+                d = self.D
+                self.add(d.p(f'자료: {_src(source)}', pp=d.pp(align='CENTER' if caption else 'LEFT', line=125, prev=0.0, nxt=1.2, keep_word=True),
+                             size=self.Z['table'] - 1.0, color=self.C['muted'], font=self.F['body']))
+            return r
+        sig = inspect.signature(fn)
+        ps = list(sig.parameters.values())
+        extra = [inspect.Parameter('caption', inspect.Parameter.KEYWORD_ONLY, default=None), inspect.Parameter('source', inspect.Parameter.KEYWORD_ONLY, default=None)]
+        if ps and ps[-1].kind == inspect.Parameter.VAR_KEYWORD:
+            ps = ps[:-1] + extra + ps[-1:]
+        else:
+            ps = ps + extra
+        w.__signature__ = sig.replace(parameters=ps)
+        w.__doc__ = (fn.__doc__ or '') + ' caption=: 그림 아래 캡션([그림 n] …), source=: 자료 줄.'
+        return w
+    for name in ('bars', 'likert', 'prepost', 'donuts', 'linechart', 'cycle', 'system', 'swot', 'acronym'):
+        if hasattr(Book, name):
+            setattr(Book, name, wrap(getattr(Book, name)))
+
+
+_figure_parts()

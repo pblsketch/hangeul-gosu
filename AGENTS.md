@@ -12,7 +12,7 @@ python3 tools/selftest.py              # 자체 시험
 
 ## 자료 읽기와 다른 형식
 
-- 받은 자료 읽기: `python3 tools/extract.py 파일`(폴더·zip이면 안의 파일을 모두). 한글(hwp·hwpx), PDF, docx·xlsx·pptx(오픈오피스 포함), csv, md, txt, html, rtf, json, 그림을 읽는다(`--formats`). 엑셀·csv는 필요한 범위만(`--range B2:F14`) `--json`으로 받아 값을 한글 표로 새로 짓는다(엑셀에 보이는 수치 그대로, `--raw`면 저장된 값). 시트를 통째로 옮기지 않고 열 고르기·단위·머리줄은 문서에 맞게 다시 짠다. 한셀·한쇼 파일은 xlsx·pptx로 저장해 달라고 한다. 배포용·암호 HWP는 못 읽는다.
+- 받은 자료 읽기: `python3 tools/extract.py 파일`(폴더·zip이면 안의 파일을 모두). 한글(hwp·hwpx), PDF, docx·xlsx·pptx(오픈오피스 포함), csv, md, txt, html, rtf, json, 그림을 읽는다(`--formats`). 엑셀·csv는 수치의 원자료다: 자료에 맞춰 표(필요한 범위만, `--range B2:F14`), 그래프(흐름·비교·구성비), 핵심 숫자 문장 가운데 고르거나 섞는다. 파이썬은 `from extract import data`(`d.labels`, `d.nums()`, `d.pairs()`, `d.total()`, `d.change()`), JSON 설계서는 `--json` 결과의 값을 쓴다. 계산은 코드로 하고, 표 모양은 문서에 맞게 다시 짠다(`rules/content.md` '엑셀·csv 자료 쓰기'). 한셀·한쇼 파일은 xlsx·pptx로 저장해 달라고 한다. 배포용·암호 HWP는 못 읽는다.
 - 사진의 찍은 곳·기기 정보는 엔진이 넣을 때 지운다(따로 할 일 없음).
 - 한글이 없는 사람에게 보여 줄 때: `python3 tools/preview_pdf.py out.hwpx 미리보기.pdf`(렌더러 그림 PDF, **제출용 아님**). 제출 PDF는 한글에서 'PDF로 저장하기'.
 - HWP(바이너리)로는 저장하지 않는다. 한글에서 HWPX를 열어 HWP로 다시 저장한다. HWP 양식은 한글에서 HWPX로 저장한 뒤 `tools/fill_form.py`로 채운다.
@@ -22,7 +22,7 @@ python3 tools/selftest.py              # 자체 시험
 1. **파이썬**(쪽 채움까지 가장 정밀): 같은 갈래의 견본을 복사해 내용만 바꾼다.
    `samples/make_plan.py`(연구학교 계획서), `make_report.py`(결과 보고서), `make_news.py`(소식지), `make_letter.py`(가정통신문), `make_guide.py`(행사 안내).
 2. **JSON 설계서**(코드 없이): [`docs/spec.md`](docs/spec.md) 꼴로 쓰고 `python3 tools/build.py spec.json out.hwpx --check`.
-3. **MCP 도구**: `python3 tools/mcp_server.py`를 MCP 서버로 등록하면 `read_source`, `build_document`, `check_document`, `image_prompts`, `fetch_images`, `render_pages`를 도구로 부른다([`docs/ai-platforms.md`](docs/ai-platforms.md)).
+3. **MCP 도구**: `python3 tools/mcp_server.py`를 MCP 서버로 등록하면 도구 8개(`get_guide`, `list_parts`, `read_source`, `build_document`, `check_document`, `image_prompts`, `fetch_images`, `render_pages`)를 부른다([`docs/ai-platforms.md`](docs/ai-platforms.md)).
 
 ## 작업 순서
 

@@ -1,0 +1,129 @@
+# -*- coding: utf-8 -*-
+"""쪽 채움 어림(렌더러 없이). ChatGPT·Gemini처럼 렌더러(rhwp)가 없는 곳에서 쪽이 넘치거나 아래가 비는지 미리 알려 준다.
+
+    python3 tools/estimate.py out.hwpx            # 쪽마다 본문 높이에 대한 비율(%)
+    python3 tools/estimate.py out.hwpx --quiet    # 넘치거나(104% 넘음) 많이 비는(85% 못 됨) 쪽이 있을 때만
+
+- 문단마다 개체(표·그림·도형) 높이나 글줄 수 × 줄 높이를 더해 쪽 높이를 어림한다. 두 단은 높이를 반으로 친다.
+- 어림이라 ±7% 안팎 틀린다. 넘친다고 나오면 내용을 줄이거나 다음 쪽으로 옮기고, 마지막 확인은 한글에서 한다.
+- 렌더러가 있으면 tools/autofit.py가 정확히 재서 채운다(이 도구는 쓰지 않아도 된다).
+"""
+import sys, os, re, math, zipfile
+from lxml import etree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'engine'))
+HP = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
+HH = '{http://www.hancom.co.kr/hwpml/2011/head}'
+HC = '{http://www.hancom.co.kr/hwpml/2011/core}'
+U = 283.465          # HWPUNIT / mm
+OBJ = ('tbl', 'pic', 'rect', 'container', 'ellipse', 'polygon', 'line', 'arc', 'curve', 'connectLine')
+
+
+def _width_em(t):
+    try:
+        from hwpx import Doc
+        return Doc.est_mm(Doc.__new__(Doc), t, 10.0) / (10.0 * 0.3528)
+    except Exception:
+        return sum(0.97 if ord(c) > 0x2E7F else 0.55 for c in t)
+
+
+def estimate(path):
+    z = zipfile.ZipFile(path)
+    sec = etree.fromstring(z.read('Contents/section0.xml'))
+    head = etree.fromstring(z.read('Contents/header.xml'))
+    cp = {c.get('id'): int(c.get('height')) / 100 for c in head.iter(HH + 'charPr')}
+    pp = {}
+    for p in head.iter(HH + 'paraPr'):
+        ls = p.find('.//' + HH + 'lineSpacing')
+        m = p.find('.//' + HH + 'margin')
+        def mv(tag):
+            e = m.find(HC + tag) if m is not None else None
+            return int(e.get('value')) / U / 2 if e is not None else 0.0      # 문단 위·아래 간격(hwpunit의 절반 단위)
+        pp[p.get('id')] = (int(ls.get('value')) if ls is not None else 160, mv('prev'), mv('next'), mv('left') + mv('right'))
+    pg = sec.find('.//' + HP + 'pagePr')
+    mg = pg.find(HP + 'margin')
+    H = (int(pg.get('height')) - sum(int(mg.get(k)) for k in ('top', 'bottom', 'header', 'footer'))) / U
+    Wb = (int(pg.get('width')) - int(mg.get('left')) - int(mg.get('right'))) / U
+    pages, kinds, cur, cols, colh, kind = [], [], 0.0, 1, 0.0, ''
+    for p in sec.findall(HP + 'p'):
+        if p.get('pageBreak') == '1' and (cur > 0 or colh > 0 or kind):
+            pages.append(cur + colh / cols)
+            kinds.append(kind)
+            cur, colh, kind = 0.0, 0.0, ''
+        if p.find('.//' + HP + 'tab[@leader="3"]') is not None:
+            kind = '차례'
+        cp_ = p.find('.//' + HP + 'colPr')
+        if cp_ is not None:
+            n = int(cp_.get('colCount', 1))
+            if n != cols:
+                cur += colh / cols
+                colh, cols = 0.0, n
+        lsp, prev, nxt, lr = pp.get(p.get('paraPrIDRef'), (160, 0, 0, 0))
+        objs = [o for r in p.findall(HP + 'run') for o in r if etree.QName(o).localname in OBJ]
+        float_ = False
+        h = 0.0
+        if objs:
+            for o in objs:
+                pos = o.find(HP + 'pos')
+                if pos is not None and pos.get('treatAsChar') == '0' and o.get('textWrap') in ('BEHIND_TEXT', 'IN_FRONT_OF_TEXT'):
+                    float_ = True
+                    if pos.get('vertRelTo') == 'PAPER' and o.find(HP + 'sz') is not None and int(o.find(HP + 'sz').get('height')) / U > 150:
+                        kind = '표지'      # 종이 전체에 깐 그림이 있는 쪽
+                    continue
+                sz = o.find(HP + 'sz')
+                if sz is None:
+                    continue
+                oh = int(sz.get('height')) / U
+                om = o.find(HP + 'outMargin')
+                if om is not None:
+                    oh += (int(om.get('top')) + int(om.get('bottom'))) / U
+                h = max(h, oh)
+            if float_ and h == 0:
+                continue
+        else:
+            txt = ''.join(t.text or '' for t in p.iter(HP + 't'))
+            sizes = [cp.get(r.get('charPrIDRef'), 10.0) for r in p.findall(HP + 'run')] or [10.0]
+            size = max(sizes)
+            width = Wb / cols - lr
+            em = _width_em(txt) if txt.strip() else 0
+            lines = max(1, math.ceil(em * size * 0.3528 * 1.02 / max(width, 10))) + txt.count('\n')
+            h = lines * size * 0.3528 * lsp / 100
+        add = h + prev + nxt
+        if cols > 1:
+            colh += add
+        else:
+            cur += add
+    pages.append(cur + colh / cols)
+    kinds.append(kind)
+    if len(kinds) > 1 and kinds[1] == '차례' and not kinds[0]:
+        kinds[0] = '표지'      # 차례 앞 쪽은 표지(표지는 위아래가 비어 있어도 된다)
+    k = 1.09      # 견본 다섯 종을 렌더러로 잰 값에 맞춘 보정(표 행이 글에 따라 늘어나는 몫)
+    return H, [v * k for v in pages], kinds
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ('-h', '--help'):
+        sys.exit(__doc__)
+    H, pages, kinds = estimate(a[0])
+    out = []
+    flag = False
+    for i, (v, kd) in enumerate(zip(pages, kinds), 1):
+        r = v / H * 100
+        if kd:
+            out.append(f'{i}쪽 {kd}')
+            continue
+        note = ''
+        if r > 104:
+            note, flag = '(넘칠 수 있음)', True
+        elif r < 85 and i < len(pages):
+            note, flag = '(아래가 빔)', True
+        out.append(f'{i}쪽 {r:.0f}%{note}')
+    if '--quiet' in a and not flag:
+        return
+    print(f'쪽 어림(렌더러 없이, ±7%): ' + ', '.join(out) + ('  → 넘치는 쪽은 내용을 줄이거나 옮기고, 한글에서 확인하세요' if flag else ''))
+
+
+if __name__ == '__main__':
+    main()

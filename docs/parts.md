@@ -4,8 +4,8 @@
 
 ## 뼈대
 
-- `cover(title, subtitle='', org='', date='', tag='', art=None, scene=None)`  
-  표지. 프리셋의 cover: band(색 바탕 제목 칸) | rule(위아래 선) | card(둥근 색 판) | classic(겹선 틀) |
+- `cover(title, subtitle='', org='', date='', tag='', art=None, scene=None, field=None, figures=None, figures_note='')`  
+  표지. field=[('연구 영역', '교육과정'), ('과제 번호', '교-4')]: 공모 계획서 표지 왼쪽 위 칸. figures=[(값, 단위, 이름), …]: 결과 보고서 표지의 큰 숫자(그림 대신), figures_note: 숫자 아래 한 줄. 프리셋의 cover: band(색 바탕 제목 칸) | rule(위아래 선) | card(둥근 색 판) | classic(겹선 틀) |
 - `toc(entries=None, title='차례', levels=2)`  
   차례. 새 쪽에서 시작하고, 차례 다음 내용도 새 쪽에서 시작한다. 쪽 번호 앞은 점선으로 채운다(오른쪽 탭).
 - `page(n)`  
@@ -14,6 +14,8 @@
   장 제목. 프리셋의 chapter: plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠) |
 - `section(num, title, page_break=False)`  
   절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선).
+- `heading(title, page_break=False)`  
+  번호 없는 제목(참고문헌, 부록). 차례에 장과 같은 수준으로 오른다.
 - `sub(text, page_break=False)`  
   소제목(가. 나. …).
 - `para(text, size=None, footnote=None, prev=None, **kw)`  
@@ -45,8 +47,8 @@
 
 ## 표
 
-- `table(cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6, caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None)`  
-  머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈.
+- `table(cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6, caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=False)`  
+  머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비. None이면 글 길이로 자동), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈. merge_labels=True: 첫 칸에 같은 이름이 이어지면 한 칸으로 합침. 수치 열은 가운데 정렬.
 - `keyvalue(pairs, label_w=27.0, size=None)`  
   이름 칸 | 내용 칸 표(머리행 없음).
 - `bar_table(header, rows, value_col, cols=None, max_value=None, unit='', size=None, bar_w=46.0, aligns=None, caption=None, source=None)`  
@@ -87,6 +89,8 @@
 
 ## 숫자·그래프
 
+그래프·도식 부품(bars, likert, prepost, donuts, linechart, cycle, system, swot, acronym)은 `caption=`(아래 캡션 [그림 n] …)과 `source=`(자료 줄)를 받는다.
+
 - `tiles(items, style=None, h=None, colors=None)`  
   핵심 숫자 타일. items = [(값, 단위, 이름[, 덧붙임]), …] (2~5개). 숫자는 확인한 값만 넣는다.
 - `bars(items, unit='', max_value=None, label_w=34.0, bar_h=3.4, series=None, fmt='{:g}', size=None)`  
@@ -122,8 +126,8 @@
   누리집 주소 한 줄(누르면 열리는 하이퍼링크). label: 앞에 붙는 이름(예: '누리집').
 - `cutline(text='자르는 선')`  
   절취선: 가위 아이콘 + 점선.
-- `slip(title, fields, note='', sign='보호자', date_line=True, size=None)`  
-  회신서(참가 신청서, 동의서). fields = [(이름, 내용 또는 ''), …]. 내용이 ''이면 적을 빈칸.
+- `slip(title, fields, note='', sign='보호자', date_line=True, size=None, to='')`  
+  회신서(참가 신청서, 동의서). fields = [(이름, 내용 또는 ''), …]. 내용이 ''이면 적을 빈칸. note: 제출 기한·제출처, to: 받는 이('한글초등학교장' → '한글초등학교장 귀하').
 - `approval(roles=('담당', '부장', '교감', '교장'), label='결재', w=20.0, h=13.0, align='RIGHT')`  
   결재란. 오른쪽 위에 놓는 작은 표.
 - `sign(org, date='', seal=False, size=None)`  

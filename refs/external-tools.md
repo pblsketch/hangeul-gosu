@@ -96,17 +96,18 @@ python3 tools/images.py prompts out.hwpx --json   # 에이전트가 쓰는 꼴: 
 ### 3) Canva 커넥터로 만들고 내려받는다(에이전트가 묻지 않고 한다)
 
 1. 자리마다 `generate-image(prompt=주문 글, aspectRatio=aspect)` → `get-generate-image-job`을 성공할 때까지 부른다. 결과의 media id(`MA…`)를 모은다. 이 단계의 결과는 200px 미리 보기뿐이라 문서에 쓰지 않는다.
-2. 비율이 같은 그림끼리 묶어 `create-design(brief='그림 페이지 n장짜리 디자인. 참조 그림을 순서대로 한 페이지에 하나씩, 여백 없이 꽉 채운다. 글자·장식·테두리를 넣지 않는다.', references=[media id …], format=canva_format)` → `get-create-design-async-job`으로 design id(`D…`)를 받는다. 참조 그림은 준 차례대로 쪽마다 하나씩 들어간다(4장 묶음으로 확인). 한 장만 넣으면 1쪽이 빈 쪽으로 나오고 그림이 2쪽에 들어가는 경우가 있다.
+2. 그림 하나에 디자인 하나: `create-design(brief='참조 그림 한 장을 페이지에 여백 없이 꽉 채운다. 글자·장식·테두리를 넣지 않는다.', references=[media id], format=canva_format)` → `get-create-design-async-job`으로 design id(`D…`)를 받는다. 여러 장을 한 디자인에 묶으면 같은 그림이 여러 쪽에 되풀이되거나 차례가 바뀌는 일이 있었다(2026. 12. 견본 작업에서 두 번). 한 장짜리는 1쪽이 빈 쪽으로 나오고 그림이 2쪽에 들어가는 일이 있는데, `fetch`가 빈 쪽을 걸러 낸다.
 3. `get-export-formats` → `export-design(format={type: png, width: export_width, lossless: true})` → 쪽마다 내려받기 주소가 나온다(`export-download.canva.com`, 몇 시간 뒤 만료).
-4. `python3 tools/images.py fetch out.hwpx --order 자리1,자리2,… <주소1> <주소2> …` 한 번으로 내려받아 빈 쪽을 거르고, 가장자리 단색 여백을 잘라 자리마다 넣는다. 한 자리만이면 `fetch out.hwpx 자리 <주소…>`.
+4. `python3 tools/images.py fetch out.hwpx 자리 <주소…>`로 내려받아 빈 쪽을 거르고, 가장자리 단색 여백을 잘라 넣는다. 여러 자리를 한 번에 넣을 때는 `fetch out.hwpx --order 자리1,자리2,… <주소1> <주소2> …`.
 5. 문서를 다시 짓는다. `python3 tools/images.py check out.hwpx`로 해상도와 잘림을, 쪽 그림으로 그림체가 서로 맞는지를 본다. 맞지 않는 그림은 그 자리만 주문 글을 고쳐 다시 만든다.
 
 - 같은 문서를 다시 지을 때는 `GOSU_IMAGES=<그림 폴더>`로 그림 폴더를 가리키면 된다.
 - 셸에서 Canva 내려받기 주소에 바로 닿지 못하는 환경이면 주소를 사용자에게 주고 받은 파일을 `place`로 넣는다.
 - Canva가 없거나 실패하면 대신할 그림(내장 삽화·아이콘 판)이 그대로 들어가고 문서는 완성된다. 무엇을 못 넣었는지 사용자에게 알린다.
+- 생성 횟수 한도에 걸리면(잠시 기다리라는 응답) 이미 만든 그림을 먼저 넣고, 남은 자리는 대신할 그림으로 두거나 한도가 풀린 뒤 그 자리만 다시 만든다. 자리 수를 줄이는 것(사진 셋 → 둘)도 방법이다.
 
 ### 알아 둘 것
 
-- 생성 그림의 이용 조건은 도구와 요금제마다 다르다. `templates/asset-ledger.md`에 도구 이름, 만든 날, 주문 글, Canva 링크를 적는다. 이 저장소의 견본과 미리 보기 그림에는 생성 그림을 싣지 않았다(내장 삽화만).
+- 생성 그림의 이용 조건은 도구와 요금제마다 다르다. `templates/asset-ledger.md`에 도구 이름, 만든 날, 주문 글, Canva 링크를 적는다. 이 저장소의 견본 그림은 Canva AI로 만들었고 출처를 `samples/images/CREDITS.md`에 적었다.
 - 사람이 나오는 그림은 인원·나이·차림이 내용과 맞는지 본다. 글자가 들어간 그림, 한 사람만 도드라진 그림은 다시 만든다.
 - 그림 안에 글자를 넣지 않는다. 그림 위의 글은 한글의 글로 둔다(고칠 수 있게).

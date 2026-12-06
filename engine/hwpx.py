@@ -495,7 +495,7 @@ class Doc:
                 if lw > cap: break
                 fill = lw / cap
                 if j == n - 1:
-                    c = 0.0 if fill >= 0.3 else (0.3 - fill) * 3
+                    c = 0.0 if fill >= 0.2 else (0.2 - fill) * 3      # 마지막 줄은 다섯 분의 1만 차면 된다(앞줄을 덜 비운다)
                     if core(join(i, n - 1)) <= 4 and i > 0: c += 6.0
                 else:
                     c = (1 - fill) ** 2
@@ -590,7 +590,7 @@ class Doc:
         key = _hashlib.md5(re.sub(r'\s', '', text).encode('utf8')).hexdigest()[:12]
         self.pidmap[pid] = key      # 문단 번호 → 글 지문(내용이 바뀌어도 조정이 다른 문단으로 옮겨 가지 않게)
         if key in self.tight:   # 한두 글자만 넘어가는 문단: 자간을 살짝 줄임
-            kw['spacing'] = kw.get('spacing', 0) + int(round(self.tight[key]))
+            kw['spacing'] = kw.get('spacing', 0) + max(-5, int(round(self.tight[key])))      # 자간은 -5%까지만(그 이상 눌리면 글자가 붙어 보인다)
         body = extra_runs + self.runs(text, **kw) + after_runs      # after_runs: 글 뒤에 붙는 것(각주 등)
         return (f'<hp:p id="{pid}" paraPrIDRef="{pp}" styleIDRef="0" pageBreak="{1 if page_break else 0}" '
                 f'columnBreak="0" merged="0">{body}</hp:p>')

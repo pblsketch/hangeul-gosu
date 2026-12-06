@@ -19,7 +19,6 @@ tools/rhwp_www/doc.hwpx
 !samples/*.fit.json
 !samples/*.toc.json
 !samples/*.tight.json
-# 외부 도구로 만든 그림은 싣지 않는다(이용 조건이 도구마다 다르다)
-samples/images/
+# 견본 그림(samples/images)은 싣는다: 출처는 samples/images/CREDITS.md
 /images/
 dist/

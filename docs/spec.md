@@ -53,6 +53,28 @@ python3 tools/build.py --parts                         # 부품과 인자(docs/p
 - 대신할 그림: `["scene", "books"]`(장면 삽화: school, hills, books, team, growth, notice, desk, city), `["spot", "아이콘 이름"]`(Lucide 아이콘).
 - 그림 자리: `["자리 이름", ["scene", "books"], "그 자리에 들어갈 장면 한 문장"]`. 실적 사진 자리는 `{"kind": "photo"}`를 준 `gallery`·`photo_story`로 둔다.
 
+## 엑셀·csv 값을 바로 쓰기(`$data`)
+
+인자 자리에 `{"$data": 파일, …}`를 두면 짓는 순간 파일에서 값을 읽어 넣는다. 수치를 설계서에 옮겨 적지 않으므로 옮겨 적다 틀리는 일이 없다. 파일 경로는 설계서 파일 기준.
+
+| 키 | 뜻 |
+|---|---|
+| `"$data"` | 엑셀·csv 파일(xlsx, xls, ods, csv, tsv) |
+| `"sheet"`, `"range"` | 시트 이름(또는 번호), 범위(`"A1:C13"`). 범위의 첫 줄이 머리줄 |
+| `"get"` | `rows`(머리줄 포함 전체), `body`(머리줄 뺀 행), `header`, `labels`(첫 열), `col`(열의 글자), `nums`(열의 수치), `pairs`([이름, 수치] 짝), `total`(합계) |
+| `"col"` | `col`·`nums`·`pairs`·`total`이 볼 열: 머리줄 이름이나 번호(0부터) |
+| `"skip"` | 뺄 행의 첫 칸 글자 목록(예: `["합계"]`) |
+
+```json
+["table", null, {"$data": "대출.xlsx", "sheet": "월별", "range": "A1:C13", "get": "header"},
+          {"$data": "대출.xlsx", "sheet": "월별", "range": "A1:C13", "get": "body"}, {"unit": "권"}],
+["linechart", {"$data": "대출.xlsx", "sheet": "월별", "range": "A1:C13", "get": "labels"},
+              [{"$data": "대출.xlsx", "sheet": "월별", "range": "A1:C13", "get": "nums", "col": "2026학년도"}], {"names": ["2026학년도"]}],
+["bars", {"$data": "대출.xlsx", "sheet": "학년별", "get": "pairs", "col": "대출", "skip": ["합계"]}, {"unit": "권"}]
+```
+
+`table`의 첫 인자(칸 너비)를 `null`로 두면 글 길이로 너비를 나누고, 수치만 있는 열은 가운데에 맞춘다. 표로 옮길지, 그래프로 그릴지, 핵심 숫자만 문장에 쓸지는 자료가 말하려는 것에 맞춘다(`rules/content.md` '엑셀·csv 자료 쓰기'). 문장에 넣을 계산(증가율 등)이 필요하면 파이썬(`from extract import data`)으로 짓는 쪽이 낫다.
+
 ## 갈래별 뼈대
 
 갈래마다 들어가야 할 것과 쓸 부품은 [`rules/content.md`](../rules/content.md) 2절에 표로 있다. 계획서는 대개 이 차례다.

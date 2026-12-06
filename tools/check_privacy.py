@@ -57,8 +57,17 @@ def gps_images(path):
 
 npic = 0
 if src.endswith('.hwpx'):
-    npic = len([n for n in zipfile.ZipFile(src).namelist() if n.startswith('BinData/') and not n.endswith('/')])
-    if npic: print(f'== 문서에 든 그림 {npic}개: 얼굴·이름표가 보이는 사진, 동의 여부, 삽화·아이콘의 출처와 라이선스를 확인 ==')
+    def _is_picture(z, n):      # 작은 아이콘·도형 그림은 세지 않고 사진·삽화로 보이는 것만 센다
+        try:
+            from PIL import Image
+            import io
+            im = Image.open(io.BytesIO(z.read(n)))
+            return im.format == 'JPEG' or im.width * im.height >= 300 * 300
+        except Exception:
+            return True
+    _z = zipfile.ZipFile(src)
+    npic = len([n for n in _z.namelist() if n.startswith('BinData/') and not n.endswith('/') and _is_picture(_z, n)])
+    if npic: print(f'== 문서에 든 사진·삽화 {npic}개: 얼굴·이름표가 보이는 사진, 동의 여부, 삽화·아이콘의 출처와 라이선스를 확인 ==')
     gps = gps_images(src)
     if gps:
         print(f'== 찍은 곳(GPS) 정보가 남은 사진 {len(gps)}개 (살펴봄): {", ".join(gps[:8])} ==')

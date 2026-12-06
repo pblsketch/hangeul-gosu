@@ -474,7 +474,6 @@ class Art:
         V = (120.0, 80.0)
         b = ''
         if name == 'school':
-            b += f'<ellipse cx="60" cy="72" rx="56" ry="6" fill="{tint(c1, 0.75)}"/>'
             b += f'<circle cx="100" cy="16" r="9" fill="{c2}"/>'
             b += f'<g fill="#FFFFFF" opacity="0.95"><ellipse cx="24" cy="18" rx="12" ry="4.2"/><circle cx="20" cy="15" r="4.5"/><circle cx="27" cy="13.5" r="5.5"/></g>'
             b += f'<rect x="28" y="36" width="64" height="36" rx="2" fill="{tint(c0, 0.86)}"/>'
@@ -497,7 +496,6 @@ class Art:
                 b += f'<rect x="{x - 0.8}" y="{y - 8 * s}" width="1.6" height="{9 * s}" fill="{shade(c1, 0.45)}"/><path d="M{x},{y - 20 * s}l{5.5 * s},{12 * s}h{-11 * s}Z" fill="{shade(c1, 0.25)}"/>'
             b += f'<path d="M52,74q8,-10 18,-8t20,-12" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>'
         elif name == 'books':
-            b += f'<ellipse cx="60" cy="71" rx="44" ry="5" fill="{tint(c1, 0.78)}"/>'
             for i, (x, wd, col) in enumerate(((30, 58, c1), (34, 52, c0), (28, 60, c3))):
                 y = 60 - i * 12
                 b += f'<rect x="{x}" y="{y}" width="{wd}" height="11" rx="2.2" fill="{col}"/><rect x="{x + 4}" y="{y + 2.6}" width="{wd - 4}" height="5.8" rx="1" fill="#FFFFFF"/>'
@@ -506,14 +504,12 @@ class Art:
             b += f'<path d="M51,13q5,-3 8,1q-5,3 -8,-1Z" fill="{c1}"/>'
             b += f'<g transform="rotate(28 84 30)"><rect x="80" y="10" width="7" height="30" rx="1" fill="{c2}"/><path d="M80,40h7l-3.5,7Z" fill="{tint(c2, 0.6)}"/><path d="M82.3,44.4h2.4l-1.2,2.6Z" fill="{ink}"/><rect x="80" y="10" width="7" height="5" rx="1" fill="{c0}"/></g>'
         elif name == 'team':
-            b += f'<ellipse cx="60" cy="72" rx="50" ry="5" fill="{tint(c1, 0.78)}"/>'
             for x, col, hh in ((34, c1, 0.92), (60, c0, 1.08), (86, c3, 0.92)):
                 top = 72 - 44 * hh
                 b += f'<path d="M{x - 13},72v{-18 * hh}a13,13 0 0 1 26,0v{18 * hh}Z" fill="{col}"/><circle cx="{x}" cy="{top + 9}" r="{8.2 * hh:.2f}" fill="{tint(c2, 0.35)}"/>'
             b += f'<path d="M78,8h26a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-14l-6,5v-5h-6a4,4 0 0 1 -4,-4v-10a4,4 0 0 1 4,-4Z" fill="#FFFFFF" stroke="{ink}" stroke-width="0.9"/>'
             b += f'<circle cx="84" cy="17" r="1.6" fill="{c0}"/><circle cx="91" cy="17" r="1.6" fill="{c2}"/><circle cx="98" cy="17" r="1.6" fill="{c1}"/>'
         elif name == 'growth':
-            b += f'<ellipse cx="60" cy="72" rx="48" ry="5" fill="{tint(c1, 0.78)}"/>'
             for i, (hh, col) in enumerate(((16, tint(c0, 0.55)), (26, tint(c0, 0.30)), (38, c0))):
                 b += f'<rect x="{64 + i * 14}" y="{72 - hh}" width="10" height="{hh}" rx="2" fill="{col}"/>'
             b += f'<path d="M62,44L78,36L92,22" fill="none" stroke="{ink}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M92,22l-6,1M92,22l-1,6" stroke="{ink}" stroke-width="1.2" stroke-linecap="round"/>'
@@ -529,7 +525,6 @@ class Art:
                 b += f'<path d="{_arc(74, 36, r, 50, 118)}" fill="none" stroke="{[c2, c1, c2][i]}" stroke-width="2.2" stroke-linecap="round"/>'
             b += f'<circle cx="24" cy="18" r="4" fill="{c2}"/><circle cx="100" cy="66" r="3" fill="{c1}"/>'
         elif name == 'desk':
-            b += f'<ellipse cx="60" cy="72" rx="50" ry="5" fill="{tint(c1, 0.78)}"/>'
             b += f'<rect x="30" y="22" width="60" height="38" rx="3" fill="{ink}"/><rect x="33" y="25" width="54" height="32" rx="1.5" fill="#FFFFFF"/>'
             b += f'<rect x="38" y="30" width="20" height="3" rx="1.5" fill="{c0}"/><rect x="38" y="36" width="30" height="2" rx="1" fill="{tint(ink, 0.7)}"/><rect x="38" y="40.5" width="26" height="2" rx="1" fill="{tint(ink, 0.7)}"/>'
             for i, hh in enumerate((6, 10, 14)):

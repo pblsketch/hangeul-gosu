@@ -10,7 +10,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 
 def build(preset):
     b = Book(preset=preset, running_head='2027 독서교육 선도학교 운영 계획서(견본)')
-    b.cover('학급 문고와 독서 기록을 잇는\n「함께 읽는 교실」 운영 계획', subtitle='2027 독서교육 선도학교 운영 계획서', org='가람초등학교(견본)', date='2026. 12.',
+    b.cover('학급 문고와 독서 기록을 잇는\n「함께 읽는 교실」 운영 계획', subtitle='2027 독서교육 선도학교 운영 계획서', org='한글초등학교(견본)', date='2026. 12.',
             tag='견본 문서')
     b.chapter('Ⅰ', '운영의 개요', page_break=True)
     b.section(1, '운영의 필요성')

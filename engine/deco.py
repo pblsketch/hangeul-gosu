@@ -24,6 +24,12 @@ def _plain(t):
     return t.replace('**', '')
 
 
+
+def _usp(u):
+    """숫자와 단위 사이: %·%p는 붙이고, 권·명 같은 말은 한 칸 띄운다."""
+    return '' if str(u).startswith('%') else ' '
+
+
 class Deco:
     # ------------------------------------------------------------------ 도움 함수
     @property
@@ -114,7 +120,7 @@ class Deco:
         tmp = os.path.join(self.A.dir, f'fit-{key}.png')
         if not os.path.exists(tmp):
             W, H = int(w * pm), int(h * pm)
-            base = Image.new('RGB', (W, H), tint(self.hue(0), 0.90))
+            base = Image.new('RGB', (W, H), '#FFFFFF')      # 흰 바탕(옅은 색 판 위의 아이콘처럼 보이지 않게)
             im = Image.open(path).convert('RGBA')
             s = min(W * 0.92 / im.width, H * 0.92 / im.height)
             im = im.resize((max(int(im.width * s), 1), max(int(im.height * s), 1)), Image.LANCZOS)
@@ -132,6 +138,8 @@ class Deco:
         style = style or {'casual': 'masthead', 'refined': 'head', 'formal': 'rule'}[self.look]
         color = color or self.hue()
         F = self.F
+        if isinstance(scene, (tuple, list)) and len(scene) == 2 and scene[0] == 'scene':      # JSON 꼴 ["scene", "books"]도 받는다
+            scene = scene[1]
         if style in ('masthead', 'head'):
             aw = 0.0
             pic = None
@@ -219,7 +227,7 @@ class Deco:
             r1 = []
             for i, it in enumerate(items):
                 ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=110), size=15, bold=True, color=C['accent'], font=F['num'],
-                          after_runs=(f'<hp:run charPrIDRef="{d.cp(9.5, C["muted"], False, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else ''))]
+                          after_runs=(f'<hp:run charPrIDRef="{d.cp(9.5, C["muted"], False, None, F["body"])}"><hp:t>{_usp(it[1])}{escape(str(it[1]))}</hp:t></hp:run>' if it[1] else ''))]
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='CENTER', line=120, keep_word=True), size=8.4, color=C['muted'], font=F['body']))
                 r1.append(Cell(ps, bfid=d.bf(b=self._ln(0.3, C['ink']), l=self._ln() if i else None), va='CENTER', margin=(1.0, 1.0, 0.8, 0.8)))
@@ -231,7 +239,7 @@ class Deco:
             top, bot = ('SOLID', 0.5, C['accent']), ('SOLID', 0.2, C['accent'])
             for i, it in enumerate(items):
                 ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=21, bold=True, color=C['accent'], font=F['num'],
-                          after_runs=(f'<hp:run charPrIDRef="{d.cp(10.0, C["muted"], False, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')),
+                          after_runs=(f'<hp:run charPrIDRef="{d.cp(10.0, C["muted"], False, None, F["body"])}"><hp:t>{_usp(it[1])}{escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')),
                       d.p(it[2], pp=d.pp(align='CENTER', line=125, prev=0.6, keep_word=True), size=9.2, bold=True, color=C['ink'], font=F['head'])]
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='CENTER', line=120, prev=0.2, keep_word=True), size=8.2, color=C['muted'], font=F['body']))
@@ -243,7 +251,7 @@ class Deco:
             if style == 'rule':
                 ps.append(d.p(it[2], pp=d.pp(align='LEFT', line=120, nxt=0.8), size=8.8, bold=True, color=C['muted'], font=F['head']))
                 ps.append(d.p(f'{it[0]}', pp=d.pp(align='LEFT', line=100), size=24, bold=True, color=C['ink'], font=F['num'],
-                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], False, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')))
+                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], False, None, F["body"])}"><hp:t>{_usp(it[1])}{escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')))
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='LEFT', line=125, prev=0.6), size=8.6, color=C['accent'], bold=True, font=F['body']))
                 cells.append(Cell(ps, bfid=d.bf(l=self._ln(0.15, C['line']) if i else None, t=('SOLID', 0.6, C['ink']), b=self._ln(0.15, C['ink'])), va='CENTER',
@@ -251,7 +259,7 @@ class Deco:
             else:
                 bg = self.A.card(ws[i], hh, fill=tint(col, 0.92), r=self.T.get('radius', 3.2), shadow=self.T.get('shadow', 0.0), pad=1.0)
                 ps.append(d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=22, bold=True, color=col, font=F['num'],
-                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], True, None, F["body"])}"><hp:t> {escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')))
+                              after_runs=(f'<hp:run charPrIDRef="{d.cp(10.5, C["muted"], True, None, F["body"])}"><hp:t>{_usp(it[1])}{escape(str(it[1]))}</hp:t></hp:run>' if it[1] else '')))
                 ps.append(d.p(it[2], pp=d.pp(align='CENTER', line=125, prev=0.5, keep_word=True), size=9.2, bold=True, color=C['ink'], font=F['head']))
                 if len(it) > 3 and it[3]:
                     ps.append(d.p(it[3], pp=d.pp(align='CENTER', line=120, prev=0.2, keep_word=True), size=8.2, color=C['muted'], font=F['body']))
@@ -709,9 +717,10 @@ class Deco:
                     heights=[2.4, 2.4], grid=False)
         self._obj(t, prev=2.0, nxt=1.6)
 
-    def slip(self, title, fields, note='', sign='보호자', date_line=True, size=None):
+    def slip(self, title, fields, note='', sign='보호자', date_line=True, size=None, to=''):
         """회신서(참가 신청서, 동의서). fields = [(이름, 내용 또는 ''), …]. 내용이 ''이면 적을 빈칸.
-        ('참석 여부', ['참석', '불참'])처럼 목록을 주면 □ 고르기 칸이 된다."""
+        ('참석 여부', ['참석', '불참'])처럼 목록을 주면 □ 고르기 칸이 된다.
+        note: 제출 기한·제출처(윗부분은 집에 남으므로 회신서에 다시 적는다). to: 받는 이('한글초등학교장' → 맨 아래 '한글초등학교장 귀하')."""
         d, C, F = self.D, self.C, self.F
         size = size or self.Z['body']
         self.add(d.p(title, pp=d.pp(align='CENTER', line=130, prev=0.0 if self._top() else 0.6, nxt=1.4), size=size + 3.0, bold=True, color=C['ink'], font=F['display']))
@@ -745,10 +754,14 @@ class Deco:
         self._obj(d.table([lw, vw, lw, round(self.W - lw * 2 - vw, 2)], rows, heights=hs, grid=False), prev=0.4, nxt=1.2)
         if note:
             self.add(d.p(note, pp=d.pp(align='LEFT', line=140, keep_word=True), size=size - 0.6, color=C['text'], font=F['body']))
-        if date_line:
+        if date_line and sign:      # 날짜와 서명을 한 줄에(회신서는 짧을수록 한 쪽에 들어간다)
+            self.add(d.p(f'20    년      월      일          {sign}:                         (서명)', pp=d.pp(align='RIGHT', line=150, prev=1.2), size=size, color=C['text'], font=F['body']))
+        elif date_line:
             self.add(d.p('20    년      월      일', pp=d.pp(align='CENTER', line=150, prev=1.4), size=size, color=C['text'], font=F['body']))
-        if sign:
+        elif sign:
             self.add(d.p(f'{sign}:                              (서명)', pp=d.pp(align='RIGHT', line=150, prev=0.6), size=size, color=C['text'], font=F['body']))
+        if to:
+            self.add(d.p(f'{to} 귀하', pp=d.pp(align='LEFT', line=150, prev=1.0, keep_word=True), size=size + 1.0, bold=True, color=C['ink'], font=F['head']))
 
     def approval(self, roles=('담당', '부장', '교감', '교장'), label='결재', w=20.0, h=13.0, align='RIGHT'):
         """결재란. 오른쪽 위에 놓는 작은 표."""
@@ -767,7 +780,7 @@ class Deco:
         import calendar as _cal
         d, C, F = self.D, self.C, self.F
         size = size or self.Z['table']
-        marks = marks or {}
+        marks = {int(k): v for k, v in (marks or {}).items()}      # JSON에서 온 문자열 날짜도 받는다
         cw = round(self.W / 7, 2)
         cols = [cw] * 6 + [round(self.W - cw * 6, 2)]
         ln = self._ln(0.15, C['line'])

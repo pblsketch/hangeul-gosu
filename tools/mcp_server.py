@@ -27,7 +27,7 @@ TOOLS = [
      'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string', 'enum': list(GUIDES)}}, 'required': ['name']}},
     {'name': 'list_parts', 'description': '문서 부품(표지, 표, 체계도, 추진 일정, 그래프 등)과 인자 목록.', 'inputSchema': {'type': 'object', 'properties': {}}},
     {'name': 'build_document', 'description': 'JSON 문서 설계서로 한글(HWPX) 파일을 짓는다. 설계서 꼴은 get_guide("spec"). 숫자는 받은 자료의 것만, 확인 못 한 것은 [[확인]].',
-     'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'object'}, 'out_path': {'type': 'string', 'description': '저장할 .hwpx 경로'},
+     'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'object'}, 'out_path': {'type': 'string', 'description': '저장할 .hwpx의 절대 경로'},
                                                      'check': {'type': 'boolean', 'default': True}}, 'required': ['spec', 'out_path']}},
     {'name': 'check_document', 'description': '한글 파일을 전달 전에 점검한다(표 선, 꼬리 줄, 문장, 수치, 인용, 대비, 개인정보, 그림 자리).',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}}, 'required': ['path']}},
@@ -57,7 +57,9 @@ def call(name, a):
     if name == 'build_document':
         sys.path.insert(0, HERE)
         import build
-        out = os.path.abspath(a['out_path'])
+        if not os.path.isabs(a['out_path']):
+            raise ValueError('out_path는 절대 경로로 주세요(예: /home/me/문서/안내.hwpx). 상대 경로는 서버가 어디서 돌고 있는지에 따라 위치가 달라집니다')
+        out = a['out_path']
         os.makedirs(os.path.dirname(out), exist_ok=True)
         build.build(a['spec'], out, base=os.path.dirname(out))
         msg = f'saved {out}'

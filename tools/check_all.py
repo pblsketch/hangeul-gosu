@@ -17,13 +17,22 @@ doc.json(문서 설정, 없어도 된다. 양식은 templates/doc.json)
 렌더러가 없으면 쪽수와 꼬리 줄은 건너뛴다. 어느 경우든 마지막 확인은 한글에서 한다(refs/hangul-check.md)."""
 import sys, os, re, json, subprocess, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+_kv = sys.argv[sys.argv.index('--kind') + 1] if '--kind' in sys.argv else None
+args = [a for a in sys.argv[1:] if not a.startswith('--') and a != _kv]
 if not args: sys.exit(__doc__)
 src = os.path.abspath(args[0])
 if not os.path.exists(src): sys.exit(f'파일이 없습니다: {src}')
 cfg, base = {}, os.getcwd()
 if len(args) > 1:
     cfg = json.load(open(args[1], encoding='utf8')); base = os.path.dirname(os.path.abspath(args[1]))
+if _kv:
+    cfg['kind'] = _kv
+elif 'kind' not in cfg and not cfg.get('letter'):      # 정하지 않았으면 문서 말투로 가린다(캐주얼형은 가정통신문·안내문 규칙)
+    try:
+        if json.load(open(src + '.images.json', encoding='utf8')).get('look') == 'casual':
+            cfg['kind'] = 'letter'
+    except Exception:
+        pass
 P = lambda k: os.path.join(base, cfg[k]) if cfg.get(k) else None
 log, rows = [], []
 
@@ -110,7 +119,9 @@ if cfg.get('criteria'):
 # 11. 쪽수·꼬리 줄(렌더러)
 www = os.environ.get('RHWP_WWW', os.path.join(HERE, 'rhwp_www'))
 if '--no-render' in sys.argv or not os.path.exists(os.path.join(www, 'rhwp.js')):
-    add('쪽수·꼬리 줄', note='렌더러 없음(tools/setup_renderer.sh): 한글에서 확인')
+    o, rc = run('estimate.py', src)
+    nb = o.count('넘칠 수 있음') + o.count('아래가 빔')
+    add('쪽 어림(렌더러 없이 ±7%)', warn=nb, note=(o.split(': ', 1)[-1].split('  →')[0][:60] if o.strip() else '') + ' · 한글에서 확인')
 else:
     d = src + '.render'
     for f in glob.glob(os.path.join(d, 'r*.svg')): os.remove(f)

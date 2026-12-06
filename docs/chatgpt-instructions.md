@@ -12,7 +12,7 @@
 
 자료 읽기
 - 사용자가 올린 자료는 python3 tools/extract.py 파일 로 읽는다(한글 hwp·hwpx, PDF, docx·xlsx·pptx, csv, md, html, rtf, zip). 배포용·암호 문서는 못 읽는다.
-- 엑셀·csv의 수치는 python3 tools/extract.py 파일 --range B2:F14 --json 처럼 필요한 범위만 받아 값을 문서 표로 옮긴다. 손으로 옮겨 적지 않고, 시트를 통째로 옮기지 않는다(열 고르기·단위·머리줄은 문서에 맞게).
+- 엑셀·csv는 수치의 원자료로 쓴다. 자료에 맞춰 표(필요한 범위만), 그래프(흐름은 꺾은선, 비교는 막대, 구성비는 도넛), 핵심 숫자 문장 가운데 고르거나 섞는다. 파이썬에서 from extract import data 로 읽어 d.nums('열 이름'), d.total(), d.change()처럼 코드로 뽑고 계산한다. 손으로 옮겨 적거나 계산하지 않는다.
 - 그림 속 글자는 네가 그림을 직접 보고 읽는다. 한셀(.cell)·한쇼(.show) 파일은 xlsx·pptx로 저장해서 다시 올려 달라고 한다.
 
 짓기

@@ -19,7 +19,7 @@
     b.task(1, '학급 문고를 교육과정에 맞게 정비한다', goal='...')
     b.columns(2) … b.columns(1)
 """
-import math
+import math, re
 from xml.sax.saxutils import escape as _esc
 from hwpx import Cell, mm
 import shapes as S
@@ -65,6 +65,10 @@ def _at_lum(c, target):
             hi = m
     return f(c, (lo + hi) / 2)
 
+
+
+def _src(t, head='자료'):
+    return re.sub(r'^\s*(%s|출처)\s*[:：]\s*' % head, '', str(t))
 
 class Blocks:
     # ------------------------------------------------------------------ 개조식
@@ -146,7 +150,7 @@ class Blocks:
         rows.append(cells)
         hs.append(round(9.0 + max(self._th(it[2], w - 3.0, size, 128) for it in items) + 3.6, 1))
         if source:
-            rows.append([Cell(f'자료: {source}' + (f'   주: {note}' if note else ''), cs=n,
+            rows.append([Cell(f'자료: {_src(source)}' + (f'   주: {_src(note, "주")}' if note else ''), cs=n,
                               bfid=d.bf(fill=fill, b=edge, l=edge if look != 'refined' else None, r=edge if look != 'refined' else None),
                               align='RIGHT', va='CENTER', size=size - 1.2, color=C['muted'], font=F['body'], line=120, margin=(2.0, 2.4, 0.4, 0.8))])
             hs.append(5.0)
@@ -285,7 +289,7 @@ class Blocks:
         ws = [w] * (n - 1) + [round(self.W - w * (n - 1), 2)]
         r0, r1, r2, bh = [], [], [], 0.0
         for i, (L, word, desc) in enumerate(items):
-            col = self.hue(i) if self.T.get('hue_cycle') else (C['accent'] if i % 2 == 0 else C['accent2'])
+            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
             img = self.A.node(ws[i], node, color=col, left=i > 0, right=i < n - 1, line=mix(C['line'], C['muted'], 0.3), r=node * 0.46)
             r0.append(Cell(L, bfid=d.bf(img=img), align='CENTER', va='CENTER', size=16, bold=True, color='#FFFFFF', line=100, margin=(0, 0, 0, 0), font=F['display']))
             r1.append(Cell(word, align='CENTER', va='CENTER', size=size + 1.0, bold=True, color=col, line=120, margin=(1.0, 1.0, 1.0, 0.2), font=F['head'], word=True))
@@ -327,7 +331,7 @@ class Blocks:
                 kids.append(G.el('line', max(abs(x2 - x1), 0.2), max(abs(y2 - y1), 0.2), line=('SOLID', 0.45, mix(C['accent'], C['line'], 0.35)),
                                  p1=(x1 - x0, y1 - y0), p2=(x2 - x0, y2 - y0), at=(x0, y0), level=1, tail='ARROW' if k == 1 else 'NORMAL', hsz='MEDIUM_MEDIUM'))
         for i, ((name, _), (x, y)) in enumerate(zip(steps, pos)):
-            col = self.hue(i) if self.T.get('hue_cycle') else (C['accent'] if i % 2 == 0 else C['accent2'])
+            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
             tp = d.p(f'{i + 1}', pp=d.pp(align='CENTER', line=100), size=ts - 0.6, bold=True, color='#FFFFFF', font=F['num'])
             tp += d.p(name, pp=d.pp(align='CENTER', line=112), size=ts + 0.4, bold=True, color='#FFFFFF', font=F['head'])
             kids.append(G.el('ellipse', dn, dn, text=tp, fill=col, line=('SOLID', 0.6, '#FFFFFF'), margin=(0.6, 0.6, 0.3, 0.3), at=(x - dn / 2, y - dn / 2), level=1))
@@ -337,7 +341,7 @@ class Blocks:
         tw = self.W - size - 6.0
         ps = []
         for i, (name, desc) in enumerate(steps):
-            col = self.hue(i) if self.T.get('hue_cycle') else (C['accent'] if i % 2 == 0 else C['accent2'])
+            col = self.hue(i) if self.T.get('hue_cycle') else C['accent']
             ps.append(d.p(f'{{b:{col[1:]}:{i + 1}. {name}}}', pp=d.pp(align='LEFT', line=125, prev=0.0 if i == 0 else 1.6, keep_word=True), size=ts + 0.6, bold=True,
                           color=C['ink'], font=F['head']))
             ps.append(d.p(desc, pp=d.pp(align='LEFT', line=138, prev=0.3, keep_word=True), size=ts, color=C['text'], font=F['body']))
@@ -369,7 +373,7 @@ class Blocks:
         cols = ([cat_w] if has_cat else []) + [task_w] + [mw] * len(months) + ([note_w] if note_w else [])
         cols[-1] = round(self.W - sum(cols[:-1]), 2)
         hl = self._ln(0.12, C['line'])
-        on = C['accent'] if self.look != 'formal' else C['accent2']
+        on = tint(C['accent'], 0.45)      # 흑백으로 찍어도 검은 덩어리가 되지 않게 옅게
         head = []
         hfill = C['head_fill'] if self.look != 'refined' else None
         hb = ('SOLID', 0.5, C['ink'])
@@ -434,7 +438,7 @@ class Blocks:
                    else [_at_lum(base, 50 + (180 * i / max(k - 1, 1))) for i in range(k)])
         pw = min(16.0, self.W * 0.1) if positive else 0.0
         bw = self.W - label_w - pw - 3.0
-        leg = '   '.join(f'{{c:{palette[i][1:]}:■}} {labels[i]}' for i in range(k))
+        leg = '   '.join(f'{{c:{palette[i][1:]}:■}} {labels[i]}' for i in range(k)) + (f'   {{b:{C["accent"][1:]}:%}} 긍정({labels[0]}+{labels[1]})' if positive else '')
         self.add(d.p(leg, pp=d.pp(align='RIGHT', line=128, prev=0.0 if self._top() else 0.8), size=size - 0.6, color=C['text'], font=F['body']))
         rows = []
         hl = self._ln(0.12, C['line'])
@@ -533,7 +537,7 @@ class Blocks:
         cap = d.p(caption, pp=d.pp(align='CENTER', line=130), size=size, bold=True, font=F['head'], color=C['ink']) if caption else None
         self._obj(d.table(cols, out, heights=[6.2] + [max(self._lh(size, 120) + 2.0, 6.0)] * len(rows), margin=(1.4, 1.4, 0.6, 0.6), grid=False, caption=cap), prev=0.8, nxt=0.4 if source else 1.0)
         if source:
-            self.add(d.p(f'자료: {source}', pp=d.pp(align='LEFT', line=125, nxt=1.0), size=size - 1.0, color=C['muted'], font=F['body']))
+            self.add(d.p(f'자료: {_src(source)}', pp=d.pp(align='LEFT', line=125, nxt=1.0), size=size - 1.0, color=C['muted'], font=F['body']))
 
     # ------------------------------------------------------------------ 사진과 설명
     def photo_story(self, items, cols=3, img_ratio=0.66, gap=4.0, size=None, kind='art'):

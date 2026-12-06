@@ -47,8 +47,12 @@ def check(block):
         prev = [x for x in rows[:i] if len(x) == len(r)]
         if not prev:
             prev = [x for x in rows[:i] if len(x) >= 2]      # 합계 줄의 칸이 합쳐져 수가 다르면 오른쪽 끝부터 맞춘다
+        head = rows[0] if rows else []
         for k in range(1, len(r) + 1):
             cell = r[-k]
+            mt = re.fullmatch(r'([\d,]+(?:\.\d+)?)\s*%?', cell)
+            if len(head) >= k and re.search(r'%|률|율|비율|평균|점수|지수|M\b|SD', head[-k]) and not (mt and abs(num(mt.group(1)) - 100) <= 0.6):
+                continue      # 비율·평균 열은 더해서 견주지 않는다(합계가 100인 구성비 열만 본다)
             m = re.fullmatch(r'([\d,]+(?:\.\d+)?)\s*(%|천원|원|명|건|시간|차시)?', cell)
             if not m: continue
             vals = []

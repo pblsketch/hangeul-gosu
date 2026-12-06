@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""부품 견본: 디자인 부품을 프리셋별로 한 문서에 늘어놓는다. 가람초등학교는 지어낸 학교이고 숫자도 견본용이다.
+"""부품 견본: 디자인 부품을 프리셋별로 한 문서에 늘어놓는다. 한글초등학교는 지어낸 학교이고 숫자도 견본용이다.
 
     python3 samples/make_parts.py casual samples/out/parts_casual.hwpx
     GOSU_PRESET=casual python3 tools/autofit.py samples/make_parts.py samples/out/parts_casual.hwpx     # 쪽 채움
@@ -18,7 +18,7 @@ else:
 b = Book(preset=preset, running_head='한글 고수 부품 견본', images=os.path.join(HERE, 'images'), fit_state=os.path.join(HERE, f'parts_{preset}.fit.json'))
 
 b.page(1)
-b.hero('「함께 읽는 교실」 운영 결과', '가람초등학교 2026학년도 독서교육 운영 결과 요약', tag='부품 견본', scene='books', issue='2026. 12. 가람초등학교')
+b.hero('「함께 읽는 교실」 운영 결과', '한글초등학교 2026학년도 독서교육 운영 결과 요약', tag='부품 견본', scene='books', issue='2026. 12. 한글초등학교')
 b.tags(['아침 독서', '학급 문고', '독서 기록', '작가와의 만남'])
 b.chapter('1', '주요 실적', lede='참여 학급과 대출 권수가 모두 늘었고, 만족도는 학생·학부모 모두 높게 나왔다.')
 b.tiles([('24', '학급', '참여 학급', '전 학년'), ('3,180', '권', '학급 문고 대출'), ('92', '%', '학생 만족도'), ('17', '회', '작가와의 만남')])
@@ -40,7 +40,7 @@ b.section(2, '한 해 일정')
 b.timeline([('3월', '권장 도서 선정', '학년 협의회에서 학년별 20권을 정했다.'), ('4월', '학급 문고 정비', '학급마다 80권을 갖추고 대출 기록을 시작했다.'),
             ('6월', '작가와의 만남', '1학기 만남을 학년별로 한 번씩 열었다.'), ('11월', '독서 기록 전시', '복도와 도서관에 한 해 기록을 전시한다.')])
 b.section(3, '안내')
-b.info([('calendar-days', '일시', '2026. 11. 18.(수) 14:00~15:30'), ('map-pin', '장소', '가람초등학교 도서관(본관 2층)'), ('users', '대상', '학부모 누구나(사전 신청 40명)')])
+b.info([('calendar-days', '일시', '2026. 11. 18.(수) 14:00~15:30'), ('map-pin', '장소', '한글초등학교 도서관(본관 2층)'), ('users', '대상', '학부모 누구나(사전 신청 40명)')])
 b.checklist(['실내화를 가져옵니다', '주차 공간이 좁으니 걸어서 오시기를 권합니다', '사진 촬영은 행사 뒤 포토존에서만 합니다', '신청은 11. 11.(수)까지 받습니다'], cols=2)
 
 b.page(3)
@@ -50,7 +50,7 @@ b.spot_text(('scene', 'books'), '아침 독서 운영 결과', '아침 20분 읽
 b.gallery([('reading-room', '도서관 정비', ('scene', 'desk')), ('morning-reading', '아침 독서 시간', ('scene', 'books')), ('author-talk', '작가와의 만남', ('scene', 'team'))], cols=3)
 b.section(1, '달력과 연결')
 b.calendar(2026, 11, {4: '도서 선정', 11: '신청 마감', 18: '공개 수업', 25: '기록 전시'}, row_h=9.5)
-b.qr('https://example.com/garam-reading', '독서 기록 전시 누리집', '휴대전화 카메라로 비추면 학년별 독서 기록 전시 누리집이 열립니다(견본 주소).')
+b.qr('https://example.com/hangeul-reading', '독서 기록 전시 누리집', '휴대전화 카메라로 비추면 학년별 독서 기록 전시 누리집이 열립니다(견본 주소).')
 b.cutline()
 b.slip('공개 수업 참가 신청서', [('학년·반', ''), ('학생 이름', ''), ('참석 여부', ['참석', '불참']), ('참석 인원', '')], note='11. 11.(수)까지 담임 교사에게 내 주십시오.')
 b.save(out)
