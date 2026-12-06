@@ -1,0 +1,46 @@
+{
+  "name": "refined",
+  "설명": "정제형: 먹색 글자와 강조색 하나, 바탕색 없이 선과 여백으로 구분. 보고서·정책 문서처럼 차분한 문서.",
+  "width": 180.0,
+  "color": {
+    "ink": "#1A1A1A",
+    "text": "#262626",
+    "muted": "#6B6B6B",
+    "accent": "#0B5C6B",
+    "accent2": "#0B5C6B",
+    "line": "#9A9A9A",
+    "head_fill": "#F2F2F2",
+    "label_fill": "#F7F7F7",
+    "tint": "#F4F6F6",
+    "plate": "#F2F2F2"
+  },
+  "size": {
+    "body": 10.0,
+    "table": 9.2,
+    "chapter": 15.0,
+    "section": 11.5,
+    "sub": 10.2
+  },
+  "line": {
+    "body": 160,
+    "bullet": 152,
+    "table": 138
+  },
+  "rule": {
+    "thin": 0.12
+  },
+  "gap": {
+    "section": 2.8
+  },
+  "indent": 0.0,
+  "cover": "rule",
+  "chapter": "rule",
+  "section": "plain",
+  "sub_mark": "",
+  "bullet": "▪",
+  "table": "open",
+  "callout": "bar",
+  "flow_head": "round",
+  "flow_shades": ["#66777A", "#4F6A6E", "#3A5F63", "#0B5C6B", "#084650"],
+  "bullet_scale": 0.8
+}

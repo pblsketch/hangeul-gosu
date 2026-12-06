@@ -1,0 +1,46 @@
+{
+  "name": "formal",
+  "설명": "격식형: 남색 기조, 둥근 장 제목판, 번호 칸 절 제목, 선 표. 연구학교 계획서·공모 계획서의 일반 양식.",
+  "width": 180.0,
+  "color": {
+    "ink": "#16233B",
+    "text": "#222222",
+    "muted": "#5A6577",
+    "accent": "#17396B",
+    "accent2": "#4A76B8",
+    "line": "#98A8C0",
+    "head_fill": "#D9E2F3",
+    "label_fill": "#FFF5D6",
+    "tint": "#EEF2F8",
+    "plate": "#FFF7CC"
+  },
+  "size": {
+    "body": 9.8,
+    "table": 9.0,
+    "chapter": 14.5,
+    "section": 11.5,
+    "sub": 10.0
+  },
+  "line": {
+    "body": 155,
+    "bullet": 150,
+    "table": 135
+  },
+  "rule": {
+    "thin": 0.15
+  },
+  "gap": {
+    "section": 2.2
+  },
+  "indent": 2.8,
+  "cover": "band",
+  "chapter": "plate",
+  "section": "boxnum",
+  "sub_mark": "■",
+  "bullet": "▸",
+  "table": "grid",
+  "callout": "label",
+  "flow_head": "arrow",
+  "flow_shades": ["#5274A6", "#44679C", "#2F5288", "#17396B", "#102A52"],
+  "bullet_scale": 0.7
+}

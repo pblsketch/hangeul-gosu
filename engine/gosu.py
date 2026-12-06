@@ -1,0 +1,594 @@
+# -*- coding: utf-8 -*-
+"""한글 고수: 계획서·보고서를 HWPX로 짜는 조판 부품 모음.
+
+Book 한 개가 문서 한 편이다. 내용은 부품(장 제목, 절 제목, 본문, 글머리표, 표, 흐름, 카드, 알림 상자)을 차례로 놓아 만들고,
+생김새는 프리셋(presets/*.json)이 정한다. 같은 내용 코드에 프리셋만 바꾸면 격식형·정제형·캐주얼형이 나온다.
+
+    from gosu import Book
+    b = Book(preset='formal', running_head='2027 ○○ 운영 계획서')
+    b.chapter('Ⅰ', '운영의 개요'); b.section(1, '필요성'); b.para('...'); b.table([30, 150], ['구분', '내용'], [['대상', '...']])
+    b.save('out.hwpx')
+"""
+import os, re, json
+from hwpx import Doc, Cell, mm, register_icons, register_badges
+import shapes as S
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+
+def load_preset(name_or_path):
+    """프리셋 이름(formal, refined, casual)이나 json 경로를 받아 dict로 돌려준다. 'extends'가 있으면 그 프리셋 위에 덮어쓴다."""
+    p = name_or_path if os.path.exists(str(name_or_path)) else os.path.join(ROOT, 'presets', f'{name_or_path}.json')
+    t = json.load(open(p, encoding='utf8'))
+    if t.get('extends'):
+        base = load_preset(t['extends'])
+        for k, v in t.items():
+            if isinstance(v, dict) and isinstance(base.get(k), dict):
+                base[k].update(v)
+            else:
+                base[k] = v
+        t = base
+    return t
+
+
+def _tint(color, t):
+    """색을 흰색 쪽으로 t(0~1)만큼 옅게 한다."""
+    r, g_, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return '#%02X%02X%02X' % tuple(int(round(v + (255 - v) * t)) for v in (r, g_, b))
+
+
+class Book:
+    def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None):
+        """preset: 프리셋 이름이나 json 경로. overrides: 문서별 조정({'color': {...}, 'size': {...}}).
+        fit_state / tight_state / toc_state: 쪽 채움·꼬리 줄 정리·차례 쪽 번호 결과 파일(<출력>.fit.json, .tight.json, .toc.json).
+        한 번 맞춘 문서를 렌더러 없이 같은 모양으로 다시 지을 때 준다.
+        (tools/autofit.py가 돌릴 때는 환경 변수 GOSU_FIT, HWPX_TIGHT가 먼저다.)"""
+        self.T = load_preset(preset)
+        for k, v in (overrides or {}).items():      # 문서별 조정: {'color': {'accent': '#...'}, 'size': {...}}
+            if isinstance(v, dict) and isinstance(self.T.get(k), dict):
+                self.T[k].update(v)
+            else:
+                self.T[k] = v
+        self.tpl = template or os.path.join(ROOT, 'template')
+        self.C, self.Z = self.T['color'], self.T['size']
+        d = self.D = Doc(self.tpl, base_font='고딕', base_size=self.Z['body'])
+        d.bullet_glyph, d.bullet_scale = self.T['bullet'], self.T.get('bullet_scale', 0.7)
+        d.bullet_color = self.C.get('bullet', self.C['accent2'])
+        d.title = running_head or '문서'
+        d.wrap_wide = 95      # 안쪽 너비 95mm 이상인 칸의 문장은 글자 단위 줄 나눔 + 양쪽 정렬, 그보다 좁으면 어절 단위 + 왼쪽 정렬
+        self.W = float(self.T.get('width', 180.0))      # 본문 너비(mm): 서식 파일의 쪽 여백이 정한다(A4, 좌우 15mm)
+        self.G = S.Shapes(d)
+        self.running_head, self.page_number = running_head, page_number
+        self._has_cover, self._need_ctrl = False, False
+        # 쪽 채움 상태(tools/autofit.py가 만든다): 쪽별 줄 간격 배율 ls, 글자 크기 배율 fs
+        self._fit = {'ls': {}, 'fs': {}}
+        fp = os.environ.get('GOSU_FIT') or fit_state      # 쪽 채움 도구가 돌릴 때는 그쪽 상태 파일이 먼저다
+        if fp and os.path.exists(fp):
+            self._fit.update(json.load(open(fp, encoding='utf8')))
+        if not os.environ.get('HWPX_TIGHT') and tight_state and os.path.exists(tight_state):
+            d.tight = dict(json.load(open(tight_state, encoding='utf8')))
+        d.rstress = float(os.environ.get('GOSU_RSTRESS', '1.0'))      # 점검용: 모든 글자를 이 배율만큼 넓혀 짓는다
+        self._pb_pending, self._mark_n, self.marks, self._n_added = False, None, {}, 0
+        self.heads, self._toc, self._num_after_toc = [], None, False      # 장·절 제목(차례용), 차례 자리
+        self._toc_state = toc_state
+        self._cur_page, self._fn_pages, self._cap_pages = None, [], {}    # 지금 쪽(page(n)), 각주가 있는 쪽, 쪽별 표 캡션 수
+
+    # 문단 모양은 쓸 때마다 만든다(쪽별 줄 간격 배율이 그때의 값으로 들어간다)
+    @property
+    def pp_body(self):
+        return self.D.pp(align='JUSTIFY', line=self.T['line']['body'], keep_word=False, indent=self.T.get('indent', 0.0))
+
+    @property
+    def pp_bul(self):
+        return self.D.pp(align='LEFT', line=self.T['line']['bullet'], left=3.4, indent=-3.4, tab=1)
+
+    @property
+    def pp_cell_bul(self):
+        return self.D.pp(align='LEFT', line=self.T['line']['table'], left=3.0, indent=-3.0, tab=1)
+
+    def _fixed(self, fn):
+        """제목처럼 쪽 배율과 상관없이 같은 크기여야 하는 것을 만든다."""
+        d = self.D
+        keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0))
+        d.fscale = d.lscale = 1.0
+        try:
+            return fn()
+        finally:
+            d.fscale, d.lscale = keep
+
+    def page(self, n):
+        """n쪽을 여기서 시작한다. 쪽 구성을 미리 정한 문서에서 쪽마다 한 번 부른다.
+        앞에 내용이 있으면 쪽을 나누고, 그 쪽의 채움 배율을 적용하고, 쪽 표지(첫 글)를 적어 둔다(자동 쪽 채움이 이것으로 쪽을 찾는다)."""
+        d = self.D
+        d.lscale = float(self._fit.get('ls', {}).get(str(n), 1.0))
+        d.fscale = float(self._fit.get('fs', {}).get(str(n), 1.0))
+        if self._n_added:
+            self._pb_pending = True
+        self._mark_n = self._cur_page = n
+
+    # ------------------------------------------------------------------ 기본
+    def add(self, xml):
+        if self._pb_pending and '<hp:p ' in xml:      # page()가 예약한 쪽 나눔을 이 문단에 건다
+            if 'pageBreak="1"' not in xml[:xml.index('>', xml.index('<hp:p '))]:
+                xml = xml.replace('pageBreak="0"', 'pageBreak="1"', 1)
+            if self._need_ctrl:
+                i = xml.index('>', xml.index('<hp:p ')) + 1
+                xml = xml[:i] + self._ctrl(renumber=True) + xml[i:]
+                self._need_ctrl = False
+            self._pb_pending = False
+        if self._mark_n is not None:
+            # 쪽 표지: 그 쪽에 처음 놓인 것 가운데 가장 긴 글 한 토막(도형 안 글은 그리는 차례가 달라 이어 붙이지 않는다)
+            body = re.sub(r'<hp:ctrl>.*?</hp:ctrl>', '', xml, flags=re.S)      # 머리말·각주 같은 조판 부호 안의 글은 쪽 표지로 쓰지 않는다
+            ts = [re.sub(r'\s', '', x) for x in re.findall(r'<hp:t>([^<]*)', body)]
+            ts = [x for x in ts if len(x) >= 3]
+            if ts:
+                self.marks[str(self._mark_n)] = max(ts, key=len)[:12]
+                self._mark_n = None
+        self._n_added += 1
+        self.D.add(xml)
+
+    def gap(self, h=2.0):
+        d = self.D
+        self.add(d.p('', pp=d.pp(align='LEFT', line=h * 2.835, line_type='FIXED'), size=1))
+
+    def _top(self, page_break=False):
+        """지금 놓는 것이 쪽의 맨 위인가. 쪽 맨 위에서는 '문단 위 간격'을 0으로 둔다:
+        한글은 쪽 맨 위 문단의 위 간격도 그대로 띄우는데 렌더러는 띄우지 않아, 그대로 두면 한글에서 그만큼 쪽이 길어진다."""
+        return bool(page_break or self._pb_pending or self._n_added == 0)
+
+    def _obj(self, t, prev=0.0, nxt=0.0, align='LEFT', page_break=False, keep_next=False):
+        d = self.D
+        if self._top(page_break):
+            prev = 0.0
+        self.add(d.p_obj(d.render(t), pp=d.pp(align=align, line=100, prev=prev, nxt=nxt, keep_next=keep_next), page_break=page_break,
+                         before=self._before(page_break)))
+
+    def _ctrl(self, renumber=False):
+        """머리말과 쪽 번호를 켜는 조판 부호. 표지가 있으면 표지 다음 쪽 첫 문단에 넣어 그 쪽부터 1쪽으로 센다."""
+        d = self.D
+        ctrl = ''
+        if self.running_head:
+            hp = d.p(self.running_head, pp=d.pp(align='RIGHT', line=120, prev=1.2), size=8, color=self.C['muted'])
+            ctrl += (f'<hp:ctrl><hp:header id="1" applyPageType="BOTH"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" '
+                     f'linkListIDRef="0" linkListNextIDRef="0" textWidth="{mm(self.W)}" textHeight="{mm(10)}" hasTextRef="0" hasNumRef="0">{hp}</hp:subList>'
+                     f'</hp:header></hp:ctrl>')
+        if self.page_number:
+            ctrl += ('<hp:ctrl><hp:newNum num="1" numType="PAGE"/></hp:ctrl>' if renumber else '') + \
+                    '<hp:ctrl><hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar="-"/></hp:ctrl>'
+        return f'<hp:run charPrIDRef="{d.cp(1)}">{ctrl}</hp:run>' if ctrl else ''
+
+    def _before(self, page_break):
+        if page_break and self._need_ctrl:
+            self._need_ctrl = False
+            return self._ctrl(renumber=True)
+        return ''
+
+    def _b(self, text):
+        """내용에 적은 글머리표(▸)를 프리셋의 글머리표로 바꾼다."""
+        return text      # 글머리표 모양은 엔진이 그릴 때 바꾼다(내용에는 '▸⇥'로 적는다)
+
+    def _ln(self, w=None, color=None, kind='SOLID'):
+        return (kind, self.T['rule']['thin'] if w is None else w, color or self.C['line'])
+
+    # ------------------------------------------------------------------ 표지
+    def cover(self, title, subtitle='', org='', date='', tag=''):
+        d, C = self.D, self.C
+        self._has_cover = self._need_ctrl = True
+        self.gap(38)
+        if tag:
+            self.add(d.p(tag, pp=d.pp(align='CENTER', line=130), size=12, color=C['muted'], bold=True))
+            self.gap(6)
+        bar = ('SOLID', 0.9, C['accent'])
+        style = self.T['cover']
+        if style == 'band':
+            t = d.table([self.W - 30], [[Cell(title, bfid=d.bf(fill=C['head_fill'], t=bar, b=bar), align='CENTER', va='CENTER', size=20, bold=True,
+                                               color=C['ink'], line=135, margin=(4, 4, 5, 5), word=True)]], heights=[26], grid=False)
+        elif style == 'rule':
+            t = d.table([self.W - 40], [[Cell(title, bfid=d.bf(t=('SOLID', 0.4, C['ink']), b=('SOLID', 0.4, C['ink'])), align='CENTER', va='CENTER', size=20,
+                                               bold=True, color=C['ink'], line=140, margin=(2, 2, 7, 7), word=True)]], heights=[30], grid=False)
+        else:      # card: 둥근 색 판
+            tp = d.p(title, pp=d.pp(align='CENTER', line=135), size=21, bold=True, color='#FFFFFF')
+            t = self.G.el('rect', self.W - 30, 34, text=tp, fill=C['accent'], line=S.NOLINE, round_=18, margin=(6, 6, 2, 2))
+        if style == 'card':
+            self.add(d.p_obj(t, pp=d.pp(align='CENTER', line=100)))
+        else:
+            self._obj(t, align='CENTER')
+        if subtitle:
+            self.gap(5)
+            self.add(d.p(subtitle, pp=d.pp(align='CENTER', line=140), size=13, color=C['accent'], bold=True))
+        self.gap(70)
+        if date:
+            self.add(d.p(date, pp=d.pp(align='CENTER', line=130), size=13, color=C['muted']))
+            self.gap(3)
+        if org:
+            self.add(d.p(org, pp=d.pp(align='CENTER', line=130), size=19, color=C['ink'], bold=True))
+
+    # ------------------------------------------------------------------ 제목
+    def chapter(self, num, title, page_break=False):
+        """장 제목. 프리셋의 chapter: plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠)."""
+        d, C, Z = self.D, self.C, self.Z
+        style = self.T['chapter']
+        self.heads.append([1, str(num), title])
+        keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0))
+        d.fscale = d.lscale = 1.0
+        try:
+            self._chapter(style, num, title, page_break)
+        finally:
+            d.fscale, d.lscale = keep
+
+    def _chapter(self, style, num, title, page_break):
+        d, C, Z = self.D, self.C, self.Z
+        if style == 'plate':
+            tp = d.p(title, pp=d.pp(align='CENTER', line=100), size=Z['chapter'], bold=True, color=C['ink'])
+            nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['chapter'] - 1.5, bold=True, color='#FFFFFF')
+            kids = [self.G.el('rect', 92, 9.8, text=tp, grad=('#FFFFFF', C['plate'], 90), line=('DOUBLE_SLIM', 0.8, '#7F7F7F'), round_=50,
+                              margin=(7.0, 2.0, 0, 0), at=(6.0, 1.1), level=1),
+                    self.G.el('ellipse', 12, 12, text=nump, fill=C['accent'], line=('SOLID', 0.5, '#FFFFFF'), margin=(0, 0, 0, 0), at=(0, 0), level=1)]
+            self.add(d.p_obj(self.G.group(98, 12, kids), pp=d.pp(align='CENTER', line=100, prev=0 if self._top(page_break) else 3.0, nxt=1.4, keep_next=True),
+                             page_break=page_break, before=self._before(page_break)))
+        elif style == 'rule':
+            t = d.table([14, self.W - 14],
+                        [[Cell(str(num), bfid=d.bf(b=('SOLID', 0.7, C['ink'])), align='LEFT', va='BOTTOM', size=Z['chapter'] + 3, bold=True, color=C['accent'],
+                               line=100, margin=(0.5, 0, 0.6, 0.8)),
+                          Cell(title, bfid=d.bf(b=('SOLID', 0.7, C['ink'])), align='LEFT', va='BOTTOM', size=Z['chapter'], bold=True, color=C['ink'], line=100,
+                               margin=(0.5, 0, 0.6, 1.1))]], heights=[10.5], grid=False)
+            self._obj(t, prev=0 if self._top(page_break) else 4.0, nxt=2.0, page_break=page_break, keep_next=True)
+        else:      # ribbon
+            tp = d.p(f'{num}  {title}', pp=d.pp(align='LEFT', line=100), size=Z['chapter'], bold=True, color='#FFFFFF')
+            rw = min(self.W, max(self.W * 0.62, d.est_mm(f'{num}  {title}', Z['chapter']) + 16.0))      # 제목이 길면 띠를 본문 너비까지 넓힌다
+            rb = self.G.poly(S.g_ribbon(rw, 11, 3.2), text=tp, fill=C['accent'], line=S.NOLINE, margin=(5.0, 6.0, 0, 0))
+            self.add(d.p_obj(rb, pp=d.pp(align='LEFT', line=100, prev=0 if self._top(page_break) else 3.0, nxt=1.6, keep_next=True), page_break=page_break,
+                             before=self._before(page_break)))
+
+    def section(self, num, title, page_break=False):
+        """절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표)."""
+        d, C, Z = self.D, self.C, self.Z
+        style = self.T['section']
+        self.heads.append([2, str(num), title])
+        prev = 0 if self._top(page_break) else self.T['gap']['section']
+        keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0))
+        d.fscale = d.lscale = 1.0
+        try:
+            self._section(style, num, title, page_break, prev)
+        finally:
+            d.fscale, d.lscale = keep
+
+    def _section(self, style, num, title, page_break, prev):
+        d, C, Z = self.D, self.C, self.Z
+        if style == 'boxnum':
+            ul = ('SOLID', 0.5, C['accent2'])
+            t = d.table([7.6, self.W - 7.6],
+                        [[Cell(str(num), bfid=d.bf(fill=C['accent2'], b=ul), align='CENTER', va='CENTER', size=Z['section'], color='#FFFFFF', bold=True, line=110,
+                               margin=(0, 0, 0.35, 0.35)),
+                          Cell(title, bfid=d.bf(b=ul), va='CENTER', size=Z['section'], color=C['ink'], bold=True, line=110, margin=(2.4, 1, 0.35, 0.35))]],
+                        heights=[6.4], grid=False)
+            self._obj(t, prev=prev, nxt=1.0, page_break=page_break, keep_next=True)
+        elif style == 'plain':
+            t = d.table([self.W], [[Cell(f'{{b:{C["accent"][1:]}:{num}.}} {title}', bfid=d.bf(b=('SOLID', 0.25, C['line'])), va='CENTER', size=Z['section'],
+                                         color=C['ink'], bold=True, line=110, margin=(0.3, 0, 0.3, 0.9))]], heights=[6.6], grid=False)
+            self._obj(t, prev=prev, nxt=1.2, page_break=page_break, keep_next=True)
+        else:      # tag
+            tp = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['section'], bold=True, color='#FFFFFF')
+            tag = self.G.poly(S.g_home(11, 6.6, 2.6), text=tp, fill=C['accent2'], line=S.NOLINE, margin=(0.2, 2.4, 0, 0))
+            t = d.table([13, self.W - 13],
+                        [[Cell([d.p_obj(tag, pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)),
+                          Cell(title, bfid=d.bf(), va='CENTER', size=Z['section'], color=C['ink'], bold=True, line=110, margin=(1.2, 0, 0.2, 0.2))]],
+                        heights=[6.8], grid=False)
+            self._obj(t, prev=prev, nxt=0.8, page_break=page_break, keep_next=True)
+
+    def sub(self, text, page_break=False):
+        """소제목(가. 나. …)."""
+        d, C = self.D, self.C
+        mark = self.T['sub_mark']
+        self.add(d.p((f'{{c:{C["accent2"][1:]}:{mark}}} ' if mark else '') + text,
+                     pp=d.pp(align='LEFT', line=140, prev=0 if self._top(page_break) else 1.0, nxt=0.5, keep_next=True),
+                     size=self.Z['sub'], color=C['ink'], bold=True, page_break=page_break))
+
+    # ------------------------------------------------------------------ 본문
+    def para(self, text, size=None, footnote=None, **kw):
+        """줄글 문단(양쪽 정렬, 글자 단위 줄 나눔). footnote를 주면 문단 끝에 각주를 단다."""
+        if footnote:
+            kw['after_runs'] = self.D.footnote(footnote)
+            if self._cur_page is not None and self._cur_page not in self._fn_pages:
+                self._fn_pages.append(self._cur_page)
+        self.add(self.D.p(text, pp=self.pp_body, size=size or self.Z['body'], color=self.C['text'], **kw))
+
+    def line(self, text, align='LEFT', size=None, bold=False, color=None, prev=0.0, nxt=0.0):
+        """한 줄짜리 글(날짜, 발신 명의, 인사말처럼 줄글 문단이 아닌 것). align: LEFT | CENTER | RIGHT."""
+        d = self.D
+        self.add(d.p(text, pp=d.pp(align=align, line=150, prev=0.0 if self._top() else prev, nxt=nxt, keep_word=True), size=size or self.Z['body'], bold=bold,
+                     color=color or self.C['text']))
+
+    def bullets(self, items, size=None):
+        """개조식 목록. 둘째 줄은 글 첫 글자 자리에서 시작한다(내어쓰기)."""
+        d = self.D
+        for x in items:
+            t, _ = d.phrase_wrap('▸⇥' + x, self.W - 0.5, size or self.Z['body'], 100)
+            self.add(d.p(t, pp=self.pp_bul, size=size or self.Z['body'], color=self.C['text']))
+
+    def note(self, text):
+        """참고 표시(※). 회색 작은 글이 아니라 본문 색으로 쓴다."""
+        d = self.D
+        self.add(d.p('※ ' + text, pp=d.pp(align='LEFT', line=130, left=3.4, indent=-3.4, prev=0.4), size=self.Z['table'], color=self.C['text']))
+
+    def caption(self, text):
+        d = self.D
+        self.add(d.p(text, pp=d.pp(align='CENTER', line=130, prev=0.6, nxt=0.4), size=self.Z['table'], color=self.C['muted'], bold=True))
+
+    def figure(self, path, width, caption=''):
+        d = self.D
+        self.add(d.p_obj(d.pic(path, width), pp=d.pp(align='CENTER', line=100, prev=1.0)))
+        if caption:
+            self.caption(caption)
+
+    # ------------------------------------------------------------------ 표
+    def _hcell(self, text, j, n, **kw):
+        d, C, style = self.D, self.C, self.T['table']
+        if style == 'grid':
+            bf = d.bf(fill=C['head_fill'], t=('SOLID', 0.5, C['accent']), b=self._ln(0.25, C['ink']), l=self._ln() if j else None, r=self._ln() if j < n - 1 else None)
+            col = C['ink']
+        elif style == 'open':
+            bf = d.bf(t=('SOLID', 0.6, C['ink']), b=('SOLID', 0.3, C['ink']))
+            col = C['ink']
+        else:      # band: 색 머리줄 + 흰 글자
+            bf = d.bf(fill=C['accent'], l=('SOLID', 0.3, '#FFFFFF') if j else None)
+            col = '#FFFFFF'
+        return Cell(text, bfid=bf, align='CENTER', va='CENTER', size=self.Z['table'], color=col, bold=True, line=122, **kw)
+
+    def table(self, cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6,
+              caption=None, repeat_header=False):
+        """머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈.
+        프리셋의 table: grid(선 표, 머리·이름 칸 바탕) | open(가로선만) | band(색 머리줄, 줄무늬 바탕).
+        caption: 표 위에 붙는 캡션(예: '<표 1> 추진 일정'). repeat_header: 쪽을 넘는 긴 표로 만들고(글자처럼 취급하지 않음) 머리행을 쪽마다 다시 보인다."""
+        d, C, style = self.D, self.C, self.T['table']
+        size = size or self.Z['table']
+        n = len(rows)
+        aligns = aligns or (['CENTER'] + ['LEFT'] * (len(cols) - 1))
+        out = [[self._hcell(h, j, len(header)) for j, h in enumerate(header)]] if header else []
+        for i, row in enumerate(rows):
+            r, last = [], i == n - 1
+            for j, c in enumerate(row):
+                if isinstance(c, Cell) or c is None:
+                    r.append(c)
+                    continue
+                lab = label_col and j == 0
+                if style == 'grid':
+                    bf = d.bf(fill=C['label_fill'] if lab else None, t=self._ln() if (i or not header) else None,
+                              b=('SOLID', 0.5, C['accent']) if last else self._ln(), l=self._ln() if j else None, r=self._ln() if j < len(row) - 1 else None)
+                elif style == 'open':
+                    bf = d.bf(b=('SOLID', 0.6, C['ink']) if last else self._ln(0.12, C['line'], 'SOLID'))
+                else:
+                    bf = d.bf(fill=C['tint'] if i % 2 else None, b=('SOLID', 0.5, C['accent']) if last else self._ln(0.12))
+                r.append(Cell(self._b(c), bfid=bf, align=aligns[j], va='CENTER', size=size, bold=lab, color=C['ink'] if lab else C['text'], line=self.T['line']['table'],
+                              bullet=self.pp_cell_bul if bullets else None))
+            out.append(r)
+        cap = d.p(caption, pp=d.pp(align='CENTER', line=130), size=size, bold=True, color=C['ink']) if caption else None
+        if caption and self._cur_page is not None:
+            self._cap_pages[str(self._cur_page)] = self._cap_pages.get(str(self._cur_page), 0) + 1
+        t = d.table(cols, out, heights=([6.2] if header else []) + [row_h] * n, margin=(1.6, 1.6, 0.8, 0.8), grid=False,
+                    caption=cap, repeat_header=bool(repeat_header and header), flow=bool(repeat_header))
+        self._obj(t, prev=prev, nxt=nxt)
+
+    def keyvalue(self, pairs, label_w=27.0, size=None):
+        """이름 칸 | 내용 칸 표(머리행 없음)."""
+        self.table([label_w, self.W - label_w], None, [[k, v] for k, v in pairs], aligns=['CENTER', 'LEFT'], size=size)
+
+    # ------------------------------------------------------------------ 묶음 부품
+    def callout(self, label, text, size=None):
+        """알림 상자: 이름표 + 글. 프리셋의 callout: label(이름 칸 + 글 칸) | bar(왼쪽 굵은 선) | tint(옅은 바탕 + 색 이름표)."""
+        d, C, style = self.D, self.C, self.T['callout']
+        size = size or self.Z['table'] + 0.2
+        lw = 22.0
+        if style == 'label':
+            ln = ('SOLID', 0.4, C['accent'])
+            t = d.table([lw, self.W - lw],
+                        [[Cell(label, bfid=d.bf(fill=C['accent'], t=ln, b=ln, l=ln), align='CENTER', va='CENTER', size=size, color='#FFFFFF', bold=True, line=120),
+                          Cell(text, bfid=d.bf(t=ln, b=ln, r=ln), va='CENTER', size=size, color=C['text'], line=140, margin=(2.4, 2.0, 1.0, 1.0))]],
+                        heights=[8], grid=False)
+        elif style == 'bar':
+            t = d.table([self.W], [[Cell(f'{{b:{C["accent"][1:]}:{label}}}  {text}', bfid=d.bf(l=('SOLID', 1.0, C['accent'])), va='CENTER', size=size,
+                                         color=C['text'], line=145, margin=(3.2, 1.0, 0.6, 0.6))]], heights=[8], grid=False)
+        else:
+            import hwpx as _h
+            _h.BADGE[label] = C['accent2']
+            t = d.table([self.W], [[Cell(f'«{label}» {text}', bfid=d.bf(fill=C['tint']), va='CENTER', size=size, color=C['text'], line=145,
+                                         margin=(3.0, 2.4, 1.6, 1.6))]], heights=[9], grid=False)
+        self._obj(t, prev=1.0, nxt=1.0)
+
+    def flow(self, steps, size=None, body_h=12.0):
+        """단계 흐름: steps = [(이름, 내용), ...]. 머리는 화살 모양 도형, 아래는 내용 칸. 한 표로 만든다(칸 너비가 같아 세로선이 맞는다)."""
+        d, C = self.D, self.C
+        n = len(steps)
+        size = size or self.Z['table']
+        w = round(self.W / n, 2)
+        ws = [w] * (n - 1) + [round(self.W - w * (n - 1), 2)]
+        shades = self.T['flow_shades'][:n] if len(self.T['flow_shades']) >= n else [C['accent']] * n
+        r0, r1 = [], []
+        for i, (h, body) in enumerate(steps):
+            hp = d.p(h, pp=d.pp(align='CENTER', line=100), size=size + 0.4, bold=True, color='#FFFFFF')
+            pts = S.g_home(ws[i], 5.8, 2.2) if self.T['flow_head'] == 'arrow' else S.g_round(ws[i] - 0.8, 5.8, (2, 2, 0, 0))
+            r0.append(Cell([d.p_obj(self.G.poly(pts, text=hp, fill=shades[i], line=S.NOLINE, margin=(0.3, 2.2 if self.T['flow_head'] == 'arrow' else 0.3, 0, 0)),
+                                    pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)))
+            r1.append(Cell(self._b(body), bfid=d.bf(l=self._ln() if i else self._ln(0.3, C['ink']), r=self._ln(0.3, C['ink']) if i == n - 1 else None,
+                                           t=self._ln(0.3, C['ink']), b=self._ln(0.3, C['ink'])),
+                           va='TOP', size=size, color=C['text'], line=self.T['line']['table'], margin=(1.6, 1.2, 0.9, 0.9), bullet=self.pp_cell_bul))
+        self._obj(d.table(ws, [r0, r1], heights=[5.8, body_h], grid=False), prev=0.8, nxt=0.8)
+
+    def cards(self, items, gap=3.0, size=None, body_h=14.0):
+        """나란한 카드: items = [(머리, 글), ...]. 카드 사이에 빈 칸을 둔 한 표."""
+        d, C = self.D, self.C
+        n = len(items)
+        size = size or self.Z['table']
+        cw = round((self.W - gap * (n - 1)) / n, 2)
+        cols, r0, r1 = [], [], []
+        for i, (h, body) in enumerate(items):
+            if i:
+                cols.append(gap); r0.append(Cell('', margin=(0, 0, 0, 0))); r1.append(Cell('', margin=(0, 0, 0, 0)))
+            cols.append(cw)
+            ln = self._ln(0.3, C['accent2'])
+            if self.T['table'] == 'open':
+                r0.append(Cell(h, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=self._ln(0.2)), align='LEFT', va='CENTER', size=size + 0.6, bold=True, color=C['ink'],
+                               line=120, margin=(0.6, 0.6, 0.6, 0.6)))
+                r1.append(Cell(self._b(body), va='TOP', size=size, color=C['text'], line=self.T['line']['table'], margin=(0.6, 0.6, 1.0, 1.0)))
+                continue
+            r0.append(Cell(h, bfid=d.bf(fill=C['head_fill'] if self.T['table'] != 'band' else C['accent'], t=('SOLID', 0.6, C['accent']), l=ln, r=ln, b=ln),
+                           align='CENTER', va='CENTER', size=size + 0.6, bold=True, color=C['ink'] if self.T['table'] != 'band' else '#FFFFFF', line=120))
+            r1.append(Cell(body, bfid=d.bf(l=ln, r=ln, b=ln), va='TOP', size=size, color=C['text'], line=self.T['line']['table'], margin=(2.0, 1.8, 1.0, 1.0)))
+        cols[-1] = round(self.W - sum(cols[:-1]), 2)
+        self._obj(d.table(cols, [r0, r1], heights=[6.2, body_h], grid=False), prev=0.8, nxt=0.8)
+
+
+    # ------------------------------------------------------------------ 차례
+    def toc(self, entries=None, title='차례', levels=2):
+        """차례. 새 쪽에서 시작하고, 차례 다음 내용도 새 쪽에서 시작한다. 쪽 번호 앞은 점선으로 채운다(오른쪽 탭).
+        entries=[(수준, 글, 쪽)]을 주면 그대로 싣는다. 주지 않으면 이 문서의 장·절 제목을 모아 싣고,
+        쪽 번호는 tools/toc.py가 적어 둔 것(<출력 경로>.toc.json)을 쓴다. 그 파일이 아직 없으면 쪽 번호 자리는 비어 있다.
+        표지 바로 다음이나 문서 맨 앞에 두면 쪽 번호는 차례 다음 쪽부터 1쪽으로 센다."""
+        d, C = self.D, self.C
+        if self._n_added == 0 and not self._has_cover:      # 문서 맨 앞의 차례: 표지처럼 다루어 그다음 쪽부터 쪽 번호를 센다
+            self._has_cover = self._need_ctrl = True
+        self._num_after_toc = self._need_ctrl
+        tp = self._fixed(lambda: d.p(title, pp=d.pp(align='CENTER', line=130, nxt=5.0), size=self.Z['chapter'] + 1, bold=True, color=C['ink'],
+                                     page_break=self._n_added > 0))
+        d.add(tp)
+        self._n_added += 1
+        self._toc = {'at': len(d.body), 'entries': entries, 'levels': levels}
+        self._pb_pending = True
+
+    def _toc_xml(self, out_path):
+        d, C, Z = self.D, self.C, self.Z
+        t = self._toc
+        if t['entries'] is not None:
+            rows = [(lv, text, str(pg)) for lv, text, pg in t['entries']]
+        else:
+            pages = {}
+            for f in (out_path + '.toc.json', self._toc_state):      # 방금 tools/toc.py가 적은 것이 먼저, 없으면 문서가 들고 있는 것
+                if f and os.path.exists(f):
+                    pages = json.load(open(f, encoding='utf8')).get('pages', {})
+                    break
+            rows = [(lv, f'{num}. {title}', str(pages.get(str(i), ''))) for i, (lv, num, title) in enumerate(self.heads) if lv <= t['levels']]
+        out = []
+        for k, (lv, text, pg) in enumerate(rows):
+            pp = d.pp(align='LEFT', line=150, prev=2.2 if (lv == 1 and k) else 0.0, tab=d.tabstop(self.W, 'RIGHT', 'DASH'), keep_word=True)
+            pad = '\u3000' * (lv - 1)      # 아래 수준은 전각 빈칸으로 들여 쓴다(왼쪽 여백을 쓰면 탭 자리가 줄마다 달라진다)
+            out.append(d.p(f'{pad}{text}⇢{pg}', pp=pp, size=Z['body'] + (0.6 if lv == 1 else 0), bold=lv == 1, color=C['ink'] if lv == 1 else C['text']))
+        return out
+
+    # ------------------------------------------------------------------ 그래프·조직도·참고문헌
+    def bars(self, items, unit='', max_value=None, label_w=34.0, bar_h=3.4, series=None, fmt='{:g}', size=None):
+        """가로 막대 그래프. items=[(이름, 값)] 또는 [(이름, [값1, 값2])](사전·사후처럼 두세 계열). series=['사전', '사후']를 주면 범례를 단다.
+        값은 받은 자료의 숫자를 그대로 넣는다(지어내지 않는다). max_value를 주지 않으면 단위가 %일 때 100, 아니면 가장 큰 값이 끝이 된다.
+        막대는 도형이고 한 표 안에 놓인다(이름 칸 | 막대와 값)."""
+        d, C = self.D, self.C
+        size = size or self.Z['table']
+        rows_v = [(k, list(v) if isinstance(v, (list, tuple)) else [v]) for k, v in items]
+        top = max_value or (100.0 if unit == '%' else max(x for _, vs in rows_v for x in vs))
+        ns = max(len(vs) for _, vs in rows_v)
+        colors = [C['accent']] if ns == 1 else [_tint(C['accent'], t) for t in ([0.6, 0.0] if ns == 2 else [0.72, 0.4, 0.0])]
+        bw = self.W - label_w - 2.4 - 15.0      # 막대가 가장 길 때의 너비: 칸 안쪽 너비에서 값 글자 자리(15mm)를 뺀다
+        if series:
+            leg = '   '.join(f'{{c:{colors[i % len(colors)][1:]}:■}} {s}' for i, s in enumerate(series))
+            self.add(d.p(leg, pp=d.pp(align='RIGHT', line=130, prev=0.6), size=size - 0.4, color=C['text']))
+        out = []
+        n = len(rows_v)
+        for i, (k, vs) in enumerate(rows_v):
+            ps = []
+            for j, v in enumerate(vs):
+                w = max(0.4, min(float(v), top) / top * bw)
+                bar = self.G.el('rect', w, bar_h, fill=colors[j % len(colors)], line=S.NOLINE)
+                val = f'<hp:run charPrIDRef="{d.cp(size - 0.4, C["ink"], True)}"><hp:t> {fmt.format(v)}{unit}</hp:t></hp:run>'
+                # 줄 높이는 고정값으로 둔다(비율로 두면 쪽 채움 배율에 따라 한글과 렌더러의 줄 높이가 달라진다)
+                ps.append(d.p_obj(bar, pp=d.pp(align='LEFT', line=(bar_h + 1.0) * 2.835, line_type='FIXED'), after=val))
+            last = i == n - 1
+            hl = self._ln(0.12)
+            out.append([Cell(k, bfid=d.bf(t=self._ln(0.3, C['ink']) if i == 0 else hl, b=self._ln(0.3, C['ink']) if last else hl, r=self._ln(0.3, C['ink'])),
+                             align='RIGHT', va='CENTER', size=size, bold=True, color=C['ink'], line=100, margin=(1.0, 2.0, 0.8, 0.8)),
+                        Cell(ps, bfid=d.bf(t=self._ln(0.3, C['ink']) if i == 0 else hl, b=self._ln(0.3, C['ink']) if last else hl),
+                             va='CENTER', margin=(1.2, 1.2, 0.9, 0.7))])
+        # 행 높이는 내용 높이와 똑같이 준다(막대 줄 높이 x 줄 수 + 칸 여백). 내용보다 작게 주면 한글과 렌더러가 표 높이를 서로 다르게 잡는다.
+        self._obj(d.table([label_w, self.W - label_w], out, heights=[(bar_h + 1.0) * ns + 1.6] * n, grid=False),
+                  prev=0.4 if series else 0.8, nxt=0.8)
+
+    def org(self, top, children, gap=None, size=None, body_h=11.0):
+        """조직도(2단). top='이름' 또는 (이름, 설명), children=[(이름, 설명), ...](1~5개).
+        한 표로 만들고 잇는 선은 칸 테두리로 그린다. 상자 너비는 아래 상자 수에 따라 정해진다."""
+        d, C = self.D, self.C
+        size = size or self.Z['table']
+        n = len(children)
+        g_ = gap if gap is not None else (5.0 if n % 2 else 9.0)      # 짝수일 때는 가운데 줄기와 상자 옆선이 4mm 넘게 떨어지게 넓힌다
+        cw = (self.W - g_ * (n - 1)) / n
+        h1 = round(cw / 2, 2)
+        cols = []
+        for i in range(n):
+            cols += [h1, round(cw - h1, 2)]
+            if i < n - 1:
+                cols += [round(g_ / 2, 2), round(g_ - round(g_ / 2, 2), 2)]
+        cols[-1] = round(self.W - sum(cols[:-1]), 2)
+        nc = len(cols)
+        ln = self._ln(0.3, C['accent2'])
+        box = ('SOLID', 0.4, C['accent'])
+        blank = lambda cs, **b: Cell('', cs=cs, bfid=d.bf(**b) if b else None, margin=(0, 0, 0, 0), size=1, line=100)
+        a, b_ = (2 * n - 2, 2 * n) if n % 2 else (2 * n - 3, 2 * n + 1)
+        tname, tsub = (top, '') if isinstance(top, str) else top
+        ttext = f'**{tname}**' + (f'↵{tsub}' if tsub else '')
+        rA = ([blank(a)] if a else []) + [Cell(ttext, cs=b_ - a, bfid=d.bf(fill=C['accent'], all=box), align='CENTER', va='CENTER', size=size + 0.6, color='#FFFFFF',
+                                               line=125, margin=(1.0, 1.0, 0.8, 0.8), word=True)] + ([blank(nc - b_)] if nc - b_ else [])
+        rB = [blank(2 * n - 1, r=ln), blank(nc - (2 * n - 1), l=ln)]
+        if n == 1:
+            rC = [blank(1, r=ln), blank(1, l=ln)]
+        else:
+            rC = [blank(1, r=ln)] + [blank(4, t=ln, l=ln, r=ln) for _ in range(n - 1)] + [blank(1, l=ln)]
+        rD, rE = [], []
+        has_body = any((c[1] if not isinstance(c, str) else '') for c in children)
+        for i, c in enumerate(children):
+            name, body = (c, '') if isinstance(c, str) else c
+            rD.append(Cell(name, cs=2, bfid=d.bf(fill=C['head_fill'], t=box, l=ln, r=ln, b=ln), align='CENTER', va='CENTER', size=size + 0.3, bold=True,
+                           color=C['ink'], line=122, word=True))
+            rE.append(Cell(body, cs=2, bfid=d.bf(l=ln, r=ln, b=ln), va='CENTER', size=size, color=C['text'], line=self.T['line']['table'],
+                           margin=(1.6, 1.4, 1.2, 1.2), bullet=self.pp_cell_bul))
+            if i < n - 1:
+                rD.append(blank(2)); rE.append(blank(2))
+        rows, hs = [rA, rB, rC, rD], [9.0 if tsub else 7.0, 2.6, 2.6, 6.4]
+        if has_body:
+            rows.append(rE); hs.append(body_h)
+        self._obj(d.table(cols, rows, heights=hs, grid=False), prev=1.0, nxt=1.0)
+
+    def references(self, items, size=None):
+        """참고문헌 목록. 둘째 줄부터 들여 쓴다. 확인하지 못한 서지는 지어내지 말고 self.unsure()를 붙여 둔다."""
+        d = self.D
+        for x in items:
+            self.add(d.p(x, pp=d.pp(align='JUSTIFY', line=140, left=7.0, indent=-7.0, nxt=0.5, keep_word=False), size=size or self.Z['table'] + 0.3,
+                         color=self.C['text']))
+
+    @staticmethod
+    def unsure(text='확인'):
+        """확인하지 못한 수치·서지 자리에 넣는 빨간 표시. b.para('응답자의 ' + b.unsure('○○') + '%가 …')"""
+        return '{c:C00000:' + (text if text.startswith('○') else f'[{text}]') + '}'
+
+    # ------------------------------------------------------------------ 저장
+    def _first(self):
+        d = self.D
+        sec = open(os.path.join(self.tpl, 'Contents', 'section0.xml'), encoding='utf-8').read()
+        secpr = sec[sec.find('<hp:secPr'):sec.find('</hp:secPr>') + len('</hp:secPr>')]
+        run = '' if self._has_cover else self._ctrl()
+        return (f'<hp:p id="1" paraPrIDRef="{d.pp(align="LEFT", line=100)}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
+                f'<hp:run charPrIDRef="{d.cp(1)}">{secpr}<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl>'
+                f'</hp:run>{run}<hp:run charPrIDRef="{d.cp(1)}"><hp:t/></hp:run></hp:p>')
+
+    def page_break(self):
+        d = self.D
+        self.add(d.p('', pp=d.pp(align='LEFT', line=100), size=1, page_break=True))
+
+    def save(self, out_path):
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        body = self.D.body
+        if self._toc:      # 차례 줄은 저장할 때 만들어 제자리에 끼운다(저장이 끝나면 본문 목록은 원래대로 둔다)
+            self.D.body = body[:self._toc['at']] + self._toc_xml(out_path) + body[self._toc['at']:]
+        self.D.save(out_path, self._first())
+        self.D.body = body
+        json.dump({'heads': self.heads, 'toc': bool(self._toc), 'cover': self._has_cover, 'num_after_toc': self._num_after_toc,
+                   'footnote_pages': self._fn_pages, 'captions': self._cap_pages},
+                  open(out_path + '.heads.json', 'w', encoding='utf8'), ensure_ascii=False)
+        json.dump(self.marks, open(out_path + '.marks.json', 'w', encoding='utf8'), ensure_ascii=False)      # 쪽 표지: 자동 쪽 채움용
+        return out_path

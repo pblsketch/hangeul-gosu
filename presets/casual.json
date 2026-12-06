@@ -1,0 +1,46 @@
+{
+  "name": "casual",
+  "설명": "캐주얼형: 밝은 강조색, 리본 장 제목, 이름표 절 제목, 색 머리줄 표, 옅은 바탕 알림 상자. 안내 자료·홍보성 계획서·연수 자료.",
+  "width": 180.0,
+  "color": {
+    "ink": "#1F2A44",
+    "text": "#262B33",
+    "muted": "#66707F",
+    "accent": "#C4500A",
+    "accent2": "#1C7C8C",
+    "line": "#C9CED6",
+    "head_fill": "#FFE8D6",
+    "label_fill": "#E6F4F6",
+    "tint": "#FFF4EA",
+    "plate": "#FFE8D6"
+  },
+  "size": {
+    "body": 10.0,
+    "table": 9.2,
+    "chapter": 15.0,
+    "section": 11.8,
+    "sub": 10.2
+  },
+  "line": {
+    "body": 158,
+    "bullet": 152,
+    "table": 138
+  },
+  "rule": {
+    "thin": 0.15
+  },
+  "gap": {
+    "section": 2.6
+  },
+  "indent": 0.0,
+  "cover": "card",
+  "chapter": "ribbon",
+  "section": "tag",
+  "sub_mark": "●",
+  "bullet": "●",
+  "table": "band",
+  "callout": "tint",
+  "flow_head": "round",
+  "flow_shades": ["#C4500A", "#A85D00", "#237A36", "#1C7C8C", "#364FC7"],
+  "bullet_scale": 0.5
+}

@@ -1,0 +1,111 @@
+# -*- coding: utf-8 -*-
+"""인쇄·가독성 점검: 글자와 바탕의 대비, 작은 글자, 흑백으로 찍으면 같아지는 바탕색, 쓰인 글꼴.
+python3 tools/check_print.py file.hwpx [--min-pt 7.5] [--fonts "맑은 고딕,HY헤드라인M"]
+
+1) 대비: 글자색과 바탕색(칸 바탕, 도형 바탕, 글자 바탕)의 밝기 비가 3 미만이면 '고칠 것', 4.5 미만이면 '살펴볼 것'
+2) 작은 글자: --min-pt보다 작은 글자가 쓰인 곳(빈 줄의 1pt 글자는 뺀다)
+3) 흑백: 한 표 안에서 색은 다른데 회색으로 바꾸면 밝기가 거의 같은 바탕색 짝
+4) 글꼴: 실제로 쓰인 글꼴. --fonts를 주면 그 밖의 글꼴을 알린다(받는 쪽 PC에 없으면 다른 글꼴로 바뀐다)"""
+import sys, re, zipfile, collections
+from lxml import etree
+f = sys.argv[1]
+arg = lambda k, d=None: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+MIN_PT = float(arg('--min-pt', '7.5'))
+ALLOW = [x.strip() for x in arg('--fonts', '').split(',') if x.strip()]
+z = zipfile.ZipFile(f)
+hdr = z.read('Contents/header.xml').decode('utf8')
+HP = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
+HC = '{http://www.hancom.co.kr/hwpml/2011/core}'
+
+fonts = dict(re.findall(r'<hh:font id="(\d+)" face="([^"]+)"', re.search(r'<hh:fontface lang="HANGUL".*?</hh:fontface>', hdr, re.S).group(0)))
+cp = {}
+for m in re.finditer(r'<hh:charPr id="(\d+)" height="(\d+)" textColor="([^"]+)" shadeColor="([^"]+)"(.*?)</hh:charPr>', hdr, re.S):
+    fr = re.search(r'<hh:fontRef hangul="(\d+)"', m.group(5))
+    cp[m.group(1)] = (int(m.group(2)) / 100, m.group(3), None if m.group(4) == 'none' else m.group(4), fonts.get(fr.group(1), '?') if fr else '?',
+                      '<hh:bold' in m.group(5))
+bf = {}
+for m in re.finditer(r'<hh:borderFill id="(\d+)".*?</hh:borderFill>', hdr, re.S):
+    c = re.search(r'<hc:winBrush faceColor="(#[0-9A-Fa-f]{6})"', m.group(0))
+    g = re.findall(r'<hc:color value="(#[0-9A-Fa-f]{6})"', m.group(0))
+    bf[m.group(1)] = [c.group(1)] if c else (g or [])
+
+
+def lum(c):
+    r, g, b = (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    k = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * k(r) + 0.7152 * k(g) + 0.0722 * k(b)
+
+
+def contrast(a, b):
+    la, lb = sorted((lum(a), lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+gray = lambda c: 0.299 * int(c[1:3], 16) + 0.587 * int(c[3:5], 16) + 0.114 * int(c[5:7], 16)
+dist = lambda a, b: sum((int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) ** 2 for i in (1, 3, 5)) ** 0.5
+low, small, used = [], collections.Counter(), collections.Counter()
+small_ex = {}
+gray_pairs = set()
+
+
+def text_of(run):
+    return ''.join((t.text or '') + ''.join(' ' + (ch.tail or '') for ch in t) for t in run.findall(HP + 't')).strip()
+
+
+def paras(sublist_or_root, bgs):
+    for p in sublist_or_root.findall(HP + 'p'):
+        for run in p.findall(HP + 'run'):
+            t = text_of(run)
+            c = cp.get(run.get('charPrIDRef'))
+            if t and c and c[0] > 2 and re.search(r'[0-9A-Za-z가-힣]', t):      # 글머리표·범례 네모 같은 기호만 있는 토막은 보지 않는다
+                size, col, shade, font, bold = c
+                used[font] += len(t)
+                back = [shade] if shade else (bgs or ['#FFFFFF'])
+                if re.fullmatch(r'#[0-9A-Fa-f]{6}', col):
+                    r = min(contrast(col, b) for b in back)
+                    if r < 4.5: low.append((round(r, 1), col, back[0], size, t[:22]))
+                if size < MIN_PT:
+                    small[size] += len(t); small_ex.setdefault(size, t[:22])
+            for obj in run:
+                if obj.tag == HP + 'tbl':
+                    fills = set()
+                    for tc in obj.iter(HP + 'tc'):
+                        if any(a.tag == HP + 'tbl' and a is not obj for a in tc.iterancestors() if a is not obj and obj in a.iterancestors()): continue
+                        b = bf.get(tc.get('borderFillIDRef'), [])
+                        if b: fills.add(b[0])
+                        for sl in tc.findall(HP + 'subList'): paras(sl, b)
+                    fl = sorted(fills)
+                    for i in range(len(fl)):
+                        for j in range(i + 1, len(fl)):
+                            if dist(fl[i], fl[j]) > 45 and abs(gray(fl[i]) - gray(fl[j])) < 10: gray_pairs.add((fl[i], fl[j]))
+                elif obj.tag != HP + 't':
+                    for dt in obj.iter(HP + 'drawText'):
+                        shape = dt.getparent()
+                        b = [m.get('faceColor') for m in shape.findall(HC + 'fillBrush/' + HC + 'winBrush') if (m.get('faceColor') or '').startswith('#')]
+                        b += [m.get('value') for m in shape.findall(HC + 'fillBrush/' + HC + 'gradation/' + HC + 'color')]
+                        for sl in dt.findall(HP + 'subList'): paras(sl, [x.upper() for x in b if x and len(x) == 7])
+
+
+for n in sorted(x for x in z.namelist() if re.match(r'Contents/section\d+\.xml', x)):
+    paras(etree.fromstring(z.read(n)), [])
+print('== 대비(글자색 / 바탕색) ==')
+seen, nfix, nwarn = set(), 0, 0
+for r, col, back, size, t in sorted(low):
+    key = (col, back)
+    if key in seen: continue
+    seen.add(key)
+    if r < 3: nfix += 1
+    else: nwarn += 1
+    print(f'  {"고칠 것" if r < 3 else "살펴볼 것"} 대비 {r}: 글자 {col} / 바탕 {back}, {size:g}pt | {t}')
+print(f'== 작은 글자({MIN_PT:g}pt 미만) ==')
+for sz in sorted(small): print(f'  {sz:g}pt {small[sz]}자 | {small_ex[sz]}')
+print('== 흑백으로 찍으면 같아지는 바탕색(한 표 안) ==')
+for a, b in sorted(gray_pairs): print(f'  {a} ↔ {b} (회색 밝기 {gray(a):.0f} / {gray(b):.0f})')
+print('== 쓰인 글꼴 ==')
+nfont = 0
+for k, v in used.most_common():
+    bad = ALLOW and k not in ALLOW
+    nfont += bool(bad)
+    print(f'  {k} {v}자' + ('  ← 허용 목록에 없음' if bad else ''))
+print(f'\n대비 고칠 것 {nfix} · 대비 살펴볼 것 {nwarn} · 작은 글자 {sum(small.values())}자 · 흑백 겹침 {len(gray_pairs)} · 목록 밖 글꼴 {nfont}')
+sys.exit(1 if nfix else 0)
