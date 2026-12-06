@@ -11,12 +11,13 @@
 import os, sys, subprocess, zipfile, tempfile, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, 'dist')
+SKIP = ('docs/images/', '.github/')          # README 그림과 저장소 설정은 묶음에 넣지 않는다(스킬 크기를 줄인다)
 
 
 def files():
     try:
         out = subprocess.run(['git', '-C', ROOT, 'ls-files'], capture_output=True, text=True, check=True).stdout.split('\n')
-        return [f for f in out if f and os.path.isfile(os.path.join(ROOT, f))]
+        return [f for f in out if f and os.path.isfile(os.path.join(ROOT, f)) and not f.startswith(SKIP)]
     except Exception:
         res = []
         for d, ds, fs in os.walk(ROOT):
