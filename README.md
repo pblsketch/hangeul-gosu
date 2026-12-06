@@ -5,7 +5,7 @@
 ![license](https://img.shields.io/badge/license-MIT-2E7D5B)
 ![Hangul 2022](https://img.shields.io/badge/%ED%95%9C%EA%B8%80%202022-%ED%99%95%EC%9D%B8-5A6577)
 
-**한글(HWPX) 계획서·보고서·소식지·가정통신문을 사람이 공들여 만든 문서처럼 짓고, 전달 전에 점검하는 AI 도구입니다.**
+**한글(HWPX) 계획서·보고서·안내문 같은 문서를 사람이 공들여 만든 것처럼 제작하고, 전달 전에 점검하는 AI 도구입니다.**
 Claude 스킬로 만들었지만 엔진이 순수 파이썬이라 ChatGPT, Gemini, Cursor 같은 다른 AI에서도 씁니다(JSON 설계서, MCP 서버, AGENTS.md). 누구나 쓰고 고칠 수 있는 오픈소스(MIT)입니다.
 
 연구학교 운영 계획서를 끝까지 만들며 받은 지적, 연구학교 계획서·보고서 47편 전수 분석, 국립국어원·교육청·통계청의 보고서 작성 지침을 규칙과 부품으로 묶었습니다.
@@ -13,7 +13,7 @@ Claude 스킬로 만들었지만 엔진이 순수 파이썬이라 ChatGPT, Gemin
 
 ![다섯 견본의 첫 쪽](docs/images/hero.png)
 
-<sub>다섯 견본의 첫 쪽: 연구학교 운영 계획서, 운영 결과 보고서, 소식지, 가정통신문, 행사 안내. 모두 이 도구가 지은 HWPX를 렌더러로 그린 그림이고, 그림은 Canva AI로 생성해 도구가 자리에 넣었습니다. 가상의 '한글초등학교' 이야기이며 숫자는 견본 수치입니다.</sub>
+<sub>다섯 견본의 첫 쪽: 연구학교 운영 계획서, 운영 결과 보고서, 소식지, 가정통신문, 행사 안내. 모두 이 도구가 만든 HWPX를 렌더러로 그린 그림이고, 그림은 Canva AI로 생성해 도구가 자리에 넣었습니다. 가상의 '한글초등학교' 이야기이며 숫자는 견본 수치입니다.</sub>
 
 ## 무엇이 다른가
 
@@ -48,7 +48,7 @@ Claude 스킬로 만들었지만 엔진이 순수 파이썬이라 ChatGPT, Gemin
 
 <sub>가정통신문(1쪽)과 행사 안내 자료(표지 + 2쪽): 일시·장소·문의, 진행 순서, 마당별 장소·시간 표, 학년군별 오후 시간표, 하교·급식·돌봄 안내, 회신서(제출 기한, 날짜·서명, 받는 이)와 자르는 선.</sub>
 
-견본의 그림은 Canva AI 이미지 생성으로 만들어, 이 도구의 그림 연결(`images.py prompts` → 생성 → `images.py fetch`)로 자리에 넣었습니다([출처](samples/images/CREDITS.md)). 견본이라 실적 사진 자리에도 생성 그림을 넣었지만, 실제 문서의 실적 사진 자리에는 학교가 찍은 사진만 넣습니다. 그림 없이 지으면(`GOSU_IMAGES=no_images`) 내장 삽화가 들어갑니다.
+견본의 그림은 Canva AI 이미지 생성으로 만들어, 이 도구의 그림 연결(`images.py prompts` → 생성 → `images.py fetch`)로 자리에 넣었습니다([출처](samples/images/CREDITS.md)). 견본이라 실적 사진 자리에도 생성 그림을 넣었지만, 실제 문서의 실적 사진 자리에는 학교가 찍은 사진만 넣습니다. 그림 없이 만들면(`GOSU_IMAGES=no_images`) 내장 삽화가 들어갑니다.
 
 다섯 견본 모두 한글 2022에서 열어 쪽수(계획서 12쪽, 보고서 9쪽, 소식지 2쪽, 가정통신문 1쪽, 행사 안내 3쪽)와 장마다 쪽이 시작하는 자리를 확인했습니다.
 
@@ -58,7 +58,7 @@ Claude 스킬로 만들었지만 엔진이 순수 파이썬이라 ChatGPT, Gemin
 |---|---|
 | Claude(claude.ai, 데스크톱, Claude Code) | 스킬로 올리기, 또는 MCP |
 | ChatGPT | 오프라인 묶음 zip을 올리고 [지침](docs/chatgpt-instructions.md) 붙여 넣기(맞춤 GPT로 만들면 편함), Codex는 저장소 연결 |
-| Gemini | Gemini CLI가 `GEMINI.md`를 읽음, MCP 연결 가능. Gemini 앱은 [JSON 설계서](docs/spec.md)를 받아 내 컴퓨터에서 짓기 |
+| Gemini | Gemini CLI가 `GEMINI.md`를 읽음, MCP 연결 가능. Gemini 앱은 [JSON 설계서](docs/spec.md)를 받아 내 컴퓨터에서 만들기 |
 | Cursor, VS Code, 그 밖의 에이전트 | `AGENTS.md`를 읽음, MCP 연결 가능 |
 
 자세한 설정은 [docs/ai-platforms.md](docs/ai-platforms.md)에 있습니다.
@@ -83,7 +83,7 @@ python3 tools/check_all.py out/report.hwpx --no-render   # 점검 한 번에
 python3 tools/selftest.py                          # 자체 시험
 ```
 
-코드 없이 JSON 설계서로 짓거나, MCP 도구로 부를 수도 있습니다.
+코드 없이 JSON 설계서로 만들거나, MCP 도구로 부를 수도 있습니다.
 
 ```bash
 python3 tools/build.py samples/spec_letter.json out/letter.hwpx --check    # JSON 설계서 → HWPX(docs/spec.md)
@@ -102,7 +102,7 @@ PNG=1 SCALE=1.6 python3 tools/render.py out/plan.hwpx out/r          # 쪽 그�
 python3 tools/preview_pdf.py out/plan.hwpx out/plan_미리보기.pdf     # 한글 없는 사람에게 보여 줄 미리 보기 PDF(제출용 아님)
 ```
 
-## 문서 짓기 맛보기
+## 문서 만들기 맛보기
 
 ```python
 import sys; sys.path.insert(0, 'engine')
@@ -146,7 +146,7 @@ b.save('out/plan.hwpx')
 문서마다 그림 방향(주제, 읽는 사람, 배경, 분위기)을 정해 두면, 그림 자리마다 그 방향과 프리셋의 그림체·팔레트를 담은 주문 글이 만들어집니다. Claude에 Canva 커넥터가 연결되어 있으면 사람 손 없이 이렇게 이어집니다.
 
 ```text
-images.py prompts  →  Canva generate-image  →  create-design(그림마다 하나)  →  export-design(PNG)  →  images.py fetch  →  다시 짓기
+images.py prompts  →  Canva generate-image  →  create-design(그림마다 하나)  →  export-design(PNG)  →  images.py fetch  →  다시 만들기
 ```
 
 - 그림 하나에 디자인 하나씩 만들어 내보내고, `fetch`가 빈 쪽을 거르고 여백을 잘라 자리에 넣습니다. 생성 한도에 걸리면 만든 그림부터 넣고 나머지 자리는 내장 삽화로 둡니다.
@@ -155,7 +155,7 @@ images.py prompts  →  Canva generate-image  →  create-design(그림마다 �
 
 ## 읽는 형식과 쓰는 형식
 
-- **HWPX**로 짓습니다. 한글 2014 이후에서 바로 열리고, 한글에서 HWP나 PDF로 다시 저장할 수 있습니다.
+- **HWPX**로 만듭니다. 한글 2014 이후에서 바로 열리고, 한글에서 HWP나 PDF로 다시 저장할 수 있습니다.
 - **받은 자료 읽기**: `tools/extract.py` 하나로 정책 문서, 다른 학교 보고서, 통계 엑셀, 회의록, 공문 첨부 압축 파일을 읽습니다.
 
   | 형식 | 읽는 것 |
@@ -226,13 +226,13 @@ SKILL.md        Claude가 따르는 작업 순서와 쓰는 법
 AGENTS.md       다른 AI 에이전트(ChatGPT Codex, Cursor, Copilot 등)의 작업 지침
 GEMINI.md       Gemini CLI용(AGENTS.md를 불러온다)
 docs/           JSON 설계서(spec.md), 부품 목록(parts.md), 여러 AI에서 쓰기, ChatGPT 지침
-engine/         HWPX 엔진(hwpx.py), 문서 짓기(gosu.py), 디자인 부품(deco.py), 계획서·보고서 부품(blocks.py), 도형(shapes.py), 그림 재료(art.py)
+engine/         HWPX 엔진(hwpx.py), 문서 만들기(gosu.py), 디자인 부품(deco.py), 계획서·보고서 부품(blocks.py), 도형(shapes.py), 그림 재료(art.py)
 presets/        formal · refined · casual
-tools/          쪽 채움, 차례, 렌더러, 그림 자리, 점검, JSON 짓기(build.py), MCP 서버, 자료 읽기(extract.py), 미리 보기 PDF, 배포 묶음, 자체 시험
+tools/          쪽 채움, 차례, 렌더러, 그림 자리, 점검, JSON 만들기(build.py), MCP 서버, 자료 읽기(extract.py), 미리 보기 PDF, 배포 묶음, 자체 시험
 rules/          문장, 용어, 내용 구성, 조판, 디자인, 공문서 표기, 전달 전 점검표
 refs/           HWPX 기능 목록, 한글 확인 순서, 외부 도구, 문서 유형별 기본값, 참고 문서 분석
 templates/      문서 설정(doc.json), 근거 대장, 심사 기준 대응표, 용어 근거표, 그림·글꼴 대장, 전달 메모
-samples/        견본 짓는 스크립트와 쪽 채움 상태
+samples/        견본 만드는 스크립트와 쪽 채움 상태
 ```
 
 ## 라이선스와 출처

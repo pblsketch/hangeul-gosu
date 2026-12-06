@@ -1,9 +1,9 @@
 # JSON 문서 설계서
 
-파이썬 코드를 쓰지 않고 문서를 짓는 꼴이다. ChatGPT, Gemini 같은 다른 AI에게 이 설계서만 써 달라고 하고, `tools/build.py`나 MCP 도구 `build_document`로 한글 파일을 짓는다. 엔진과 결과는 파이썬으로 지은 것과 같다.
+파이썬 코드를 쓰지 않고 문서를 만드는 꼴이다. ChatGPT, Gemini 같은 다른 AI에게 이 설계서만 써 달라고 하고, `tools/build.py`나 MCP 도구 `build_document`로 한글 파일을 만든다. 엔진과 결과는 파이썬으로 만든 것과 같다.
 
 ```bash
-python3 tools/build.py spec.json out.hwpx --check     # 짓고 바로 점검
+python3 tools/build.py spec.json out.hwpx --check     # 만들고 바로 점검
 python3 tools/build.py --parts                         # 부품과 인자(docs/parts.md)
 ```
 
@@ -55,7 +55,7 @@ python3 tools/build.py --parts                         # 부품과 인자(docs/p
 
 ## 엑셀·csv 값을 바로 쓰기(`$data`)
 
-인자 자리에 `{"$data": 파일, …}`를 두면 짓는 순간 파일에서 값을 읽어 넣는다. 수치를 설계서에 옮겨 적지 않으므로 옮겨 적다 틀리는 일이 없다. 파일 경로는 설계서 파일 기준.
+인자 자리에 `{"$data": 파일, …}`를 두면 만드는 순간 파일에서 값을 읽어 넣는다. 수치를 설계서에 옮겨 적지 않으므로 옮겨 적다 틀리는 일이 없다. 파일 경로는 설계서 파일 기준.
 
 | 키 | 뜻 |
 |---|---|
@@ -73,7 +73,7 @@ python3 tools/build.py --parts                         # 부품과 인자(docs/p
 ["bars", {"$data": "대출.xlsx", "sheet": "학년별", "get": "pairs", "col": "대출", "skip": ["합계"]}, {"unit": "권"}]
 ```
 
-`table`의 첫 인자(칸 너비)를 `null`로 두면 글 길이로 너비를 나누고, 수치만 있는 열은 가운데에 맞춘다. 표로 옮길지, 그래프로 그릴지, 핵심 숫자만 문장에 쓸지는 자료가 말하려는 것에 맞춘다(`rules/content.md` '엑셀·csv 자료 쓰기'). 문장에 넣을 계산(증가율 등)이 필요하면 파이썬(`from extract import data`)으로 짓는 쪽이 낫다.
+`table`의 첫 인자(칸 너비)를 `null`로 두면 글 길이로 너비를 나누고, 수치만 있는 열은 가운데에 맞춘다. 표로 옮길지, 그래프로 그릴지, 핵심 숫자만 문장에 쓸지는 자료가 말하려는 것에 맞춘다(`rules/content.md` '엑셀·csv 자료 쓰기'). 문장에 넣을 계산(증가율 등)이 필요하면 파이썬(`from extract import data`)으로 만드는 쪽이 낫다.
 
 ## 갈래별 뼈대
 

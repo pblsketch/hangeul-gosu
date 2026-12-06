@@ -1,6 +1,6 @@
 # 여러 AI에서 쓰기
 
-엔진은 순수 파이썬이라 파이썬을 돌릴 수 있는 AI라면 어디서든 같은 한글 파일을 짓는다. 쓰는 길은 셋이다: 파이썬 견본 복사, JSON 설계서([`spec.md`](spec.md)), MCP 도구(`tools/mcp_server.py`). 아래는 AI마다 가장 손이 덜 가는 방법이다.
+엔진은 순수 파이썬이라 파이썬을 돌릴 수 있는 AI라면 어디서든 같은 한글 파일을 만든다. 쓰는 길은 셋이다: 파이썬 견본 복사, JSON 설계서([`spec.md`](spec.md)), MCP 도구(`tools/mcp_server.py`). 아래는 AI마다 가장 손이 덜 가는 방법이다.
 
 | AI | 추천 방법 | 쪽 채움(렌더러) |
 |---|---|---|
@@ -9,7 +9,7 @@
 | ChatGPT(코드 실행, 맞춤 GPT) | 오프라인 묶음 + 지침 붙여 넣기 | 안 됨(한글에서 확인) |
 | ChatGPT Codex | 저장소 연결(AGENTS.md를 읽는다) | 설치하면 됨 |
 | Gemini CLI | GEMINI.md + MCP | 설치하면 됨 |
-| Gemini 앱, 그 밖의 대화형 AI | JSON 설계서를 받아 내 컴퓨터에서 짓기 | 내 컴퓨터에서 |
+| Gemini 앱, 그 밖의 대화형 AI | JSON 설계서를 받아 내 컴퓨터에서 만들기 | 내 컴퓨터에서 |
 | Cursor, VS Code(Copilot 에이전트) | AGENTS.md + MCP | 설치하면 됨 |
 
 ## Claude
@@ -54,7 +54,7 @@ ChatGPT의 코드 실행 환경은 인터넷이 막혀 있어 꾸러미를 받�
 ## Gemini
 
 - **Gemini CLI**: 저장소 폴더에서 `gemini`를 실행하면 `GEMINI.md`(안에서 `AGENTS.md`를 불러온다)를 읽는다. MCP 설정은 `GEMINI.md`에 있다.
-- **Gemini 앱**: 파이썬 꾸러미를 설치해 돌리기 어렵다. [`spec.md`](spec.md)를 대화에 붙이고 "이 꼴로 ○○ 계획서의 JSON 설계서를 써 줘"라고 부탁한 뒤, 받은 JSON을 내 컴퓨터에서 `python3 tools/build.py spec.json out.hwpx --check`로 짓는다.
+- **Gemini 앱**: 파이썬 꾸러미를 설치해 돌리기 어렵다. [`spec.md`](spec.md)를 대화에 붙이고 "이 꼴로 ○○ 계획서의 JSON 설계서를 써 줘"라고 부탁한 뒤, 받은 JSON을 내 컴퓨터에서 `python3 tools/build.py spec.json out.hwpx --check`로 만든다.
 
 ## Cursor, VS Code
 
@@ -62,7 +62,7 @@ ChatGPT의 코드 실행 환경은 인터넷이 막혀 있어 꾸러미를 받�
 
 ## 그 밖의 AI
 
-어떤 AI든 [`spec.md`](spec.md)와 [`parts.md`](parts.md)를 주고 JSON 설계서를 받으면 된다. 짓기와 점검은 내 컴퓨터에서 한다.
+어떤 AI든 [`spec.md`](spec.md)와 [`parts.md`](parts.md)를 주고 JSON 설계서를 받으면 된다. 만들기와 점검은 내 컴퓨터에서 한다.
 
 ```bash
 pip install -r requirements.txt

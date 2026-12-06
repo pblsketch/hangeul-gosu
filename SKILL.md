@@ -81,10 +81,10 @@ b.photo('photos/class.jpg', 80, 55, caption='아침 독서 시간')             
 
 - 그림 자리는 `images/<자리 이름>.png|jpg`가 있으면 그 그림을, 없으면 대신할 그림(내장 장면 삽화 `('scene', 이름)`, 아이콘 판 `('spot', 아이콘)`)을 넣는다. 그림 폴더는 `Book(images=)`나 `GOSU_IMAGES`로 정한다.
 - **연결된 이미지 생성 도구가 있으면 묻지 말고 쓴다.** Canva 커넥터가 있으면 이 순서로 사람 손 없이 끝까지 간다(자세한 것은 `refs/external-tools.md` '이미지 생성 도구 연결'):
-  1. 문서를 짓고 `python3 tools/images.py prompts out.hwpx --json` → 자리마다 주문 글(그림 방향 + 그림체 + 팔레트 + 구도 + 피할 것)과 Canva 비율·형식
+  1. 문서를 만들고 `python3 tools/images.py prompts out.hwpx --json` → 자리마다 주문 글(그림 방향 + 그림체 + 팔레트 + 구도 + 피할 것)과 Canva 비율·형식
   2. 자리마다 `generate-image(prompt, aspectRatio)` → `get-generate-image-job`으로 media id
   3. 그림 하나에 디자인 하나씩 `create-design(references=[media id], format=…, brief='참조 그림 한 장을 여백 없이')` → `get-create-design-async-job` → `export-design(png, width)`(여러 장을 묶으면 그림이 되풀이되거나 차례가 바뀌는 일이 있다)
-  4. `python3 tools/images.py fetch out.hwpx 자리 <주소…>`(빈 쪽은 걸러 냄) → 다시 짓기 → `images.py check`와 쪽 그림으로 그림체·해상도 확인. 생성 한도에 걸리면 만든 그림부터 넣고 나머지는 대신할 그림으로 둔다
+  4. `python3 tools/images.py fetch out.hwpx 자리 <주소…>`(빈 쪽은 걸러 냄) → 다시 만들기 → `images.py check`와 쪽 그림으로 그림체·해상도 확인. 생성 한도에 걸리면 만든 그림부터 넣고 나머지는 대신할 그림으로 둔다
 - 다른 생성 도구도 같다: 주문 글로 만들고, 파일이나 주소를 `place`/`fetch`로 넣는다. 도구가 없거나 내려받을 수 없으면 대신할 그림을 그대로 두고 무엇을 못 넣었는지 알린다.
 - 실적 사진(`kind='photo'`)은 생성 그림으로 채우지 않는다. 생성 그림을 넣은 문서는 그림·도구·주문 글을 `templates/asset-ledger.md`에 적는다.
 - 내장 그림 재료는 `engine/art.py`: 장면 삽화(`scene`: school, hills, books, team, growth, notice, desk, city), 아이콘(Lucide 2,500여 개, `b.ico('phone')`로 줄 안에), 도넛·선 그래프, 표지 그림, QR. 글자는 그림에 넣지 않는다.
@@ -98,10 +98,10 @@ python3 tools/autofit.py build.py out/plan.hwpx --tails      # 쪽을 채우고 
 python3 tools/toc.py build.py out/plan.hwpx                  # 차례의 쪽 번호를 채운다(쪽 채움 뒤에)
 ```
 
-- `build.py`는 `python3 build.py <출력 경로>`로 문서를 짓는 스크립트다. 쪽마다 `b.page(n)`을 불러야 한다.
-- 결과는 `<출력>.fit.json`, `.tight.json`, `.toc.json`에 남는다. `Book(fit_state=, tight_state=, toc_state=)`로 넘겨 두면 렌더러 없이도 같은 모양으로 다시 짓는다.
+- `build.py`는 `python3 build.py <출력 경로>`로 문서를 만드는 스크립트다. 쪽마다 `b.page(n)`을 불러야 한다.
+- 결과는 `<출력>.fit.json`, `.tight.json`, `.toc.json`에 남는다. `Book(fit_state=, tight_state=, toc_state=)`로 넘겨 두면 렌더러 없이도 같은 모양으로 다시 만든다.
 - 기본값은 렌더러 기준으로 쪽 아래 1~3mm까지 채운다. 줄 간격은 8%까지만 넓히고, 남는 높이는 장·절 제목 위와 `b.flex()` 자리에 나눠 넣는다(발신 명의나 회신서를 쪽 아래로 밀 때 `b.flex()`를 그 앞에 둔다).
-- 한글은 글꼴에 따라 렌더러보다 쪽이 몇 mm 짧게 나올 수 있다. 한글에서 쪽 아래가 남으면 `python3 tools/nudge.py out.hwpx --page 1 --mm 4`로 그만큼 더하고 다시 지어 확인한다. 넘치면 음수로 준다.
+- 한글은 글꼴에 따라 렌더러보다 쪽이 몇 mm 짧게 나올 수 있다. 한글에서 쪽 아래가 남으면 `python3 tools/nudge.py out.hwpx --page 1 --mm 4`로 그만큼 더하고 다시 만들어 확인한다. 넘치면 음수로 준다.
 - 다단(`columns`)은 오른쪽 단을 시작할 자리에 `b.column_break()`를 둔다. 렌더러는 두 단 길이를 맞추는 배분 다단을 그리지 못하므로, 단마다 들어갈 내용을 정해 두는 쪽이 한글과 렌더러에서 같은 모양이 된다.
 - 쪽 아래나 옆이 크게 비면 간격으로 벌리지 말고 내용으로 메운다. `PNG=1 python3 tools/render.py out.hwpx out/r && python3 tools/check_blank.py out/r`가 쪽마다 가장 큰 빈 자리를 알려 준다.
 - 배율이 한계에 닿았다는 알림이 나오면 내용이나 쪽 구성을 바꾼다. 줄 간격만으로 억지로 맞추지 않는다.
@@ -140,7 +140,7 @@ python3 tools/check_all.py out/plan.hwpx doc.json            # 아래를 한 번
 | `difftext.py` | 두 판의 전후 목록 |
 | `extract.py` | 받은 자료 읽기: hwp·hwpx·pdf·docx·xlsx·pptx·csv·md·html·rtf·그림·zip 등(`--json` 표, `--range` 범위, `--formats` 목록) |
 | `preview_pdf.py` | 한글 없는 사람에게 보여 줄 미리 보기 PDF(제출용 아님) |
-| `build.py`, `mcp_server.py` | JSON 설계서로 짓기, MCP 도구(다른 AI에서 쓰기) |
+| `build.py`, `mcp_server.py` | JSON 설계서로 만들기, MCP 도구(다른 AI에서 쓰기) |
 
 - '고칠 것'은 0이어야 한다. '살펴볼 것'과 '용어 흔들림'은 하나씩 판단한다. **보고된 용어를 기계적으로 합치지 않는다**(`rules/terms.md`).
 - 수치 점검은 틀렸다고 단정하지 않는다. 원자료와 대조할 곳을 알려 줄 뿐이다.

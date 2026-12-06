@@ -1,6 +1,6 @@
 # AGENTS.md — 한글 고수(hangeul-gosu) 작업 지침
 
-이 저장소는 한글(HWPX) 계획서·보고서·소식지·가정통신문을 짓고 점검하는 도구 한 벌이다. ChatGPT(Codex·코드 실행), Gemini CLI, Cursor, GitHub Copilot 에이전트, Claude Code처럼 셸과 파이썬을 쓰는 AI 에이전트는 이 파일을 따른다. 더 자세한 작업 순서는 [`SKILL.md`](SKILL.md)에 있다(Claude 스킬용이지만 내용은 같다).
+이 저장소는 한글(HWPX) 계획서·보고서·안내문 같은 문서를 만들고 점검하는 도구 한 벌이다. ChatGPT(Codex·코드 실행), Gemini CLI, Cursor, GitHub Copilot 에이전트, Claude Code처럼 셸과 파이썬을 쓰는 AI 에이전트는 이 파일을 따른다. 더 자세한 작업 순서는 [`SKILL.md`](SKILL.md)에 있다(Claude 스킬용이지만 내용은 같다).
 
 ## 준비
 
@@ -17,7 +17,7 @@ python3 tools/selftest.py              # 자체 시험
 - 한글이 없는 사람에게 보여 줄 때: `python3 tools/preview_pdf.py out.hwpx 미리보기.pdf`(렌더러 그림 PDF, **제출용 아님**). 제출 PDF는 한글에서 'PDF로 저장하기'.
 - HWP(바이너리)로는 저장하지 않는다. 한글에서 HWPX를 열어 HWP로 다시 저장한다. HWP 양식은 한글에서 HWPX로 저장한 뒤 `tools/fill_form.py`로 채운다.
 
-## 문서를 짓는 세 가지 길
+## 문서를 만드는 세 가지 길
 
 1. **파이썬**(쪽 채움까지 가장 정밀): 같은 갈래의 견본을 복사해 내용만 바꾼다.
    `samples/make_plan.py`(연구학교 계획서), `make_report.py`(결과 보고서), `make_news.py`(소식지), `make_letter.py`(가정통신문), `make_guide.py`(행사 안내).
@@ -30,7 +30,7 @@ python3 tools/selftest.py              # 자체 시험
 2. 프리셋을 고른다: `formal`(계획서·공문서), `refined`(보고서), `casual`(가정통신문·소식지·행사 안내).
 3. 근거를 먼저 정리한다. **숫자·서지·인명은 받은 자료에 있는 것만 쓴다.** 없으면 `b.unsure('○○')`(JSON은 `[[○○]]`)로 빨갛게 남긴다.
 4. 쪽마다 무엇을 넣을지 짠다. 한 쪽에 형식 두 가지 이상(서술 + 표, 개조식 + 도식, 표 + 그래프), 그래프·표 뒤에 해석 한두 줄. 갈래별 짜임은 [`rules/content.md`](rules/content.md).
-5. 짓는다. 쪽 구성을 정한 문서는 쪽마다 `b.page(n)`을 부르고, 렌더러가 있으면 `python3 tools/autofit.py build.py out.hwpx --tails`로 쪽을 채운 뒤 `tools/toc.py`로 차례 쪽 번호를 채운다.
+5. 만든다. 쪽 구성을 정한 문서는 쪽마다 `b.page(n)`을 부르고, 렌더러가 있으면 `python3 tools/autofit.py build.py out.hwpx --tails`로 쪽을 채운 뒤 `tools/toc.py`로 차례 쪽 번호를 채운다.
 6. 그림: 사용자가 준 그림 → 연결된 이미지 생성 도구(문서 그림 방향 `b.art_direction()` + `tools/images.py prompts`) → 내장 삽화 차례. 실적 사진 자리(`kind='photo'`)는 생성 그림으로 채우지 않는다.
 7. 점검: `python3 tools/check_all.py out.hwpx --no-render`. '고칠 것'이 0이 될 때까지 고친다.
 8. 한글에서 열어 쪽수와 쪽 시작을 확인하라고 사용자에게 알린다(렌더러로 본 것은 확인이 아니다).
@@ -46,4 +46,4 @@ python3 tools/selftest.py              # 자체 시험
 
 ## 폴더
 
-`engine/`(HWPX 엔진과 부품), `presets/`, `tools/`(쪽 채움, 차례, 렌더러, 그림 자리, 점검, JSON 짓기, MCP 서버), `rules/`, `refs/`, `templates/`, `samples/`, `docs/`.
+`engine/`(HWPX 엔진과 부품), `presets/`, `tools/`(쪽 채움, 차례, 렌더러, 그림 자리, 점검, JSON 만들기, MCP 서버), `rules/`, `refs/`, `templates/`, `samples/`, `docs/`.
