@@ -1,5 +1,20 @@
 # 바뀐 것
 
+## 2.0.0 (2026-12-06)
+
+디자인을 다시 짰다. 세 프리셋이 색만 다르던 것을 글꼴·표지·제목·표·숫자 줄까지 다른 문서 말투로 나누고, 그림과 쪽 채움을 더했다.
+
+- 프리셋: formal(함초롬바탕 본문, 겹선 표지), refined(한컴 윤고딕, 큰 번호 장 머리와 한 줄 요약, 색 면 표지), casual(한컴 말랑말랑 제목, 삽화가 있는 제호, 색 면 표지). 글꼴을 이름으로 쓰고, 굵은 글은 같은 집안의 굵은 글꼴로 바꾼다.
+- 디자인 부품(`engine/deco.py`): hero, tiles, icon_cards, steps, timeline, compare, quote, checklist, tags, donuts, linechart, info, photo, gallery, spot_text, calendar, qr, cutline, slip, approval, sign, divider.
+- 그림 재료(`engine/art.py`): 장면 삽화 8종, 표지 그림, 도넛·선 그래프, 번호 마디와 이음선, Lucide 아이콘 2,506개, 사진 다듬기, QR.
+- 엔진: 칸 바탕 그림·그러데이션, 종이 기준으로 띄운 그림(표지 바탕, 쪽 장식), 그림으로 채운 도형, 글꼴 등록과 대체 글꼴.
+- 그림 자리와 외부 그림 연결: `b.slot()`, `<출력>.images.json`, `tools/images.py`(list, place, check).
+- 쪽 채움: 늘림 자리(`b.flex()`와 제목 위 간격)로 남는 높이를 나눈다. 기본 아래 여백을 1~3mm로 줄였다. `tools/nudge.py`로 한글에서 본 뒤 더 채운다.
+- 점검: `tools/check_design.py`(그림 비율·해상도·칸 바탕 그림·글꼴과 색 가짓수), `tools/check_blank.py`(쪽마다 가장 큰 빈 자리), `check_print.py`가 그림 바탕 위의 글 대비를 본다, `lint_style.py`에 광고 문구 투 규칙 7개.
+- 규칙: `rules/design.md`(AI 티가 나는 것과 대신 쓰는 것, 쪽 채움, 그림, 색).
+- 견본: 가정통신문, 행사 안내(표지 + 2쪽), 보고서, 계획서, 부품 견본(프리셋 3종). 모두 한글 2022에서 쪽수와 쪽 채움을 확인했다.
+- 바뀐 것: `make_report.py`의 장 번호가 01·02·03이 되었다. 프리셋의 기본 글꼴이 맑은 고딕에서 위 글꼴로 바뀌었다(예전 모양은 `overrides={'font': {'body': '맑은 고딕', 'head': '맑은 고딕'}}`).
+
 ## 1.0.0 (2026. 12. 6.)
 
 처음 공개하는 판.

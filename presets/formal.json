@@ -1,6 +1,6 @@
 {
   "name": "formal",
-  "설명": "격식형: 남색 기조, 둥근 장 제목판, 번호 칸 절 제목, 선 표. 연구학교 계획서·공모 계획서의 일반 양식.",
+  "설명": "격식형: 명조 본문(함초롬바탕)과 돋움 제목, 남색 한 가지, 둥근 장 제목판, 번호 칸 절 제목, 선 표, 겹선 표지. 연구학교 계획서·공모 계획서·공문서형 보고서.",
   "width": 180.0,
   "color": {
     "ink": "#16233B",
@@ -33,7 +33,7 @@
     "section": 2.2
   },
   "indent": 2.8,
-  "cover": "band",
+  "cover": "classic",
   "chapter": "plate",
   "section": "boxnum",
   "sub_mark": "■",
@@ -41,6 +41,30 @@
   "table": "grid",
   "callout": "label",
   "flow_head": "arrow",
-  "flow_shades": ["#5274A6", "#44679C", "#2F5288", "#17396B", "#102A52"],
-  "bullet_scale": 0.7
+  "flow_shades": [
+    "#5274A6",
+    "#44679C",
+    "#2F5288",
+    "#17396B",
+    "#102A52"
+  ],
+  "bullet_scale": 0.7,
+  "look": "formal",
+  "font": {
+    "body": "함초롬바탕",
+    "head": "함초롬돋움",
+    "display": "HY헤드라인M",
+    "num": "함초롬돋움",
+    "table": "함초롬돋움"
+  },
+  "palette": [
+    "#17396B",
+    "#4A76B8",
+    "#5A6577"
+  ],
+  "pop": "#C9A227",
+  "radius": 0.0,
+  "shadow": 0.0,
+  "cover_art": "frame",
+  "image_style": "단정한 선 그림, 남색과 회색 두 가지 색, 흰 바탕, 글자 없음"
 }

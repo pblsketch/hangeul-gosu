@@ -16,3 +16,5 @@ tools/rhwp_www/*.woff
 tools/rhwp_www/*.woff2
 tools/rhwp_www/doc.hwpx
 .DS_Store
+!samples/*.fit.json
+!samples/*.toc.json

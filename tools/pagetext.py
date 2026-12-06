@@ -21,7 +21,7 @@ def body_area(hwpx):
 
 def page_infos(hwpx, d):
     """쪽마다 dict를 돌려준다.
-    bottom: 내용이 끝나는 높이(mm, 본문 위에서부터)   text: 본문 글(빈칸 없음)   top: 본문 맨 위 28mm 안의 글
+    bottom: 내용이 끝나는 높이(mm, 본문 위에서부터)   text: 본문 글(빈칸 없음)   top: 본문 맨 위 50mm 안의 글
     note: 각주가 있으면 (각주 구분선 위 내용 높이, 채울 수 있는 높이), 없으면 None"""
     top, bot, left, above = body_area(hwpx)
     T, B, LEFT = top * PX, bot * PX, left * PX
@@ -54,7 +54,7 @@ def page_infos(hwpx, d):
             if sep and e < sep - 1: bott_a = max(bott_a, e)
         res.append({'bottom': round((bott - T) / PX, 1),
                     'text': re.sub(r'\s', '', ''.join(c for _y, c in ch)),
-                    'top': re.sub(r'\s', '', ''.join(c for y, c in ch if y <= T + 28 * PX)),
+                    'top': re.sub(r'\s', '', ''.join(c for y, c in ch if y <= T + 50 * PX)),
                     'note': (round((bott_a - T) / PX, 1), round((sep - T) / PX - above - NOTE_EXTRA, 1)) if sep else None})
     return res, round(bot - top, 1)
 

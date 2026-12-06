@@ -28,6 +28,18 @@ for m in re.finditer(r'<hh:borderFill id="(\d+)".*?</hh:borderFill>', hdr, re.S)
     c = re.search(r'<hc:winBrush faceColor="(#[0-9A-Fa-f]{6})"', m.group(0))
     g = re.findall(r'<hc:color value="(#[0-9A-Fa-f]{6})"', m.group(0))
     bf[m.group(1)] = [c.group(1)] if c else (g or [])
+    im_ = re.search(r'<hc:imgBrush[^>]*><hc:img binaryItemIDRef="([^"]+)"', m.group(0))
+    if im_:      # 칸 바탕이 그림이면 그림 가운데 부분의 대표 색을 바탕색으로 본다(번호 원, 도넛 가운데, 배너의 글 자리)
+        try:
+            import io
+            from PIL import Image
+            href = re.search(r'<opf:item id="%s" href="([^"]+)"' % re.escape(im_.group(1)), z.read('Contents/content.hpf').decode('utf8')).group(1)
+            pic = Image.open(io.BytesIO(z.read(href))).convert('RGB')
+            w_, h_ = pic.size
+            mid = pic.crop((int(w_ * 0.42), int(h_ * 0.42), max(int(w_ * 0.58), int(w_ * 0.42) + 1), max(int(h_ * 0.58), int(h_ * 0.42) + 1))).resize((1, 1))
+            bf[m.group(1)] = ['#%02X%02X%02X' % mid.getpixel((0, 0))]
+        except Exception:
+            bf[m.group(1)] = []
 
 
 def lum(c):

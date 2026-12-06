@@ -9,9 +9,11 @@ Book 한 개가 문서 한 편이다. 내용은 부품(장 제목, 절 제목, �
     b.chapter('Ⅰ', '운영의 개요'); b.section(1, '필요성'); b.para('...'); b.table([30, 150], ['구분', '내용'], [['대상', '...']])
     b.save('out.hwpx')
 """
-import os, re, json
+import os, re, json, tempfile
 from hwpx import Doc, Cell, mm, register_icons, register_badges
 import shapes as S
+from deco import Deco
+from art import Art, tint as _tint2, shade as _shade
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -38,9 +40,11 @@ def _tint(color, t):
     return '#%02X%02X%02X' % tuple(int(round(v + (255 - v) * t)) for v in (r, g_, b))
 
 
-class Book:
-    def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None):
-        """preset: 프리셋 이름이나 json 경로. overrides: 문서별 조정({'color': {...}, 'size': {...}}).
+class Book(Deco):
+    def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None,
+                 images='images', art_dir=None):
+        """preset: 프리셋 이름이나 json 경로. overrides: 문서별 조정({'color': {...}, 'size': {...}, 'font': {...}, 'palette': [...]}).
+        images: 외부에서 만든 그림을 두는 폴더(그림 자리 b.slot()이 여기서 이름으로 찾는다). art_dir: 만든 그림 재료를 둘 폴더.
         fit_state / tight_state / toc_state: 쪽 채움·꼬리 줄 정리·차례 쪽 번호 결과 파일(<출력>.fit.json, .tight.json, .toc.json).
         한 번 맞춘 문서를 렌더러 없이 같은 모양으로 다시 지을 때 준다.
         (tools/autofit.py가 돌릴 때는 환경 변수 GOSU_FIT, HWPX_TIGHT가 먼저다.)"""
@@ -52,7 +56,15 @@ class Book:
                 self.T[k] = v
         self.tpl = template or os.path.join(ROOT, 'template')
         self.C, self.Z = self.T['color'], self.T['size']
-        d = self.D = Doc(self.tpl, base_font='고딕', base_size=self.Z['body'])
+        self.look = self.T.get('look', 'formal')      # 디자인 말투: formal | refined | casual (부품이 이걸 보고 생김새를 고른다)
+        f = self.T.get('font', {})
+        self.F = {'body': f.get('body', '고딕'), 'head': f.get('head', '고딕')}      # 글꼴 구실: 본문, 제목·이름 칸, 표지·큰 제목, 숫자, 표
+        self.F.update(display=f.get('display', self.F['head']), num=f.get('num', self.F['head']), table=f.get('table'))
+        self.P = list(self.T.get('palette') or [self.C['accent'], self.C['accent2'], '#F2B01E', '#364FC7'])      # 그림·장 색에 쓰는 색 목록
+        self.art_dir = art_dir or os.path.join(tempfile.gettempdir(), 'gosu-art')
+        self.image_dir, self.slots, self._art, self._chap_i = images, [], None, 0
+        d = self.D = Doc(self.tpl, base_font=self.F['body'], base_size=self.Z['body'])
+        d.cell_font = self.F['table']      # 표 칸 글의 글꼴(정하지 않으면 본문 글꼴)
         d.bullet_glyph, d.bullet_scale = self.T['bullet'], self.T.get('bullet_scale', 0.7)
         d.bullet_color = self.C.get('bullet', self.C['accent2'])
         d.title = running_head or '문서'
@@ -60,9 +72,11 @@ class Book:
         self.W = float(self.T.get('width', 180.0))      # 본문 너비(mm): 서식 파일의 쪽 여백이 정한다(A4, 좌우 15mm)
         self.G = S.Shapes(d)
         self.running_head, self.page_number = running_head, page_number
+        self.page_art = []      # 모든 쪽에 깔 장식 그림: [{'path': , 'w': , 'h': , 'x': , 'y': }] (종이 왼쪽 위 기준 mm)
         self._has_cover, self._need_ctrl = False, False
         # 쪽 채움 상태(tools/autofit.py가 만든다): 쪽별 줄 간격 배율 ls, 글자 크기 배율 fs
-        self._fit = {'ls': {}, 'fs': {}}
+        self._fit = {'ls': {}, 'fs': {}, 'fx': {}}      # fx: 쪽별 늘림 간격(mm, 무게 1당). 제목 위와 b.flex() 자리에 나눠 넣어 쪽을 채운다
+        self._flex = {}      # 쪽별 늘림 자리의 무게 합(자동 쪽 채움이 읽는다)
         fp = os.environ.get('GOSU_FIT') or fit_state      # 쪽 채움 도구가 돌릴 때는 그쪽 상태 파일이 먼저다
         if fp and os.path.exists(fp):
             self._fit.update(json.load(open(fp, encoding='utf8')))
@@ -128,6 +142,21 @@ class Book:
         self._n_added += 1
         self.D.add(xml)
 
+    def _fx(self, weight=1.0):
+        """지금 쪽의 늘림 간격(mm). 부를 때마다 그 쪽의 늘림 자리로 센다."""
+        if self._cur_page is None:
+            return 0.0
+        k = str(self._cur_page)
+        self._flex[k] = round(self._flex.get(k, 0.0) + weight, 2)
+        return round(float(self._fit.get('fx', {}).get(k, 0.0)) * weight, 2)
+
+    def flex(self, weight=1.0, base=0.0):
+        """늘림 자리: 쪽을 채우고 남는 높이를 여기에 나눠 넣는다(자동 쪽 채움이 값을 정한다). 발신 명의나 회신서를 쪽 아래로 밀 때,
+        덩어리 사이를 고르게 벌릴 때 쓴다. base: 늘림이 없을 때의 기본 간격(mm)."""
+        h = base + self._fx(weight)
+        if h > 0.05:
+            self.gap(h)
+
     def gap(self, h=2.0):
         d = self.D
         self.add(d.p('', pp=d.pp(align='LEFT', line=h * 2.835, line_type='FIXED'), size=1))
@@ -148,14 +177,17 @@ class Book:
         """머리말과 쪽 번호를 켜는 조판 부호. 표지가 있으면 표지 다음 쪽 첫 문단에 넣어 그 쪽부터 1쪽으로 센다."""
         d = self.D
         ctrl = ''
-        if self.running_head:
-            hp = d.p(self.running_head, pp=d.pp(align='RIGHT', line=120, prev=1.2), size=8, color=self.C['muted'])
+        if self.running_head or self.page_art:
+            # 쪽 장식: 머리말 안에 종이 기준으로 띄운 그림은 모든 쪽에 되풀이된다(글 뒤)
+            art = ''.join(f'<hp:run charPrIDRef="{d.cp(1.0)}">' + d.pic(a['path'], a['w'], a.get('h'), float_={'x': a.get('x', 0) - self.T.get('margin_left', 15.0), 'y': a.get('y', 0) - self.T.get('header_top', 10.0), 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'},
+                                                                       alt='쪽 장식 그림입니다.') + '<hp:t/></hp:run>' for a in self.page_art)
+            hp = d.p(self.running_head, pp=d.pp(align=self.T.get('running_head_align', 'RIGHT'), line=120, prev=1.2), size=8, color=self.C['muted'], extra_runs=art)
             ctrl += (f'<hp:ctrl><hp:header id="1" applyPageType="BOTH"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" '
                      f'linkListIDRef="0" linkListNextIDRef="0" textWidth="{mm(self.W)}" textHeight="{mm(10)}" hasTextRef="0" hasNumRef="0">{hp}</hp:subList>'
                      f'</hp:header></hp:ctrl>')
         if self.page_number:
             ctrl += ('<hp:ctrl><hp:newNum num="1" numType="PAGE"/></hp:ctrl>' if renumber else '') + \
-                    '<hp:ctrl><hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar="-"/></hp:ctrl>'
+                    f'<hp:ctrl><hp:pageNum pos="{self.T.get("page_num_pos", "BOTTOM_CENTER")}" formatType="DIGIT" sideChar="{self.T.get("page_num_side", "-")}"/></hp:ctrl>'
         return f'<hp:run charPrIDRef="{d.cp(1)}">{ctrl}</hp:run>' if ctrl else ''
 
     def _before(self, page_break):
@@ -172,23 +204,32 @@ class Book:
         return (kind, self.T['rule']['thin'] if w is None else w, color or self.C['line'])
 
     # ------------------------------------------------------------------ 표지
-    def cover(self, title, subtitle='', org='', date='', tag=''):
-        d, C = self.D, self.C
+    def cover(self, title, subtitle='', org='', date='', tag='', art=None, scene=None):
+        """표지. 프리셋의 cover: band(색 바탕 제목 칸) | rule(위아래 선) | card(둥근 색 판) | classic(겹선 틀) |
+        editorial(왼쪽 정렬 큰 제목 + 색 면 그림) | art(전면 그림 바탕 + 큰 제목).
+        art: 표지 그림 종류(art.Art.cover의 kind)나 그림 파일 경로. scene: 표지에 올릴 장면 삽화 이름."""
+        d, C, F = self.D, self.C, self.F
         self._has_cover = self._need_ctrl = True
+        style = self.T['cover']
+        if style in ('art', 'editorial'):
+            return self._cover_art(style, title, subtitle, org, date, tag, art, scene)
         self.gap(38)
         if tag:
-            self.add(d.p(tag, pp=d.pp(align='CENTER', line=130), size=12, color=C['muted'], bold=True))
+            self.add(d.p(tag, pp=d.pp(align='CENTER', line=130), size=12, color=C['muted'], bold=True, font=F['head']))
             self.gap(6)
         bar = ('SOLID', 0.9, C['accent'])
-        style = self.T['cover']
         if style == 'band':
-            t = d.table([self.W - 30], [[Cell(title, bfid=d.bf(fill=C['head_fill'], t=bar, b=bar), align='CENTER', va='CENTER', size=20, bold=True,
+            t = d.table([self.W - 30], [[Cell(title, bfid=d.bf(fill=C['head_fill'], t=bar, b=bar), align='CENTER', va='CENTER', size=20, bold=True, font=F['display'],
                                                color=C['ink'], line=135, margin=(4, 4, 5, 5), word=True)]], heights=[26], grid=False)
+        elif style == 'classic':
+            dbl = ('DOUBLE_SLIM', 0.9, C['ink'])
+            t = d.table([self.W - 24], [[Cell(title, bfid=d.bf(all=dbl), align='CENTER', va='CENTER', size=22, bold=True, font=F['display'],
+                                               color=C['ink'], line=140, margin=(5, 5, 8, 8), word=True)]], heights=[36], grid=False)
         elif style == 'rule':
             t = d.table([self.W - 40], [[Cell(title, bfid=d.bf(t=('SOLID', 0.4, C['ink']), b=('SOLID', 0.4, C['ink'])), align='CENTER', va='CENTER', size=20,
-                                               bold=True, color=C['ink'], line=140, margin=(2, 2, 7, 7), word=True)]], heights=[30], grid=False)
+                                               bold=True, font=F['display'], color=C['ink'], line=140, margin=(2, 2, 7, 7), word=True)]], heights=[30], grid=False)
         else:      # card: 둥근 색 판
-            tp = d.p(title, pp=d.pp(align='CENTER', line=135), size=21, bold=True, color='#FFFFFF')
+            tp = d.p(title, pp=d.pp(align='CENTER', line=135), size=21, bold=True, font=F['display'], color='#FFFFFF')
             t = self.G.el('rect', self.W - 30, 34, text=tp, fill=C['accent'], line=S.NOLINE, round_=18, margin=(6, 6, 2, 2))
         if style == 'card':
             self.add(d.p_obj(t, pp=d.pp(align='CENTER', line=100)))
@@ -196,57 +237,142 @@ class Book:
             self._obj(t, align='CENTER')
         if subtitle:
             self.gap(5)
-            self.add(d.p(subtitle, pp=d.pp(align='CENTER', line=140), size=13, color=C['accent'], bold=True))
+            self.add(d.p(subtitle, pp=d.pp(align='CENTER', line=140), size=13, color=C['accent'], bold=True, font=F['head']))
         self.gap(70)
         if date:
-            self.add(d.p(date, pp=d.pp(align='CENTER', line=130), size=13, color=C['muted']))
+            self.add(d.p(date, pp=d.pp(align='CENTER', line=130), size=13, color=C['muted'], font=F['body']))
             self.gap(3)
         if org:
-            self.add(d.p(org, pp=d.pp(align='CENTER', line=130), size=19, color=C['ink'], bold=True))
+            self.add(d.p(org, pp=d.pp(align='CENTER', line=130), size=19, color=C['ink'], bold=True, font=F['display']))
+
+    def _cover_art(self, style, title, subtitle, org, date, tag, art, scene):
+        """그림 바탕 표지. 그림은 종이 전체에 글 뒤로 깔고, 글은 그림의 빈 자리에 놓는다."""
+        d, C, F = self.D, self.C, self.F
+        title = title.replace('\n', '↵')
+        kind = art or self.T.get('cover_art', 'bloom' if style == 'art' else 'frame')
+        path = kind if os.path.exists(str(kind)) else self.A.cover(kind)
+        bgp = d.pic(path, 210, 297, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt='표지 바탕 그림입니다.')
+        self.add(d.p_obj(bgp, pp=d.pp(align='LEFT', line=100)))
+        left = 6.0 if style == 'art' else 2.0
+        if style == 'art':
+            self.gap(22 if kind == 'field' else 46)
+            if tag:
+                w = round(d.est_mm(tag, 10.5) + 9.0, 1)
+                tp = d.p(tag, pp=d.pp(align='CENTER', line=100), size=10.5, bold=True, color='#FFFFFF', font=F['head'])
+                self.add(d.p_obj(self.G.el('rect', w, 7.4, text=tp, fill=self.P[1 % len(self.P)], line=S.NOLINE, round_=50, margin=(0.5, 0.5, 0, 0)),
+                                 pp=d.pp(align='LEFT', line=100, left=left, nxt=4.0)))
+            tsz = 38.0
+            longest = max(title.split('↵'), key=lambda x: d.est_mm(x, 10))
+            while tsz > 24.0 and d.est_mm(longest, tsz) > 128.0:      # 가장 긴 줄이 표지의 글 자리(128mm)에 들어가게
+                tsz -= 1.0
+            self.add(d.p(title, pp=d.pp(align='LEFT', line=120, left=left, keep_word=True), size=tsz, bold=True, color=C['ink'], font=F['display'], spacing=-4))
+            if subtitle:
+                self.add(d.p(subtitle, pp=d.pp(align='LEFT', line=140, left=left, prev=4.0, keep_word=True), size=13.5, color=C['text'], font=F['body']))
+            if scene:      # 삽화는 정해진 자리에 띄운다(field 표지는 색 면 바로 위에 올려놓는다)
+                sp = scene if os.path.exists(str(scene)) else self.A.scene(scene, 108)
+                sy = (297 * 0.70 - 2.2 - 72.0 + 3.4) if kind == 'field' else 150.0
+                self.add(d.p_obj(d.pic(sp, 108, 72, float_={'x': 210 - 15 - 108, 'y': sy, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt='표지 삽화입니다.'),
+                                 pp=d.pp(align='LEFT', line=100)))
+            self._cover_foot = (org, date, 'LEFT' if kind == 'field' else 'RIGHT', left if kind == 'field' else 0.0)
+        else:
+            self.gap(30)
+            if tag:
+                self.add(d.p(tag, pp=d.pp(align='LEFT', line=120, left=left, nxt=5.0), size=10.5, bold=True, color=C['accent'], font=F['head'], spacing=10))
+            self.add(d.p(title, pp=d.pp(align='LEFT', line=124, left=left, keep_word=True), size=29, bold=True, color=C['ink'], font=F['display'], spacing=-4))
+            self._obj(d.table([46], [[Cell('', bfid=d.bf(t=('SOLID', 1.2, C['accent'])), margin=(0, 0, 0, 0))]], heights=[1.2], grid=False), prev=5.0, nxt=4.0)
+            if subtitle:
+                self.add(d.p(subtitle, pp=d.pp(align='LEFT', line=145, left=left, keep_word=True), size=12.5, color=C['text'], font=F['body']))
+            self._cover_foot = (org, date, 'LEFT', left)
+        # 발행 기관·날짜는 종이 아래쪽 정해진 자리에 띄운 글상자로 둔다(위 내용 길이와 상관없이 같은 자리)
+        org_, date_, al, lf = self._cover_foot
+        ps = ''
+        on_field = (style == 'art' and kind == 'field')
+        if date_:
+            ps += d.p(date_, pp=d.pp(align=al, line=130), size=12, color='#FFFFFF' if on_field else C['muted'], font=F['body'])
+        if org_:
+            ps += d.p(org_, pp=d.pp(align=al, line=130, prev=1.0), size=18 if on_field else 17, bold=True, color='#FFFFFF' if on_field else C['ink'], font=F['display'])
+        if ps:
+            box = self.G.el('rect', 120, 22, text=ps, fill=self.P[0] if on_field else None, line=S.NOLINE, margin=(0, 0, 0, 0), valign='BOTTOM',
+                            float_={'x': (210 - 15 - 120) if al == 'RIGHT' else 15 + lf, 'y': 252 if on_field else (246 if style == 'art' else 248), 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'})
+            self.add(d.p_obj(box, pp=d.pp(align='LEFT', line=100)))
 
     # ------------------------------------------------------------------ 제목
-    def chapter(self, num, title, page_break=False):
-        """장 제목. 프리셋의 chapter: plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠)."""
+    def chapter(self, num, title, page_break=False, lede=''):
+        """장 제목. 프리셋의 chapter: plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠) |
+        opener(큰 번호 + 제목 + 한 줄 요약) | pill(색 원 번호 + 옅은 둥근 띠) | bar(색 띠 전체 너비).
+        lede: 장 제목 아래 한 줄 요약(그 장의 결론을 먼저 말한다)."""
         d, C, Z = self.D, self.C, self.Z
         style = self.T['chapter']
         self.heads.append([1, str(num), title])
+        self._chap_i += 1
+        fx = 0.0 if self._top(page_break) else self._fx(1.5)
         keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0))
         d.fscale = d.lscale = 1.0
         try:
-            self._chapter(style, num, title, page_break)
+            self._chapter(style, num, title, page_break, lede, fx)
         finally:
             d.fscale, d.lscale = keep
 
-    def _chapter(self, style, num, title, page_break):
-        d, C, Z = self.D, self.C, self.Z
+    def _chapter(self, style, num, title, page_break, lede='', fx=0.0):
+        d, C, Z, F = self.D, self.C, self.Z, self.F
+        top = self._top(page_break)
         if style == 'plate':
-            tp = d.p(title, pp=d.pp(align='CENTER', line=100), size=Z['chapter'], bold=True, color=C['ink'])
-            nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['chapter'] - 1.5, bold=True, color='#FFFFFF')
+            tp = d.p(title, pp=d.pp(align='CENTER', line=100), size=Z['chapter'], bold=True, font=F['head'], color=C['ink'])
+            nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['chapter'] - 1.5, bold=True, font=F['head'], color='#FFFFFF')
             kids = [self.G.el('rect', 92, 9.8, text=tp, grad=('#FFFFFF', C['plate'], 90), line=('DOUBLE_SLIM', 0.8, '#7F7F7F'), round_=50,
                               margin=(7.0, 2.0, 0, 0), at=(6.0, 1.1), level=1),
                     self.G.el('ellipse', 12, 12, text=nump, fill=C['accent'], line=('SOLID', 0.5, '#FFFFFF'), margin=(0, 0, 0, 0), at=(0, 0), level=1)]
-            self.add(d.p_obj(self.G.group(98, 12, kids), pp=d.pp(align='CENTER', line=100, prev=0 if self._top(page_break) else 3.0, nxt=1.4, keep_next=True),
+            self.add(d.p_obj(self.G.group(98, 12, kids), pp=d.pp(align='CENTER', line=100, prev=0 if top else 3.0 + fx, nxt=1.4, keep_next=True),
                              page_break=page_break, before=self._before(page_break)))
+        elif style == 'bar':
+            t = d.table([13, self.W - 13],
+                        [[Cell(str(num), bfid=d.bf(fill=C['accent']), align='CENTER', va='CENTER', size=Z['chapter'], bold=True, font=F['head'], color='#FFFFFF', line=100,
+                               margin=(0, 0, 0, 0)),
+                          Cell(title, bfid=d.bf(fill=C['plate'], t=('SOLID', 0.5, C['accent']), b=('SOLID', 0.5, C['accent'])), align='LEFT', va='CENTER', size=Z['chapter'],
+                               bold=True, font=F['head'], color=C['ink'], line=100, margin=(3.2, 1, 0, 0))]], heights=[9.6], grid=False)
+            self._obj(t, prev=0 if top else 3.6 + fx, nxt=1.8, page_break=page_break, keep_next=True)
         elif style == 'rule':
             t = d.table([14, self.W - 14],
-                        [[Cell(str(num), bfid=d.bf(b=('SOLID', 0.7, C['ink'])), align='LEFT', va='BOTTOM', size=Z['chapter'] + 3, bold=True, color=C['accent'],
+                        [[Cell(str(num), bfid=d.bf(b=('SOLID', 0.7, C['ink'])), align='LEFT', va='BOTTOM', size=Z['chapter'] + 3, bold=True, font=F['head'], color=C['accent'],
                                line=100, margin=(0.5, 0, 0.6, 0.8)),
-                          Cell(title, bfid=d.bf(b=('SOLID', 0.7, C['ink'])), align='LEFT', va='BOTTOM', size=Z['chapter'], bold=True, color=C['ink'], line=100,
+                          Cell(title, bfid=d.bf(b=('SOLID', 0.7, C['ink'])), align='LEFT', va='BOTTOM', size=Z['chapter'], bold=True, font=F['head'], color=C['ink'], line=100,
                                margin=(0.5, 0, 0.6, 1.1))]], heights=[10.5], grid=False)
-            self._obj(t, prev=0 if self._top(page_break) else 4.0, nxt=2.0, page_break=page_break, keep_next=True)
+            self._obj(t, prev=0 if top else 4.0 + fx, nxt=2.0, page_break=page_break, keep_next=True)
+        elif style == 'opener':
+            nw = 21.0
+            ps = [d.p(title, pp=d.pp(align='LEFT', line=110, keep_word=True), size=Z['chapter'] + 1.0, bold=True, font=F['display'], color=C['ink'], spacing=-3)]
+            hh = 14.0
+            if lede:
+                ps.append(d.p(lede, pp=d.pp(align='LEFT', line=135, prev=1.0, keep_word=True), size=Z['body'] - 0.4, color=C['muted'], font=F['body']))
+                hh += self._th(lede, self.W - nw - 2, Z['body'] - 0.4, 135) + 1.0
+            top_ln, bot_ln = ('SOLID', 1.0, C['ink']), ('SOLID', 0.2, C['ink'])
+            t = d.table([nw, self.W - nw],
+                        [[Cell(str(num), bfid=d.bf(t=top_ln, b=bot_ln), align='LEFT', va='CENTER', size=27, font=F['num'], color=C['accent'], line=100, margin=(0.3, 0, 1.6, 1.2)),
+                          Cell(ps, bfid=d.bf(t=top_ln, b=bot_ln), va='CENTER', margin=(0.5, 0, 1.8, 1.4))]], heights=[round(hh, 1)], grid=False)
+            self._obj(t, prev=0 if top else 5.0 + fx, nxt=2.6, page_break=page_break, keep_next=True)
+        elif style == 'pill':
+            col = self.hue()
+            tp = d.p(title, pp=d.pp(align='LEFT', line=100), size=Z['chapter'], bold=True, font=F['display'], color=C['ink'])
+            nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['chapter'] - 1.0, bold=True, font=F['num'], color='#FFFFFF')
+            kids = [self.G.el('rect', self.W - 5.0, 10.6, text=tp, fill=_tint2(col, 0.86), line=S.NOLINE, round_=50, margin=(12.0, 14.0, 0, 0), at=(5.0, 1.2), level=1),
+                    self.G.el('ellipse', 13, 13, text=nump, fill=col, line=('SOLID', 0.8, '#FFFFFF'), margin=(0, 0, 0, 0), at=(0, 0), level=1)]
+            self.add(d.p_obj(self.G.group(self.W, 13, kids), pp=d.pp(align='LEFT', line=100, prev=0 if top else 3.6 + fx, nxt=1.8, keep_next=True),
+                             page_break=page_break, before=self._before(page_break)))
         else:      # ribbon
-            tp = d.p(f'{num}  {title}', pp=d.pp(align='LEFT', line=100), size=Z['chapter'], bold=True, color='#FFFFFF')
+            tp = d.p(f'{num}  {title}', pp=d.pp(align='LEFT', line=100), size=Z['chapter'], bold=True, font=F['head'], color='#FFFFFF')
             rw = min(self.W, max(self.W * 0.62, d.est_mm(f'{num}  {title}', Z['chapter']) + 16.0))      # 제목이 길면 띠를 본문 너비까지 넓힌다
             rb = self.G.poly(S.g_ribbon(rw, 11, 3.2), text=tp, fill=C['accent'], line=S.NOLINE, margin=(5.0, 6.0, 0, 0))
-            self.add(d.p_obj(rb, pp=d.pp(align='LEFT', line=100, prev=0 if self._top(page_break) else 3.0, nxt=1.6, keep_next=True), page_break=page_break,
+            self.add(d.p_obj(rb, pp=d.pp(align='LEFT', line=100, prev=0 if top else 3.0 + fx, nxt=1.6, keep_next=True), page_break=page_break,
                              before=self._before(page_break)))
+        if lede and style != 'opener':
+            self.add(d.p(lede, pp=d.pp(align='LEFT', line=140, nxt=1.0, keep_word=True), size=Z['body'], color=C['muted'], font=F['body']))
 
     def section(self, num, title, page_break=False):
-        """절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표)."""
+        """절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선)."""
         d, C, Z = self.D, self.C, self.Z
         style = self.T['section']
         self.heads.append([2, str(num), title])
-        prev = 0 if self._top(page_break) else self.T['gap']['section']
+        prev = 0 if self._top(page_break) else self.T['gap']['section'] + self._fx(1.0)
         keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0))
         d.fscale = d.lscale = 1.0
         try:
@@ -255,25 +381,35 @@ class Book:
             d.fscale, d.lscale = keep
 
     def _section(self, style, num, title, page_break, prev):
-        d, C, Z = self.D, self.C, self.Z
+        d, C, Z, F = self.D, self.C, self.Z, self.F
         if style == 'boxnum':
             ul = ('SOLID', 0.5, C['accent2'])
             t = d.table([7.6, self.W - 7.6],
-                        [[Cell(str(num), bfid=d.bf(fill=C['accent2'], b=ul), align='CENTER', va='CENTER', size=Z['section'], color='#FFFFFF', bold=True, line=110,
+                        [[Cell(str(num), bfid=d.bf(fill=C['accent2'], b=ul), align='CENTER', va='CENTER', size=Z['section'], color='#FFFFFF', bold=True, font=F['head'], line=110,
                                margin=(0, 0, 0.35, 0.35)),
-                          Cell(title, bfid=d.bf(b=ul), va='CENTER', size=Z['section'], color=C['ink'], bold=True, line=110, margin=(2.4, 1, 0.35, 0.35))]],
+                          Cell(title, bfid=d.bf(b=ul), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110, margin=(2.4, 1, 0.35, 0.35))]],
                         heights=[6.4], grid=False)
             self._obj(t, prev=prev, nxt=1.0, page_break=page_break, keep_next=True)
         elif style == 'plain':
             t = d.table([self.W], [[Cell(f'{{b:{C["accent"][1:]}:{num}.}} {title}', bfid=d.bf(b=('SOLID', 0.25, C['line'])), va='CENTER', size=Z['section'],
-                                         color=C['ink'], bold=True, line=110, margin=(0.3, 0, 0.3, 0.9))]], heights=[6.6], grid=False)
+                                         color=C['ink'], bold=True, font=F['head'], line=110, margin=(0.3, 0, 0.3, 0.9))]], heights=[6.6], grid=False)
+            self._obj(t, prev=prev, nxt=1.2, page_break=page_break, keep_next=True)
+        elif style == 'dot':
+            col = self.hue()
+            nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['section'] - 1.4, bold=True, font=F['num'], color='#FFFFFF')
+            dot = self.G.el('ellipse', 6.2, 6.2, text=nump, fill=col, line=S.NOLINE, margin=(0, 0, 0, 0))
+            t = d.table([8.2, self.W - 8.2],
+                        [[Cell([d.p_obj(dot, pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)),
+                          Cell(title, bfid=d.bf(b=('DOT', 0.4, _tint2(col, 0.35))), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110,
+                               margin=(0.8, 0, 0.3, 0.9))]],
+                        heights=[7.2], grid=False)
             self._obj(t, prev=prev, nxt=1.2, page_break=page_break, keep_next=True)
         else:      # tag
-            tp = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['section'], bold=True, color='#FFFFFF')
+            tp = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['section'], bold=True, font=F['head'], color='#FFFFFF')
             tag = self.G.poly(S.g_home(11, 6.6, 2.6), text=tp, fill=C['accent2'], line=S.NOLINE, margin=(0.2, 2.4, 0, 0))
             t = d.table([13, self.W - 13],
                         [[Cell([d.p_obj(tag, pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)),
-                          Cell(title, bfid=d.bf(), va='CENTER', size=Z['section'], color=C['ink'], bold=True, line=110, margin=(1.2, 0, 0.2, 0.2))]],
+                          Cell(title, bfid=d.bf(), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110, margin=(1.2, 0, 0.2, 0.2))]],
                         heights=[6.8], grid=False)
             self._obj(t, prev=prev, nxt=0.8, page_break=page_break, keep_next=True)
 
@@ -281,9 +417,10 @@ class Book:
         """소제목(가. 나. …)."""
         d, C = self.D, self.C
         mark = self.T['sub_mark']
-        self.add(d.p((f'{{c:{C["accent2"][1:]}:{mark}}} ' if mark else '') + text,
-                     pp=d.pp(align='LEFT', line=140, prev=0 if self._top(page_break) else 1.0, nxt=0.5, keep_next=True),
-                     size=self.Z['sub'], color=C['ink'], bold=True, page_break=page_break))
+        mc = self.hue() if self.T.get('hue_cycle') else C['accent2']
+        self.add(d.p((f'{{c:{mc[1:]}:{mark}}} ' if mark else '') + text,
+                     pp=d.pp(align='LEFT', line=140, prev=0 if self._top(page_break) else 1.0 + self._fx(0.5), nxt=0.5, keep_next=True),
+                     size=self.Z['sub'], color=C['ink'], bold=True, font=self.F['head'], page_break=page_break))
 
     # ------------------------------------------------------------------ 본문
     def para(self, text, size=None, footnote=None, **kw):
@@ -314,7 +451,7 @@ class Book:
 
     def caption(self, text):
         d = self.D
-        self.add(d.p(text, pp=d.pp(align='CENTER', line=130, prev=0.6, nxt=0.4), size=self.Z['table'], color=self.C['muted'], bold=True))
+        self.add(d.p(text, pp=d.pp(align='CENTER', line=130, prev=0.6, nxt=0.4), size=self.Z['table'], color=self.C['muted'], bold=True, font=self.F['head']))
 
     def figure(self, path, width, caption=''):
         d = self.D
@@ -334,7 +471,7 @@ class Book:
         else:      # band: 색 머리줄 + 흰 글자
             bf = d.bf(fill=C['accent'], l=('SOLID', 0.3, '#FFFFFF') if j else None)
             col = '#FFFFFF'
-        return Cell(text, bfid=bf, align='CENTER', va='CENTER', size=self.Z['table'], color=col, bold=True, line=122, **kw)
+        return Cell(text, bfid=bf, align='CENTER', va='CENTER', size=self.Z['table'], color=col, bold=True, font=self.F['head'], line=122, **kw)
 
     def table(self, cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6,
               caption=None, repeat_header=False):
@@ -363,7 +500,7 @@ class Book:
                 r.append(Cell(self._b(c), bfid=bf, align=aligns[j], va='CENTER', size=size, bold=lab, color=C['ink'] if lab else C['text'], line=self.T['line']['table'],
                               bullet=self.pp_cell_bul if bullets else None))
             out.append(r)
-        cap = d.p(caption, pp=d.pp(align='CENTER', line=130), size=size, bold=True, color=C['ink']) if caption else None
+        cap = d.p(caption, pp=d.pp(align='CENTER', line=130), size=size, bold=True, font=self.F['head'], color=C['ink']) if caption else None
         if caption and self._cur_page is not None:
             self._cap_pages[str(self._cur_page)] = self._cap_pages.get(str(self._cur_page), 0) + 1
         t = d.table(cols, out, heights=([6.2] if header else []) + [row_h] * n, margin=(1.6, 1.6, 0.8, 0.8), grid=False,
@@ -383,8 +520,15 @@ class Book:
         if style == 'label':
             ln = ('SOLID', 0.4, C['accent'])
             t = d.table([lw, self.W - lw],
-                        [[Cell(label, bfid=d.bf(fill=C['accent'], t=ln, b=ln, l=ln), align='CENTER', va='CENTER', size=size, color='#FFFFFF', bold=True, line=120),
+                        [[Cell(label, bfid=d.bf(fill=C['accent'], t=ln, b=ln, l=ln), align='CENTER', va='CENTER', size=size, color='#FFFFFF', bold=True, font=self.F['head'], line=120),
                           Cell(text, bfid=d.bf(t=ln, b=ln, r=ln), va='CENTER', size=size, color=C['text'], line=140, margin=(2.4, 2.0, 1.0, 1.0))]],
+                        heights=[8], grid=False)
+        elif style == 'rule':
+            ln = self._ln(0.2, C['ink'])
+            t = d.table([lw, self.W - lw],
+                        [[Cell(label, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=ln), align='LEFT', va='CENTER', size=size, color=C['accent'], bold=True, font=self.F['head'], line=120,
+                               margin=(0.6, 0.6, 1.0, 1.0)),
+                          Cell(text, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=ln), va='CENTER', size=size, color=C['text'], line=142, margin=(1.0, 0.6, 1.0, 1.0))]],
                         heights=[8], grid=False)
         elif style == 'bar':
             t = d.table([self.W], [[Cell(f'{{b:{C["accent"][1:]}:{label}}}  {text}', bfid=d.bf(l=('SOLID', 1.0, C['accent'])), va='CENTER', size=size,
@@ -406,7 +550,7 @@ class Book:
         shades = self.T['flow_shades'][:n] if len(self.T['flow_shades']) >= n else [C['accent']] * n
         r0, r1 = [], []
         for i, (h, body) in enumerate(steps):
-            hp = d.p(h, pp=d.pp(align='CENTER', line=100), size=size + 0.4, bold=True, color='#FFFFFF')
+            hp = d.p(h, pp=d.pp(align='CENTER', line=100), size=size + 0.4, bold=True, font=self.F['head'], color='#FFFFFF')
             pts = S.g_home(ws[i], 5.8, 2.2) if self.T['flow_head'] == 'arrow' else S.g_round(ws[i] - 0.8, 5.8, (2, 2, 0, 0))
             r0.append(Cell([d.p_obj(self.G.poly(pts, text=hp, fill=shades[i], line=S.NOLINE, margin=(0.3, 2.2 if self.T['flow_head'] == 'arrow' else 0.3, 0, 0)),
                                     pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)))
@@ -428,12 +572,12 @@ class Book:
             cols.append(cw)
             ln = self._ln(0.3, C['accent2'])
             if self.T['table'] == 'open':
-                r0.append(Cell(h, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=self._ln(0.2)), align='LEFT', va='CENTER', size=size + 0.6, bold=True, color=C['ink'],
+                r0.append(Cell(h, bfid=d.bf(t=('SOLID', 0.6, C['ink']), b=self._ln(0.2)), align='LEFT', va='CENTER', size=size + 0.6, bold=True, font=self.F['head'], color=C['ink'],
                                line=120, margin=(0.6, 0.6, 0.6, 0.6)))
                 r1.append(Cell(self._b(body), va='TOP', size=size, color=C['text'], line=self.T['line']['table'], margin=(0.6, 0.6, 1.0, 1.0)))
                 continue
             r0.append(Cell(h, bfid=d.bf(fill=C['head_fill'] if self.T['table'] != 'band' else C['accent'], t=('SOLID', 0.6, C['accent']), l=ln, r=ln, b=ln),
-                           align='CENTER', va='CENTER', size=size + 0.6, bold=True, color=C['ink'] if self.T['table'] != 'band' else '#FFFFFF', line=120))
+                           align='CENTER', va='CENTER', size=size + 0.6, bold=True, font=self.F['head'], color=C['ink'] if self.T['table'] != 'band' else '#FFFFFF', line=120))
             r1.append(Cell(body, bfid=d.bf(l=ln, r=ln, b=ln), va='TOP', size=size, color=C['text'], line=self.T['line']['table'], margin=(2.0, 1.8, 1.0, 1.0)))
         cols[-1] = round(self.W - sum(cols[:-1]), 2)
         self._obj(d.table(cols, [r0, r1], heights=[6.2, body_h], grid=False), prev=0.8, nxt=0.8)
@@ -449,7 +593,7 @@ class Book:
         if self._n_added == 0 and not self._has_cover:      # 문서 맨 앞의 차례: 표지처럼 다루어 그다음 쪽부터 쪽 번호를 센다
             self._has_cover = self._need_ctrl = True
         self._num_after_toc = self._need_ctrl
-        tp = self._fixed(lambda: d.p(title, pp=d.pp(align='CENTER', line=130, nxt=5.0), size=self.Z['chapter'] + 1, bold=True, color=C['ink'],
+        tp = self._fixed(lambda: d.p(title, pp=d.pp(align='CENTER', line=130, nxt=5.0), size=self.Z['chapter'] + 1, bold=True, font=self.F['head'], color=C['ink'],
                                      page_break=self._n_added > 0))
         d.add(tp)
         self._n_added += 1
@@ -503,7 +647,7 @@ class Book:
             last = i == n - 1
             hl = self._ln(0.12)
             out.append([Cell(k, bfid=d.bf(t=self._ln(0.3, C['ink']) if i == 0 else hl, b=self._ln(0.3, C['ink']) if last else hl, r=self._ln(0.3, C['ink'])),
-                             align='RIGHT', va='CENTER', size=size, bold=True, color=C['ink'], line=100, margin=(1.0, 2.0, 0.8, 0.8)),
+                             align='RIGHT', va='CENTER', size=size, bold=True, font=self.F['head'], color=C['ink'], line=100, margin=(1.0, 2.0, 0.8, 0.8)),
                         Cell(ps, bfid=d.bf(t=self._ln(0.3, C['ink']) if i == 0 else hl, b=self._ln(0.3, C['ink']) if last else hl),
                              va='CENTER', margin=(1.2, 1.2, 0.9, 0.7))])
         # 행 높이는 내용 높이와 똑같이 준다(막대 줄 높이 x 줄 수 + 칸 여백). 내용보다 작게 주면 한글과 렌더러가 표 높이를 서로 다르게 잡는다.
@@ -543,7 +687,7 @@ class Book:
         has_body = any((c[1] if not isinstance(c, str) else '') for c in children)
         for i, c in enumerate(children):
             name, body = (c, '') if isinstance(c, str) else c
-            rD.append(Cell(name, cs=2, bfid=d.bf(fill=C['head_fill'], t=box, l=ln, r=ln, b=ln), align='CENTER', va='CENTER', size=size + 0.3, bold=True,
+            rD.append(Cell(name, cs=2, bfid=d.bf(fill=C['head_fill'], t=box, l=ln, r=ln, b=ln), align='CENTER', va='CENTER', size=size + 0.3, bold=True, font=self.F['head'],
                            color=C['ink'], line=122, word=True))
             rE.append(Cell(body, cs=2, bfid=d.bf(l=ln, r=ln, b=ln), va='CENTER', size=size, color=C['text'], line=self.T['line']['table'],
                            margin=(1.6, 1.4, 1.2, 1.2), bullet=self.pp_cell_bul))
@@ -587,8 +731,11 @@ class Book:
             self.D.body = body[:self._toc['at']] + self._toc_xml(out_path) + body[self._toc['at']:]
         self.D.save(out_path, self._first())
         self.D.body = body
+        if self.slots:      # 그림 자리 목록: 외부 도구로 만든 그림을 이 이름으로 images 폴더에 넣고 다시 지으면 그 그림이 들어간다
+            json.dump({'image_dir': os.path.abspath(self.image_dir), 'style': self.T.get('image_style', ''), 'palette': self.P, 'slots': self.slots},
+                      open(out_path + '.images.json', 'w', encoding='utf8'), ensure_ascii=False, indent=1)
         json.dump({'heads': self.heads, 'toc': bool(self._toc), 'cover': self._has_cover, 'num_after_toc': self._num_after_toc,
-                   'footnote_pages': self._fn_pages, 'captions': self._cap_pages},
+                   'footnote_pages': self._fn_pages, 'captions': self._cap_pages, 'flex': self._flex},
                   open(out_path + '.heads.json', 'w', encoding='utf8'), ensure_ascii=False)
         json.dump(self.marks, open(out_path + '.marks.json', 'w', encoding='utf8'), ensure_ascii=False)      # 쪽 표지: 자동 쪽 채움용
         return out_path

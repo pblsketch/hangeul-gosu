@@ -30,10 +30,23 @@ def mm(v):
 
 LANGS = ['hangul', 'latin', 'hanja', 'japanese', 'other', 'symbol', 'user']
 FONT = {'돋움': 0, '바탕': 1, '고딕': 2, '헤드': 3}
+# 글꼴이 없는 컴퓨터에서 대신 쓸 글꼴. 여기 없는 글꼴은 '맑은 고딕'으로 바꿔 보인다.
+FONT_FALLBACK = {'휴먼명조': '함초롬바탕', '한컴바탕': '함초롬바탕', 'HY신명조': '함초롬바탕', 'HY견명조': '함초롬바탕', '바탕': '함초롬바탕',
+                 '나눔명조': '함초롬바탕', 'KoPub바탕체 Light': '함초롬바탕', 'KoPub바탕체 Medium': '함초롬바탕', '궁서': '함초롬바탕',
+                 'HY견고딕': 'HY헤드라인M', '휴먼엑스포': 'HY헤드라인M', 'HY울릉도M': 'HY헤드라인M', 'HY울릉도B': 'HY헤드라인M',
+                 '한컴 말랑말랑 Bold': 'HY헤드라인M', '휴먼둥근헤드라인': 'HY헤드라인M', '한컴 윤고딕 250': 'HY헤드라인M', '한컴 윤고딕 240': '맑은 고딕',
+                 '한컴 윤고딕 230': '맑은 고딕', '한컴산뜻돋움': '함초롬돋움', '한컴 고딕': '맑은 고딕', '한컴 말랑말랑 Regular': '맑은 고딕',
+                 '휴먼고딕': '맑은 고딕', 'HY중고딕': '맑은 고딕', 'HY그래픽': '맑은 고딕', '나눔고딕': '맑은 고딕', '돋움': '함초롬돋움', '굴림': '함초롬돋움'}
 
 BADGE = {}       # 색 이름표 «이름»의 바탕색, ‹이름›의 글자색. register_badges()로 문서마다 정한다
 LIGHT = {}       # 옅은 이름표 ‹이름›의 바탕색
 BADGE_DEFAULT = ['#103058', '#E8EDF5']      # 등록하지 않은 이름표의 색(짙은 색, 옅은 색)
+# 굵게 쓸 때 바꿔 쓰는 짝 글꼴, 그리고 이미 굵어서 '굵게'를 더하지 않는 글꼴
+BOLD_SIBLING = {'한컴 윤고딕 230': '한컴 윤고딕 250', '한컴 윤고딕 240': '한컴 윤고딕 250', '한컴 말랑말랑 Regular': '한컴 말랑말랑 Bold', '한컴 윤체 L': '한컴 윤체 B',
+                '한컴 백제 M': '한컴 백제 B', '한컴 소망 M': '한컴 소망 B', '한컴 솔잎 M': '한컴 솔잎 B', 'HY울릉도M': 'HY울릉도B', 'HY강M': 'HY강B', 'HY중고딕': 'HY견고딕',
+                'HY신명조': 'HY견명조', '휴먼명조': 'HY견명조'}
+FONT_HEAVY = {'한컴 윤고딕 250', '한컴 말랑말랑 Bold', '한컴 윤체 B', '한컴 백제 B', '한컴 소망 B', '한컴 솔잎 B', 'HY울릉도B', 'HY강B', 'HY견고딕', 'HY견명조',
+              'HY헤드라인M', '휴먼둥근헤드라인', '휴먼엑스포', 'HY목각파임B', 'HY산B', 'HY태백B', 'HY백송B', 'HY궁서B', '양재튼튼체B', '양재참숯체B', '경기천년제목 Bold'}
 ICONS = {}       # 줄 안 그림 표지: 이름 → 그림 파일. register_icons()로 문서마다 등록한다
 ICON_SCALE = {}  # 그림 표지의 높이 배율(글자 높이 기준, 기본 0.98)
 
@@ -71,10 +84,21 @@ class Doc:
             import json as _j
             self.tight = dict(_j.load(open(os.environ['HWPX_TIGHT'], encoding='utf8')))
         self.base_font = base_font
+        self.fonts = {}      # 서식 파일에 없는 글꼴: 이름 → (번호, 대체 글꼴)
         self.base_size = base_size
         self.tab_xml, self.tab_ids = [], {}
         self.next_tab = max(int(x) for x in re.findall(r'<hh:tabPr id="(\d+)"', self.header)) + 1
         self.bf_none = self.bf()
+
+    # ------------------------------------------------------------------ 글꼴
+    def font_id(self, face, fallback=None):
+        """글꼴 이름으로 글꼴을 쓴다. 서식 파일에 없는 글꼴은 여기서 등록한다.
+        fallback: 그 글꼴이 없는 컴퓨터에서 대신 쓸 글꼴(대체 글꼴). 정하지 않으면 FONT_FALLBACK 표나 '맑은 고딕'을 쓴다."""
+        if face in self.fonts:
+            return self.fonts[face][0]
+        fid = 4 + len(self.fonts)
+        self.fonts[face] = (fid, fallback or FONT_FALLBACK.get(face, '맑은 고딕'))
+        return fid
 
     # ------------------------------------------------------------------ 서식
     def cp(self, size=None, color='#222222', bold=False, shade=None, font=None, ratio=100, spacing=0, border=None):
@@ -83,6 +107,10 @@ class Doc:
         font = self.base_font if font is None else font
         if font == '헤드':          # 제목용: 맑은 고딕 굵게
             font, bold = '고딕', True
+        if bold and font in BOLD_SIBLING:      # 굵은 글은 같은 집안의 굵은 글꼴로(덧칠한 굵기보다 획이 고르다)
+            font = BOLD_SIBLING[font]
+        if bold and font in FONT_HEAVY:        # 이미 굵게 만든 글꼴에는 굵기를 덧칠하지 않는다
+            bold = False
         spacing = max(spacing + getattr(self, 'base_spacing', 0), -15)   # 문서 전체 자간(살짝 좁게)
         ratio = int(round(ratio * getattr(self, 'rscale', 1.0) * getattr(self, 'rstress', 1.0)))            # 쪽별 장평(좁은 쪽은 글자 크기 대신 장평으로 맞춘다)
         key = (size, color, bold, shade, font, ratio, spacing, border)
@@ -90,7 +118,7 @@ class Doc:
             return self.cp_ids[key]
         i = self.next_cp
         self.next_cp += 1
-        fid = FONT[font]
+        fid = FONT[font] if font in FONT else self.font_id(font)
         f = ' '.join(f'{l}="{fid}"' for l in LANGS)
         r = ' '.join(f'{l}="{ratio}"' for l in LANGS)
         sp = ' '.join(f'{l}="{spacing}"' for l in LANGS)
@@ -168,23 +196,40 @@ class Doc:
         self.pp_ids[key] = i
         return i
 
-    def bf(self, fill=None, l=None, r=None, t=None, b=None, all=None):
-        """테두리: (종류, 굵기mm, 색) 튜플. 종류 SOLID/DASH/DOT/DOUBLE_SLIM/NONE."""
+    def img_item(self, path):
+        """그림 파일을 문서에 싣고 그 이름(image1, image2, …)을 돌려준다. 같은 파일은 한 번만 싣는다."""
+        found = [it for it, pth, _ in self.images if pth == path]
+        if found:
+            return found[0]
+        item = f'image{len(self.images) + 1}'
+        self.images.append((item, path, os.path.splitext(path)[1].lower().lstrip('.')))
+        return item
+
+    def bf(self, fill=None, l=None, r=None, t=None, b=None, all=None, img=None, img_mode='TOTAL', grad=None):
+        """테두리: (종류, 굵기mm, 색) 튜플. 종류 SOLID/DASH/DOT/DOUBLE_SLIM/NONE.
+        fill: 바탕색. img: 바탕 그림 파일(칸 크기에 맞춰 늘인다. img_mode='TILE'이면 바둑판). grad: (색1, 색2, 각도) 그러데이션."""
         if all is not None:
             l = r = t = b = all
 
         def norm(x):
             return x if x else ('NONE', 0.1, '#000000')
         sides = tuple(norm(x) for x in (l, r, t, b))
-        key = (fill, sides)
+        key = (fill, sides) if not (img or grad) else (fill, sides, img, img_mode, grad)
         if key in self.bf_ids:
             return self.bf_ids[key]
         i = self.next_bf
         self.next_bf += 1
         names = ['leftBorder', 'rightBorder', 'topBorder', 'bottomBorder']
         bx = ''.join(f'<hh:{n} type="{s[0]}" width="{s[1]} mm" color="{s[2]}"/>' for n, s in zip(names, sides))
-        fx = (f'<hc:fillBrush><hc:winBrush faceColor="{fill}" hatchColor="#999999" alpha="0"/></hc:fillBrush>'
-              if fill else '')
+        if img:
+            fx = (f'<hc:fillBrush><hc:imgBrush mode="{img_mode}"><hc:img binaryItemIDRef="{self.img_item(img)}" bright="0" contrast="0" '
+                  f'effect="REAL_PIC" alpha="0"/></hc:imgBrush></hc:fillBrush>')
+        elif grad:
+            fx = (f'<hc:fillBrush><hc:gradation type="LINEAR" angle="{grad[2] if len(grad) > 2 else 0}" centerX="0" centerY="0" step="255" colorNum="2" '
+                  f'stepCenter="50" alpha="0"><hc:color value="{grad[0]}"/><hc:color value="{grad[1]}"/></hc:gradation></hc:fillBrush>')
+        else:
+            fx = (f'<hc:fillBrush><hc:winBrush faceColor="{fill}" hatchColor="#999999" alpha="0"/></hc:fillBrush>'
+                  if fill else '')
         x = (f'<hh:borderFill id="{i}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">'
              f'<hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>'
              f'{bx}<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>{fx}</hh:borderFill>')
@@ -506,7 +551,16 @@ class Doc:
                 f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>사각형입니다.</hp:shapeComment></hp:rect>')
 
     # ------------------------------------------------------------------ 그림
-    def pic(self, path, w_mm, h_mm=None, treat_as_char=True):
+    @staticmethod
+    def float_pos(float_):
+        """떠 있는 개체의 자리 XML. float_ = {'x': mm, 'y': mm, 'rel': 'PAPER'|'PAGE'|'PARA', 'wrap': 'BEHIND_TEXT'|'IN_FRONT_OF_TEXT'|'TOP_AND_BOTTOM'}"""
+        rel = float_.get('rel', 'PAPER')
+        hrel = 'PARA' if rel == 'PARA' else rel
+        return (f'<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="{rel}" horzRelTo="{hrel}" '
+                f'vertAlign="TOP" horzAlign="LEFT" vertOffset="{mm(float_.get("y", 0))}" horzOffset="{mm(float_.get("x", 0))}"/>')
+
+    def pic(self, path, w_mm, h_mm=None, treat_as_char=True, float_=None, alt='그림입니다.'):
+        """그림. float_를 주면 글자처럼 취급하지 않고 그 자리에 띄운다(표지 바탕, 쪽 장식): {'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}"""
         if os.path.exists(path):
             im = Image.open(path)
             pw, ph = im.size
@@ -515,17 +569,15 @@ class Doc:
             pw, ph = int(w_mm * 16), int(h_mm * 16)
         if h_mm is None:
             h_mm = w_mm * ph / pw
-        ext = os.path.splitext(path)[1].lower().lstrip('.')
-        found = [it for it, pth, _ in self.images if pth == path]
-        if found:
-            item = found[0]
-        else:
-            item = f'image{len(self.images) + 1}'
-            self.images.append((item, path, ext))
+        item = self.img_item(path)
         W, H = mm(w_mm), mm(h_mm)
+        wrap = float_.get('wrap', 'BEHIND_TEXT') if float_ else 'TOP_AND_BOTTOM'
+        pos = self.float_pos(float_) if float_ else (
+            f'<hp:pos treatAsChar="{1 if treat_as_char else 0}" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
+            f'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>')
         dw, dh = pw * 75, ph * 75
         oid = self._next_oid()
-        return (f'<hp:pic id="{oid}" zOrder="{oid}" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" '
+        return (f'<hp:pic id="{oid}" zOrder="{oid}" numberingType="PICTURE" textWrap="{wrap}" textFlow="BOTH_SIDES" '
                 f'lock="0" dropcapstyle="None" href="" groupLevel="0" instid="{oid + 500000}" reverse="0">'
                 f'<hp:offset x="0" y="0"/><hp:orgSz width="{W}" height="{H}"/><hp:curSz width="{W}" height="{H}"/>'
                 f'<hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="{W // 2}" centerY="{H // 2}" rotateimage="1"/>'
@@ -536,9 +588,8 @@ class Doc:
                 f'<hp:imgClip left="0" right="{dw}" top="0" bottom="{dh}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/>'
                 f'<hp:imgDim dimwidth="{dw}" dimheight="{dh}"/><hp:effects/>'
                 f'<hp:sz width="{W}" widthRelTo="ABSOLUTE" height="{H}" heightRelTo="ABSOLUTE" protect="0"/>'
-                f'<hp:pos treatAsChar="{1 if treat_as_char else 0}" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
-                f'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
-                f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>그림입니다.</hp:shapeComment></hp:pic>')
+                f'{pos}'
+                f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>{escape(alt)}</hp:shapeComment></hp:pic>')
 
     # ------------------------------------------------------------------ 표
     GRID = ('SOLID', 0.15, '#000000')
@@ -749,7 +800,7 @@ class Doc:
                         t2, r2 = self.phrase_wrap(x[3], inner_w, cell.size or self.base_size, rmin, squeeze=cell.squeeze)
                         if r2 == rmin:
                             x[0], x[1] = t2, r2
-            out = [self.p(x[0], pp=x[2], size=cell.size, color=cell.color, bold=cell.bold, font=cell.font, spacing=cell.spacing, ratio=x[1]) for x in plan_]
+            out = [self.p(x[0], pp=x[2], size=cell.size, color=cell.color, bold=cell.bold, font=cell.font if cell.font is not None else getattr(self, 'cell_font', None), spacing=cell.spacing, ratio=x[1]) for x in plan_]
             return ''.join(out)
         if isinstance(c, list):  # 이미 만든 문단 XML 목록
             return ''.join(c)
@@ -779,6 +830,13 @@ class Doc:
             h = h[:i] + ''.join(items) + h[i:]
             n = len(re.findall(f'<hh:{cnt_tag} id=', h))
             h = re.sub(f'<hh:{tag} itemCnt="\\d+"', f'<hh:{tag} itemCnt="{n}"', h, count=1)
+        if self.fonts:      # 더한 글꼴을 언어별 글꼴 목록 일곱 곳에 모두 넣는다
+            fx = ''.join(f'<hh:font id="{fid}" face="{escape(face)}" type="TTF" isEmbedded="0">'
+                         f'<hh:substFont face="{escape(fb)}" type="TTF" isEmbedded="0" binaryItemIDRef=""/></hh:font>'
+                         for face, (fid, fb) in sorted(self.fonts.items(), key=lambda kv: kv[1][0]))
+            h = re.sub(r'<hh:fontface lang="(\w+)" fontCnt="\d+">',
+                       lambda m: f'<hh:fontface lang="{m.group(1)}" fontCnt="{4 + len(self.fonts)}">', h)
+            h = h.replace('</hh:fontface>', fx + '</hh:fontface>')
         append('tabProperties', self.tab_xml, 'tabPr')
         append('charProperties', self.cp_xml, 'charPr')
         append('paraProperties', self.pp_xml, 'paraPr')

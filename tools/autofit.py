@@ -4,7 +4,7 @@
 문서를 짓는 스크립트를 되풀이해 돌리면서, 쪽마다 줄 간격 배율(ls)과 글자 크기 배율(fs)을 조금씩 바꿔 쪽을 채우고,
 한두 글자만 넘어간 꼬리 줄이 생긴 문단의 자간을 좁힌다. 렌더러(tools/render.py, rhwp)가 있어야 한다.
 
-    python3 tools/autofit.py build.py out/plan.hwpx [--iters 12] [--bottom 5.0,3.0,2.0] [--tails] [--no-fit]
+    python3 tools/autofit.py build.py out/plan.hwpx [--iters 12] [--bottom 2.6,1.2,0.6] [--tails] [--no-fit]
 
 조건
 - build.py는 `python3 build.py <출력 경로>`로 문서를 짓고, gosu.Book을 쓰며, 쪽마다 b.page(n)을 부른다(쪽 구성을 미리 정한 문서).
@@ -25,13 +25,15 @@ import svgtext, pagetext
 
 ap = argparse.ArgumentParser()
 ap.add_argument('script'); ap.add_argument('out')
-ap.add_argument('--iters', type=int, default=12)
-ap.add_argument('--bottom', default='5.0,3.0,2.0', help='쪽 아래 남길 여백(mm): 가장 많이, 가장 적게, 넓힌 판에서 가장 적게')
+ap.add_argument('--iters', type=int, default=16)
+ap.add_argument('--bottom', default='2.6,1.2,0.6', help='쪽 아래 남길 여백(mm): 가장 많이, 가장 적게, 넓힌 판에서 가장 적게')
 ap.add_argument('--stress', type=float, default=1.02)
 ap.add_argument('--tails', action='store_true', help='꼬리 줄 정리도 한다')
 ap.add_argument('--no-fit', action='store_true', help='쪽 채움은 건너뛴다')
 ap.add_argument('--ls', default='0.84,1.24', help='줄 간격 배율 범위')
 ap.add_argument('--fs', default='0.94,1.04', help='글자 크기 배율 범위')
+ap.add_argument('--flex-from', type=float, default=1.08, help='줄 간격 배율이 여기까지 오면, 남는 높이는 제목 위와 b.flex() 자리의 간격으로 채운다')
+ap.add_argument('--flex-max', type=float, default=14.0, help='늘림 간격의 한계(mm, 무게 1당)')
 A = ap.parse_args()
 OUT = os.path.abspath(A.out)
 FIT, TIGHT = OUT + '.fit.json', OUT + '.tight.json'
@@ -88,7 +90,8 @@ def view(page, is_note):
 def fit():
     M_LOW, M_HIGH, M_S = [float(x) for x in A.bottom.split(',')]
     st = load(FIT, {'ls': {}, 'fs': {}})
-    cap, low_of, good = {}, {}, {}
+    st.setdefault('fx', {})
+    cap, low_of, good, fcap, fgood = {}, {}, {}, {}, {}
     for it in range(A.iters):
         json.dump(st, open(FIT, 'w', encoding='utf8'))
         on, dn = build(1.0); os_, ds = build(A.stress, 's')
@@ -98,6 +101,7 @@ def fit():
         (pn, full), (ps, _) = pages(on, dn), pages(os_, ds)
         info = load(on + '.heads.json', {})
         notes = set(str(x) for x in info.get('footnote_pages', []))
+        flexw = info.get('flex', {})
         sn, ss = starts(pn, marks, toc_end(pn, info) + 1), starts(ps, load(os_ + '.marks.json', marks), toc_end(ps, info) + 1)
         keys = sorted(marks, key=int); res, done = [], True
         for i, n in enumerate(keys):
@@ -116,7 +120,24 @@ def fit():
             TGT = (LOW + HIGH) / 2 + 0.3
             low_of[n] = (x, LOW)
             cl, cf = st['ls'].get(n, 1.0), st['fs'].get(n, 1.0)
-            if over_n or over_s or x > HIGH or xs > SMAX:
+            fxn, wt = float(st['fx'].get(n, 0.0)), float(flexw.get(n, 0.0))
+            if (over_n or over_s or x > HIGH or xs > SMAX) and fxn > 0.05:      # 늘림 간격을 준 쪽이 넘치면 그 간격부터 줄인다
+                fcap[n] = min(fcap.get(n, 99.0), fxn)      # 이 값에서는 넘친다
+                lo_ = fgood.get(n, 0.0)
+                st['fx'][n] = round((lo_ + fcap[n]) / 2, 2) if fcap[n] - lo_ > 0.3 else round(lo_, 2)
+                done = False
+                res.append(f'{n}쪽 {"넘침 " if (over_n or over_s) else ""}{x}/{xs} 늘림↓ {st["fx"][n]}')
+            elif x < LOW and wt > 0 and cl >= A.flex_from - 1e-4 and fxn < A.flex_max - 0.01:      # 줄 간격은 그만 넓히고 남는 높이를 간격에 나눈다
+                fgood[n] = max(fgood.get(n, 0.0), fxn)      # 이 값까지는 넘치지 않는다
+                new = min(A.flex_max, fxn + (TGT - x) / wt * 0.94)
+                if n in fcap:      # 넘쳤던 값과의 사이를 반으로 좁혀 간다. 더 좁힐 수 없으면 여기서 멈춘다
+                    new = min(new, (fgood[n] + fcap[n]) / 2) if fcap[n] - fgood[n] > 0.3 else fxn
+                if new > fxn + 0.05:
+                    st['fx'][n] = round(new, 2); done = False
+                    res.append(f'{n}쪽 {x}/{xs} 늘림 {st["fx"][n]}')
+                else:
+                    res.append(f'{n}쪽 {x}/{xs}')
+            elif over_n or over_s or x > HIGH or xs > SMAX:
                 cap[n] = min(cap.get(n, 9), cl)
                 step = 0.965 if over_n else (0.98 if over_s else 0.99)
                 if cl > LS_MIN + 1e-4:
@@ -134,7 +155,8 @@ def fit():
                     new = round((cl + cap[n]) / 2, 4) if cap[n] - cl > 0.004 else cl
                 else:
                     need = (TGT - x) / max(x, 1)
-                    new = round(min(LS_MAX, cl * (1 + min(max(need * 0.7, 0.004), 0.05))), 4)
+                    lim = min(LS_MAX, A.flex_from) if wt > 0 else LS_MAX      # 늘림 자리가 있는 쪽은 줄 간격을 flex-from까지만 넓힌다
+                    new = round(min(lim, cl * (1 + min(max(need * 0.7, 0.004), 0.05))), 4)
                 if new > cl + 0.0004:
                     st['ls'][n] = new; done = False
                 res.append(f'{n}쪽 {x}/{xs}')
@@ -145,7 +167,7 @@ def fit():
         if done:
             break
     for n in sorted(st['ls'], key=int):      # 배율 한계까지 가고도 모자라거나 넘치는 쪽을 알린다
-        if n in low_of and st['ls'][n] >= LS_MAX - 1e-4 and low_of[n][0] < low_of[n][1]:
+        if n in low_of and st['ls'][n] >= LS_MAX - 1e-4 and low_of[n][0] < low_of[n][1] - 0.05:
             print(f'  {n}쪽: 줄 간격을 한계({LS_MAX})까지 넓혀도 {low_of[n][0]}mm입니다(채울 높이 {low_of[n][1]}mm부터). 내용을 더하거나 표 높이·간격으로 채워야 합니다.')
         if n in sn and st['ls'][n] <= LS_MIN + 1e-4 and st['fs'].get(n, 1.0) <= FS_MIN + 1e-4:
             print(f'  {n}쪽: 배율을 한계까지 줄였습니다. 내용을 줄이거나 쪽 구성을 바꿔야 합니다.')

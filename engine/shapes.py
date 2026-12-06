@@ -109,7 +109,10 @@ class Shapes:
         self._inst += 1
         return self._inst
 
-    def _fill(self, fill, grad, hatch):
+    def _fill(self, fill, grad, hatch, img=None):
+        if img:      # 그림으로 채운 도형(그림을 도형 크기에 맞춰 늘인다)
+            return (f'<hc:fillBrush><hc:imgBrush mode="TOTAL"><hc:img binaryItemIDRef="{self.D.img_item(img)}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/>'
+                    f'</hc:imgBrush></hc:fillBrush>')
         if grad:
             typ = grad[3] if len(grad) > 3 else 'LINEAR'
             cx = 50 if typ != 'LINEAR' else 0
@@ -123,8 +126,10 @@ class Shapes:
 
     def el(self, kind, w, h, text=None, fill='#FFFFFF', grad=None, hatch=None, line=('SOLID', 0.12, '#000000'), round_=0, pts=None,
            margin=(0.5, 0.5, 0.3, 0.3), valign='CENTER', shadow=None, at=None, level=0, head='NORMAL', tail='NORMAL', hsz='SMALL_SMALL',
-           closed=True, p1=None, p2=None, extra=''):
-        """kind: rect | ellipse | polygon | line. at=(x, y)이면 묶음의 자식(자리만 갖고 크기·위치 요소는 없다)."""
+           closed=True, p1=None, p2=None, extra='', img=None, float_=None):
+        """kind: rect | ellipse | polygon | line. at=(x, y)이면 묶음의 자식(자리만 갖고 크기·위치 요소는 없다).
+        img: 도형을 그림으로 채운다. shadow=(종류, 색, 거리): 종류 PARELLEL_RIGHTBOTTOM 등.
+        float_: 글자처럼 취급하지 않고 띄운다 {'x': mm, 'y': mm, 'rel': 'PAPER'|'PAGE'|'PARA', 'wrap': 'BEHIND_TEXT'}."""
         D = self.D
         W_, H_ = max(mm(w), 1), max(mm(h), 1)
         child = at is not None
@@ -134,13 +139,14 @@ class Shapes:
         st, lw, lc = line
         pairs = '<hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>' * (lvl + 1)
         idpart = (f'id="0" zOrder="0" numberingType="NONE"' if child else f'id="{oid}" zOrder="{oid}" numberingType="PICTURE"')
-        common = (f'{idpart} textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="{lvl}" instid="{self._iid()}"')
+        wrap = float_.get('wrap', 'BEHIND_TEXT') if (float_ and not child) else 'TOP_AND_BOTTOM'
+        common = (f'{idpart} textWrap="{wrap}" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="{lvl}" instid="{self._iid()}"')
         head_xml = (f'<hp:offset x="{ox}" y="{oy}"/><hp:orgSz width="{W_}" height="{H_}"/><hp:curSz width="{W_}" height="{H_}"/><hp:flip horizontal="0" vertical="0"/>'
                     f'<hp:rotationInfo angle="0" centerX="{W_ // 2}" centerY="{H_ // 2}" rotateimage="1"/>'
                     f'<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="{ox}" e4="0" e5="1" e6="{oy}"/>{pairs}</hp:renderingInfo>')
         ls = (f'<hp:lineShape color="{lc}" width="{mm(lw)}" style="{st}" endCap="FLAT" headStyle="{head}" tailStyle="{tail}" headfill="1" tailfill="1" '
               f'headSz="{hsz}" tailSz="{hsz}" outlineStyle="NORMAL" alpha="0"/>')
-        fx = '' if kind == 'line' else self._fill(fill, grad, hatch)
+        fx = '' if kind == 'line' else self._fill(fill, grad, hatch, img)
         sh = (f'<hp:shadow type="{shadow[0]}" color="{shadow[1]}" offsetX="{shadow[2]}" offsetY="{shadow[2]}" alpha="0"/>' if shadow
               else '<hp:shadow type="NONE" color="#B2B2B2" offsetX="0" offsetY="0" alpha="0"/>')
         dt = ''
@@ -172,9 +178,10 @@ class Shapes:
             raise ValueError(kind)
         tailx = ''
         if not child:
-            tailx = (f'<hp:sz width="{W_}" widthRelTo="ABSOLUTE" height="{H_}" heightRelTo="ABSOLUTE" protect="0"/>'
-                     f'<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="0" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" '
-                     f'vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
+            pos = D.float_pos(float_) if float_ else (
+                f'<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="0" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" '
+                f'vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>')
+            tailx = (f'<hp:sz width="{W_}" widthRelTo="ABSOLUTE" height="{H_}" heightRelTo="ABSOLUTE" protect="0"/>{pos}'
                      f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>{cm}</hp:shapeComment>')
         return f'<hp:{tag} {common}{attr}>{head_xml}{ls}{fx}{sh}{dt}{geo}{extra}{tailx}</hp:{tag}>'
 

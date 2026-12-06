@@ -31,13 +31,26 @@ files = [os.path.join(tmp, f'sample_{p}.hwpx') for p in ('formal', 'refined', 'c
 check('프리셋 견본 3종', rc == 0 and all(os.path.exists(f) for f in files), o[-300:])
 for name, script, out in (('쪽 구성 견본', 'make_paged.py', 'paged.hwpx'), ('보고서 견본(차례·그래프·조직도·각주)', 'make_report.py', 'report.hwpx'),
                           ('가정통신문 견본', 'make_letter.py', 'letter.hwpx'), ('기능 시험 문서(각주·겹선·캡션·제목 줄 반복)', 'make_feature_test.py', 'feature.hwpx'),
+                          ('행사 안내 견본(표지·제호·삽화·연표·회신서)', 'make_guide.py', 'guide.hwpx'),
                           ('양식 견본', 'make_form.py', 'form.hwpx'), ('높이 맞춤용 문서', 'make_calibration.py', 'calib.hwpx'),
                           ('이음새 맞춤용 문서', 'make_junctions.py', 'junc.hwpx')):
     o, rc = run(S(script), os.path.join(tmp, out))
     check(name, rc == 0 and os.path.exists(os.path.join(tmp, out)), o[-300:])
     files.append(os.path.join(tmp, out))
 
+parts = []
+for preset in ('formal', 'refined', 'casual'):
+    out = os.path.join(tmp, f'parts_{preset}.hwpx')
+    o, rc = run(S('make_parts.py'), preset, out)
+    check(f'부품 견본 {preset}', rc == 0 and os.path.exists(out), o[-300:])
+    parts.append(out)
+
 print('2. 지은 문서가 점검을 통과하는가')
+for f in parts + [os.path.join(tmp, 'guide.hwpx'), os.path.join(tmp, 'letter.hwpx'), os.path.join(tmp, 'report.hwpx')]:
+    b = os.path.basename(f)
+    o, rc = run(T('check_design.py'), f); check(f'디자인(그림 비율·해상도·칸 바탕) {b}', rc == 0 and last_num(o, '고칠 것') == 0, o[-300:])
+o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'guide.hwpx')); check('구조 guide.hwpx', o.endswith('OK'), o[-200:])
+o, rc = run(T('check_print.py'), os.path.join(tmp, 'guide.hwpx')); check('대비 guide.hwpx(그림 바탕 위 글 포함)', last_num(o, '대비 고칠 것') == 0, o[-300:])
 for f in files[:6]:
     b = os.path.basename(f)
     o, rc = run(T('lint_hwpx.py'), f); check(f'구조 {b}', o.endswith('OK'), o[-200:])
@@ -58,6 +71,20 @@ open(p, 'w', encoding='utf8').write('담당 010-1234-5678\n3학년 2반 5번 김
 o, rc = run(T('check_privacy.py'), p)
 check('개인정보: 반드시 지움 1, 살펴봄 2', (last_num(o, '반드시 지움'), last_num(o, '살펴봄')) == (1, 2) and rc == 1, o.split('\n')[-1])
 
+print('3-2. 그림 자리(외부 그림 연결)')
+gd = os.path.join(tmp, 'guide.hwpx')
+o, rc = run(T('images.py'), 'list', gd); check('그림 자리 목록: 빈 자리 4개', '빈 자리 4개' in o, o[:200])
+imgdir = os.path.join(tmp, 'ext_images'); os.makedirs(imgdir, exist_ok=True)
+from PIL import Image as _I
+src = os.path.join(tmp, 'gen.png'); _I.new('RGB', (900, 1200), '#DDE8E1').save(src)
+gd2 = os.path.join(tmp, 'guide2.hwpx')
+o, rc = run(S('make_guide.py'), gd2, env={'GOSU_IMAGES': imgdir})
+o, rc = run(T('images.py'), 'place', gd2, 'festival-day', src)
+o, rc = run(S('make_guide.py'), gd2, env={'GOSU_IMAGES': imgdir})
+o, rc = run(T('images.py'), 'list', gd2); check('받은 그림을 자리에 넣고 다시 지으면 빈 자리 3개', '빈 자리 3개' in o, o[:200])
+o, rc = run(T('images.py'), 'check', gd2); check('넣은 그림의 해상도·잘림 확인', '✓ festival-day' in o, o[-300:])
+o, rc = run(T('check_design.py'), gd2); check('외부 그림을 넣은 문서의 디자인 점검', rc == 0, o[-300:])
+
 print('4. 확정 문구, 전후 목록, 인용, 양식 채우기')
 rep = os.path.join(tmp, 'report.hwpx')
 txt, _ = run(T('dumptext.py'), rep)
@@ -73,7 +100,7 @@ o, rc = run(T('fill_form.py'), os.path.join(tmp, 'form.hwpx'), os.path.join(tmp,
 check('양식 채우기: 못 찾음 0', rc == 0 and '못 찾음 0종' in o, o[-200:])
 o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'form_filled.hwpx')); check('채운 양식의 구조', o.endswith('OK'), o[-200:])
 cfg = os.path.join(tmp, 'doc.json')
-json.dump({'max_pages': 4, 'locked': 'locked.txt', 'required': ['운영 목적', '참고문헌'], 'criteria': [{'name': '결과 분석', 'find': ['운영 결과', '개선할 점']},
+json.dump({'max_pages': 4, 'locked': 'locked.txt', 'required': ['운영 목적', '참고문헌'], 'criteria': [{'name': '결과 분석', 'find': ['운영 결과', '다음 해 운영 방향']},
                                                                                               {'name': '없는 기준', 'find': ['국제 교류']}]},
           open(cfg, 'w', encoding='utf8'), ensure_ascii=False)
 o, rc = run(T('check_all.py'), rep, cfg, '--no-render')
@@ -90,7 +117,12 @@ if '--render' in sys.argv:
         check('쪽 채움: 2쪽으로 끝남', bool(re.findall(r'쪽수 2\(넓힌 판 2\)', o)) and '?' not in o.split('\n')[-2], o[-300:])
         o, rc = run(T('autofit.py'), S('make_report.py'), os.path.join(tmp, 'fit', 'report.hwpx'))
         o, rc = run(T('toc.py'), S('make_report.py'), os.path.join(tmp, 'fit', 'report.hwpx'))
-        check('차례 쪽 번호: Ⅰ장 1쪽, Ⅲ장 2쪽', bool(re.search(r'Ⅰ\. 운영 개요\s+1\b', o)) and bool(re.search(r'Ⅲ\. 운영 결과\s+2\b', o)), o[-400:])
+        check('차례 쪽 번호: 01장 1쪽, 02장 2쪽', bool(re.search(r'01\. 운영 요약\s+1\b', o)) and bool(re.search(r'02\. 운영 결과\s+2\b', o)), o[-400:])
+        o, rc = run(T('autofit.py'), S('make_letter.py'), os.path.join(tmp, 'fit', 'letter.hwpx'))
+        check('가정통신문 쪽 채움(늘림 자리): 1쪽으로 끝남', bool(re.findall(r'쪽수 1\(넓힌 판 1\)', o)) and '?' not in o.split('\n')[-2], o[-300:])
+        rd = os.path.join(tmp, 'rb')
+        o, rc = run(T('render.py'), os.path.join(tmp, 'fit', 'letter.hwpx'), rd, env={'PNG': '1'})
+        o, rc = run(T('check_blank.py'), rd); check('빈 자리 점검이 돈다', '빈 자리 점검' in o, o[-200:])
 
 shutil.rmtree(tmp, ignore_errors=True)
 print(f'\n{sum(res)}/{len(res)} 통과' + ('' if all(res) else ' · 실패한 항목을 고친 뒤 다시 돌린다'))
