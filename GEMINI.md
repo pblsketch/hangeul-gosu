@@ -1,4 +1,4 @@
-# GEMINI.md — 한글 고수(hangeul-gosu)
+# GEMINI.md: 한글 고수(hangeul-gosu)
 
 Gemini CLI가 이 저장소에서 일할 때 읽는 파일이다. 작업 지침은 AGENTS.md와 같다.
 

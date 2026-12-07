@@ -1,4 +1,4 @@
-# AGENTS.md — 한글 고수(hangeul-gosu) 작업 지침
+# AGENTS.md: 한글 고수(hangeul-gosu) 작업 지침
 
 이 저장소는 한글(HWPX) 계획서·보고서·안내문 같은 문서를 만들고 점검하는 도구 한 벌이다. ChatGPT(Codex·코드 실행), Gemini CLI, Cursor, GitHub Copilot 에이전트, Claude Code처럼 셸과 파이썬을 쓰는 AI 에이전트는 이 파일을 따른다. 더 자세한 작업 순서는 [`SKILL.md`](SKILL.md)에 있다(Claude 스킬용이지만 내용은 같다).
 
