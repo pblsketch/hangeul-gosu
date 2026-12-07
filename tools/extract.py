@@ -23,7 +23,7 @@
   정확하다. tesseract와 한국어 데이터(kor)가 깔려 있으면 글자 인식(OCR) 결과도 붙인다(틀릴 수 있으니 원본과 대조).
 - 한셀(.cell)·한쇼(.show)는 형식 설명이 공개되지 않아 읽지 않는다: 한셀·한쇼에서 xlsx·pptx로 저장해서 쓴다.
 - 옛 형식(doc, xls, ppt)은 리브레오피스(soffice)가 있으면 바꿔서 읽는다. xls는 xlrd가 있으면 그것으로 읽는다.
-- 이 도구는 HWP로 저장하거나 HWP 양식을 고치지 않는다: 한글에서 HWPX로 다시 저장한 뒤 tools/fill_form.py를 쓴다.
+- 이 도구는 읽기만 한다. HWP 양식을 채울 때는 tools/fill_form.py에 .hwp를 그대로 준다(HWPX로 바꿔 채운다).
 """
 import sys, os, re, io, csv, json, zlib, struct, shutil, zipfile, tempfile, subprocess, datetime
 import xml.etree.ElementTree as ET
@@ -179,7 +179,7 @@ def read_hwp(path, opt):
             if t:
                 r.lines.append(t)
     ole.close()
-    r.notes.append('HWP는 문단 글만 읽습니다(표는 칸마다 한 줄). 표 모양이 필요하면 한글에서 HWPX로 저장해 다시 읽으세요')
+    r.notes.append('HWP는 문단 글만 읽습니다(표는 칸마다 한 줄). 표 모양까지 보려면 python3 tools/hwp2hwpx.py로 HWPX로 바꿔 다시 읽으세요')
     return r
 
 

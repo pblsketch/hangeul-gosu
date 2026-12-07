@@ -34,7 +34,7 @@ for name, script, out in (('쪽 구성 견본', 'make_paged.py', 'paged.hwpx'), 
                           ('소식지 견본(두 단·단 나누기·하이퍼링크)', 'make_news.py', 'news.hwpx'),
                           ('가정통신문 견본', 'make_letter.py', 'letter.hwpx'), ('기능 시험 문서(각주·겹선·캡션·제목 줄 반복)', 'make_feature_test.py', 'feature.hwpx'),
                           ('행사 안내 견본(표지·제호·삽화·연표·회신서)', 'make_guide.py', 'guide.hwpx'),
-                          ('양식 견본', 'make_form.py', 'form.hwpx'), ('높이 맞춤용 문서', 'make_calibration.py', 'calib.hwpx'),
+                          ('양식 견본', 'make_form.py', 'form.hwpx'), ('공문 견본', 'make_official.py', 'official.hwpx'), ('높이 맞춤용 문서', 'make_calibration.py', 'calib.hwpx'),
                           ('이음새 맞춤용 문서', 'make_junctions.py', 'junc.hwpx'),
                           ('기관 보고서 견본(결재란·도넛·과제 기둥)', 'make_memo.py', 'memo.hwpx'),
                           ('과제 색 도식 견본(겹친 원·조각 고리·방사형 화살표·원형 SWOT·벌집·강조 열 표)', 'make_diagrams.py', 'diagrams.hwpx'),
@@ -171,11 +171,11 @@ msgs = [{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocol
 r_ = subprocess.run([sys.executable, T('mcp_server.py')], input='\n'.join(json.dumps(m, ensure_ascii=False) for m in msgs) + '\n', capture_output=True, text=True, timeout=300)
 try:
     ans = {m['id']: m for m in (json.loads(l) for l in r_.stdout.strip().split('\n'))}
-    ok = (ans[1]['result']['serverInfo']['name'] == 'hangeul-gosu' and len(ans[2]['result']['tools']) == 8 and not ans[3]['result']['isError']
+    ok = (ans[1]['result']['serverInfo']['name'] == 'hangeul-gosu' and len(ans[2]['result']['tools']) == 12 and not ans[3]['result']['isError']
           and os.path.exists(os.path.join(tmp, 'mcp', 'letter.hwpx')))
 except Exception:
     ok = False
-check('MCP 서버: 초기화, 도구 8개, build_document로 만들기', ok, (r_.stdout + r_.stderr)[-300:])
+check('MCP 서버: 초기화, 도구 12개, build_document로 만들기', ok, (r_.stdout + r_.stderr)[-300:])
 
 o, rc = run(T('extract.py'), os.path.join(tmp, 'plan.hwpx')); check('자료 읽기: hwpx 글 뽑기', '연구의 필요' in o and '한글초등학교' in o, o[:200])
 pdf = os.path.join(tmp, 'scan.pdf'); _I.new('RGB', (600, 800), '#FFFFFF').save(pdf)
@@ -297,6 +297,45 @@ o, rc = run(T('check_refs.py'), rep); check('인용: 참고문헌 2건, 확인 �
 o, rc = run(T('fill_form.py'), os.path.join(tmp, 'form.hwpx'), os.path.join(tmp, 'form_filled.hwpx'), S('form_data.json'))
 check('양식 채우기: 못 찾음 0', rc == 0 and '못 찾음 0종' in o, o[-200:])
 o, rc = run(T('lint_hwpx.py'), os.path.join(tmp, 'form_filled.hwpx')); check('채운 양식의 구조', o.endswith('OK'), o[-200:])
+ft, _ = run(T('dumptext.py'), os.path.join(tmp, 'form_filled.hwpx'))
+check('양식 채우기: 제목 아래 두 문단, 예산표 줄 늘리기(빈 줄 2 → 3)·합계, 색 글씨 안내문 지움',
+      '3월에 학급 문고를 정비한다.' in ft and '4월부터 아침 함께 읽기를' in ft and '운영비 | 협의회 다과 | 240,000' in ft and '2,000,000' in ft and '※ 운영 계획을' not in ft, ft[-600:])
+import zipfile as _zf
+_sx = _zf.ZipFile(os.path.join(tmp, 'form_filled.hwpx')).read('Contents/section0.xml').decode()
+_i = _sx.index('행정실')
+check('글 바꾸기: 글자 모양이 다른 조각을 지킴(굵은 조각 + 보통 조각)', _sx.count('<hp:run', _sx.rfind('<hp:p ', 0, _i), _sx.index('</hp:p>', _i)) >= 2 and '000-0000)' in _sx, _sx[_i - 200:_i + 200])
+o, rc = run(T('fill_form.py'), os.path.join(tmp, 'form.hwpx'), '--map')
+check('양식 자리 찾기: 이름 칸·빈 줄 표·합계·제목 문단·안내문', all(k in o for k in ('학교명 → cells', '항목|산출 근거|금액(원) → rows', '합계 → total', '1. 운영 계획 → after', 'drop_guides')), o[:600])
+fx = os.path.join(tmp, 'fixed.hwpx')
+o, rc = run(T('fill_form.py'), os.path.join(tmp, 'form_filled.hwpx'), fx, '--replace', '정착하도록', '자리 잡도록')
+o2, _ = run(T('difftext.py'), os.path.join(tmp, 'form_filled.hwpx'), fx)
+check('있는 문서 고치기(--replace): 바뀐 문단 1', rc == 0 and '바뀐 문단 1 · 새 문단 0 · 없어진 문단 0' in o2, o2[:300])
+ref = os.path.join(tmp, 'memo.hwpx') if os.path.exists(os.path.join(tmp, 'memo.hwpx')) else rep
+cf = os.path.join(tmp, 'like.txt')
+open(cf, 'w', encoding='utf8').write('# 시험 결과 보고\nⅠ. 개요\n□ (목적) 시험\nㅇ 세부 내용\n| 구분 | 인원 |\n| 1학년 | 20 |\n| 계 | 20 |\n')
+lk = os.path.join(tmp, 'like.hwpx')
+o, rc = run(T('like.py'), rep, cf, lk)
+o3, _ = run(T('lint_hwpx.py'), lk)
+lt, _ = run(T('dumptext.py'), lk)
+check('예시 문서 모양 따르기(like.py): 새 글만 남고 구조 OK', rc == 0 and o3.endswith('OK') and '(목적) 시험' in lt and '독서' not in lt, (o + o3 + lt)[-500:])
+# HWP 양식: python-hwpx가 있으면 HWP로 저장한 양식을 그대로 채운다
+_hw = subprocess.run([sys.executable, '-c', 'import sys; sys.path=[p for p in sys.path if p not in ("", ".")]; from hwpx.document import HwpxDocument as D; d=D.open(sys.argv[1]); d.save(sys.argv[2])',
+                      os.path.join(tmp, 'form.hwpx'), os.path.join(tmp, 'form5.hwp')], capture_output=True, text=True, cwd='/')
+if _hw.returncode == 0 and os.path.exists(os.path.join(tmp, 'form5.hwp')):
+    o, rc = run(T('fill_form.py'), os.path.join(tmp, 'form5.hwp'), os.path.join(tmp, 'form5_filled.hwp'), S('form_data.json'))
+    ft5, _ = run(T('dumptext.py'), os.path.join(tmp, 'form5_filled.hwpx'))
+    check('HWP 양식도 그대로 채움(HWPX로 바꿔 채우고 HWPX로 저장)', rc == 0 and '3월에 학급 문고를 정비한다.' in ft5, (o + ft5)[-400:])
+else:
+    print('  건너뜀  HWP 양식 채우기(python-hwpx 없음)')
+# 렌더러 없이 쪽 채우기: 장마다 나눈 쪽이 많이 비면 이어 쓴다
+fb = os.path.join(tmp, 'flow_build.py')
+open(fb, 'w', encoding='utf8').write(
+    "import sys; sys.path.insert(0, %r)\nfrom gosu import Book\nb = Book(preset='casual')\n"
+    "for n in range(1, 5):\n    b.page(n); b.chapter(str(n), f'장 {n}')\n    b.bullets([f'안내 항목 {i}: 방학 동안 지킬 약속을 적은 줄입니다.' for i in range(6)])\n"
+    "    b.table([40, 140], ['구분', '내용'], [[f'항목 {i}', '운영 일정과 장소'] for i in range(4)])\nb.save(sys.argv[1])\n" % os.path.join(ROOT, 'engine'))
+o, rc = run(T('flowfit.py'), fb, os.path.join(tmp, 'flow.hwpx'))
+o2, _ = run(T('estimate.py'), os.path.join(tmp, 'flow.hwpx'))
+check('렌더러 없이 쪽 채우기(flowfit): 많이 빈 쪽이 남지 않음', rc == 0 and '이어 쓴 쪽' in o and '많이 빔' not in o2 and '아래가 빔' not in o2, (o + o2)[-400:])
 cfg = os.path.join(tmp, 'doc.json')
 json.dump({'max_pages': 10, 'locked': 'locked.txt', 'required': ['운영 개요', '참고문헌'], 'criteria': [{'name': '결과 분석', 'find': ['운영 결과', '결론과 다음 해 계획']},
                                                                                               {'name': '없는 기준', 'find': ['국제 교류']}]},

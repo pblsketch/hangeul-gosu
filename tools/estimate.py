@@ -102,6 +102,31 @@ def estimate(path):
     return H, [v * k for v in pages], kinds
 
 
+def flow(path):
+    """쪽 나눔과 넘침을 따라 쪽을 나눈 어림(쪽 나눔을 풀 때 쓴다). 쪽마다 {'fill': 본문 높이에 대한 비율, 'top': 쪽 첫 글(억지 쪽 나눔으로
+    시작한 쪽만), 'forced': 억지 쪽 나눔으로 시작했나, 'kind': 표지·차례}."""
+    z = zipfile.ZipFile(path)
+    sec = etree.fromstring(z.read('Contents/section0.xml'))
+    H, segs, kinds = estimate(path)
+    tops, k = [], 0
+    for p in sec.findall(HP + 'p'):      # 억지 쪽 나눔마다 그 쪽 첫 글
+        if p.get('pageBreak') == '1' or not tops:
+            if p.get('pageBreak') == '1' and len(tops) >= len(segs): break
+            tops.append(None)
+        if tops[-1] is None:
+            t = re.sub(r'\s', '', ''.join(x.text or '' for x in p.iter(HP + 't')))
+            if t: tops[-1] = t[:30]
+    out = []
+    for i, (h, kd) in enumerate(zip(segs, kinds)):
+        first = True
+        while True:      # 한 쪽에 넘치는 몫은 다음 쪽으로(이어 쓰기)
+            part = min(h, H) if h > H * 1.02 else h
+            out.append({'fill': part / H, 'top': (tops[i] if i < len(tops) else None) if first else None, 'forced': first and i > 0, 'kind': kd if first else ''})
+            h -= part; first = False
+            if h <= H * 0.02: break
+    return H, out
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ('-h', '--help'):
@@ -117,6 +142,8 @@ def main():
         note = ''
         if r > 104:
             note, flag = '(넘칠 수 있음)', True
+        elif r < 75 and i < len(pages):
+            note, flag = '(많이 빔)', True      # 다음 쪽이 억지로 나뉜 쪽: 쪽 나눔을 빼거나 내용을 더한다
         elif r < 85 and i < len(pages):
             note, flag = '(아래가 빔)', True
         out.append(f'{i}쪽 {r:.0f}%{note}')

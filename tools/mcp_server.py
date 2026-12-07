@@ -5,13 +5,17 @@
     python3 tools/mcp_server.py            # 클라이언트 설정에 이 명령을 적는다(docs/ai-platforms.md)
 
 도구
-- get_guide(name)                         : 작업 순서와 규칙 문서(skill, content, design, writing, layout, official, spec, parts)
+- get_guide(name)                         : 작업 순서와 규칙 문서(skill, engine, content, design, writing, layout, official, spec, parts)
 - list_parts()                            : 쓸 수 있는 부품과 인자
 - build_document(spec, out_path, check)   : JSON 설계서(docs/spec.md) → HWPX. check=true면 점검 결과도
 - check_document(path)                    : 전달 전 점검(tools/check_all.py --no-render)
 - image_prompts(path)                     : 그림 자리마다 생성 도구에 줄 주문 글(문서 그림 방향 포함)
 - fetch_images(path, slots, urls)         : 내려받기 주소나 파일을 자리에 넣기(빈 쪽 거르기, 여백 자르기)
 - render_pages(path, out_dir)             : 쪽 그림(PNG). 렌더러(tools/setup_renderer.sh)가 있어야 한다
+- map_form(path)                          : 받은 양식에서 채울 자리 찾기(data 뼈대)
+- fill_form(path, out_path, data)         : 받은 양식에 글만 넣기(서식 그대로, 표 줄 늘리기, 안내문 지우기)
+- fix_text(path, out_path, pairs)         : 있는 문서의 글 몇 곳만 고치기(글자 모양 그대로) + 바뀐 곳 목록
+- like_reference(ref, content, out_path)  : 예시 문서 모양 그대로 새 문서(show=true면 예시의 문단 종류만)
 """
 import sys, os, json, subprocess, traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,10 +24,10 @@ PY = sys.executable
 
 GUIDES = {'skill': 'SKILL.md', 'content': 'rules/content.md', 'design': 'rules/design.md', 'writing': 'rules/writing.md',
           'layout': 'rules/layout.md', 'official': 'rules/official-doc.md', 'spec': 'docs/spec.md', 'parts': 'docs/parts.md',
-          'images': 'refs/external-tools.md'}
+          'images': 'refs/external-tools.md', 'engine': 'docs/engine.md'}
 
 TOOLS = [
-    {'name': 'get_guide', 'description': '한글 고수의 작업 순서와 규칙 문서를 읽는다. 처음에 skill, 문서를 만들기 전에 spec과 content를 읽는다.',
+    {'name': 'get_guide', 'description': '한글 고수의 작업 순서와 규칙 문서를 읽는다. 처음에 skill(상황별 절차)을 읽고, 새로 만들 때만 engine·spec·content를 더 읽는다.',
      'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string', 'enum': list(GUIDES)}}, 'required': ['name']}},
     {'name': 'list_parts', 'description': '문서 부품(표지, 표, 체계도, 추진 일정, 그래프 등)과 인자 목록.', 'inputSchema': {'type': 'object', 'properties': {}}},
     {'name': 'build_document', 'description': 'JSON 문서 설계서로 한글(HWPX) 파일을 만든다. 설계서 꼴은 get_guide("spec"). 숫자는 받은 자료의 것만, 확인 못 한 것은 [[확인]].',
@@ -38,6 +42,14 @@ TOOLS = [
                                                      'urls': {'type': 'array', 'items': {'type': 'string'}}}, 'required': ['path', 'slots', 'urls']}},
     {'name': 'read_source', 'description': '받은 자료를 읽는다: 한글(hwp·hwpx), PDF, 워드·엑셀·파워포인트(docx·xlsx·pptx, 옛 형식은 리브레오피스가 있을 때), csv, md, txt, html, rtf, 그림(크기·찍은 날, 글자 인식은 tesseract가 있을 때), zip. 엑셀은 화면에 보이는 수치 그대로 표로 준다(json=true면 행·열, range로 필요한 범위만). 값을 한글 표로 새로 만들고, 시트를 통째로 옮기지 않는다.',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'json': {'type': 'boolean'}, 'sheet': {'type': 'string'}, 'range': {'type': 'string', 'description': '엑셀 칸 범위, 예: B2:F14'}, 'raw': {'type': 'boolean'}}, 'required': ['path']}},
+    {'name': 'map_form', 'description': '사용자가 준 한글 양식(HWPX)에서 채울 자리(이름 칸, 빈 줄이 있는 표, 합계 줄, 제목 문단, 색 글씨 안내문, ○○ 표시)를 찾아 fill_form에 줄 data 뼈대를 돌려준다. 양식이 있으면 새로 만들지 말고 이것과 fill_form을 쓴다.',
+     'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}}, 'required': ['path']}},
+    {'name': 'fill_form', 'description': '받은 양식에 글만 넣는다. 양식의 글꼴·표·여백·머리말은 그대로. data 키: cells(이름 칸 오른쪽), below(아래 칸), after(제목 문단 아래), rows(머리 줄 "월|활동 내용" → 줄 목록, 모자라면 줄을 늘림), total(합계 줄), replace, drop_guides(색 글씨 안내문 지우기).',
+     'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'out_path': {'type': 'string'}, 'data': {'type': 'object'}}, 'required': ['path', 'out_path', 'data']}},
+    {'name': 'fix_text', 'description': '있는 문서의 글 몇 곳만 고친다(오탈자, 문구 교체). 글자 모양은 그 자리 그대로이고 다른 곳은 건드리지 않는다. pairs는 [["전", "후"], …]. 바뀐 곳 목록을 함께 돌려준다.',
+     'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'out_path': {'type': 'string'}, 'pairs': {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'string'}}}}, 'required': ['path', 'out_path', 'pairs']}},
+    {'name': 'like_reference', 'description': '사용자가 준 예시 문서(HWPX) 모양 그대로 새 문서를 쓴다(글꼴·크기·기호·표 모양·여백·머리말). content는 한 줄 한 문단: "# 제목", "> 날짜·부서 줄", "Ⅰ. …", "□ …", "ㅇ …", "- …", "| 표 | 칸 |", "붙임 …". show=true면 예시의 문단 종류와 글꼴만 보여 준다.',
+     'inputSchema': {'type': 'object', 'properties': {'ref': {'type': 'string'}, 'content': {'type': 'string'}, 'out_path': {'type': 'string'}, 'show': {'type': 'boolean'}}, 'required': ['ref']}},
     {'name': 'render_pages', 'description': '쪽 그림(PNG)을 만든다. 렌더러가 준비되어 있어야 한다. 마지막 확인은 한글에서 한다.',
      'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'out_dir': {'type': 'string'}}, 'required': ['path', 'out_dir']}},
 ]
@@ -83,6 +95,25 @@ def call(name, a):
         o, rc = _run(os.path.join(HERE, 'render.py'), a['path'], a['out_dir'], env={'PNG': '1'})
         pngs = sorted(f for f in os.listdir(a['out_dir']) if f.endswith('.png')) if os.path.isdir(a['out_dir']) else []
         return o + '\n' + '\n'.join(os.path.join(a['out_dir'], f) for f in pngs)
+    if name == 'map_form':
+        return _run(os.path.join(HERE, 'fill_form.py'), a['path'], '--map', '--json')[0]
+    if name == 'fill_form':
+        import tempfile
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf8') as f:
+            json.dump(a['data'], f, ensure_ascii=False)
+        return _run(os.path.join(HERE, 'fill_form.py'), a['path'], a['out_path'], f.name)[0]
+    if name == 'fix_text':
+        args = [os.path.join(HERE, 'fill_form.py'), a['path'], a['out_path']]
+        for old, new in a['pairs']: args += ['--replace', old, new]
+        o = _run(*args)[0]
+        return o + '\n' + _run(os.path.join(HERE, 'difftext.py'), a['path'], a['out_path'])[0]
+    if name == 'like_reference':
+        if a.get('show') or not a.get('content'):
+            return _run(os.path.join(HERE, 'like.py'), a['ref'], '--show')[0]
+        import tempfile
+        with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf8') as f:
+            f.write(a['content'])
+        return _run(os.path.join(HERE, 'like.py'), a['ref'], f.name, a['out_path'])[0]
     raise ValueError(f'없는 도구: {name}')
 
 

@@ -18,6 +18,17 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
     Remove-Item -Recurse -Force $Tmp
 }
 $Script = Join-Path $Dir 'install.py'
-if (Get-Command py -ErrorAction SilentlyContinue) { & py -3 $Script @args }
-elseif (Get-Command python -ErrorAction SilentlyContinue) { & python $Script @args }
-else { Write-Host '파이썬 3.10 이상이 필요합니다: https://www.python.org/downloads/'; exit 1 }
+function Find-Python { if (Get-Command py -ErrorAction SilentlyContinue) { 'py' } elseif (Get-Command python -ErrorAction SilentlyContinue) { 'python' } else { $null } }
+$Py = Find-Python
+if (-not $Py -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    # 파이썬이 없으면 묻고 winget으로 설치한다(윈도 10·11에 들어 있는 설치 도구)
+    $ans = Read-Host '파이썬이 없습니다. 지금 설치할까요? (Y/n)'
+    if ($ans -eq '' -or $ans -match '^[Yy]') {
+        winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+        $Py = Find-Python
+    }
+}
+if ($Py -eq 'py') { & py -3 $Script @args }
+elseif ($Py -eq 'python') { & python $Script @args }
+else { Write-Host '파이썬 3.10 이상이 필요합니다: https://www.python.org/downloads/ 에서 설치한 뒤 다시 실행해 주세요.'; exit 1 }

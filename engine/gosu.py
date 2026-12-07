@@ -180,10 +180,52 @@ def apply_theme(T, theme):
     return T
 
 
+class _Plate:
+    """Book.plate()의 몸통: 들어갈 때 빈 줄(pad)을 놓고, 나올 때 그 줄에 도식 높이에 맞춘 둥근 판을 띄워 단다."""
+
+    def __init__(self, b, pad, color, k):
+        self.b, self.pad, self.color, self.k = b, pad, color, k
+
+    def __enter__(self):
+        b = self.b
+        b.gap(self.pad)
+        self.i = len(b.D.body) - 1      # 판을 달 빈 줄
+        self.W0 = b.W
+        b.W = round(self.W0 - 2 * self.pad, 2)
+        return self
+
+    def __exit__(self, *exc):
+        b = self.b
+        b.W = self.W0
+        if exc[0] is not None:
+            return False
+        h = 0.0
+        for x in b.D.body[self.i + 1:]:      # 판 안에 놓인 것의 높이: 묶음 도형·표의 크기를 더한다
+            for m in re.finditer(r'<hp:(?:container|tbl)\b.*?<hp:sz width="\d+" widthRelTo="[A-Z]+" height="(\d+)"', x, flags=re.S):
+                h += int(m.group(1)) / 283.465
+                break
+            else:
+                if '<hp:t>' in x:
+                    h += 5.0
+        if h <= 0:
+            return False
+        col = self.color or b.C['accent']
+        panel = b.G.el('rect', self.W0, round(h + 2 * self.pad + 1.6, 2), fill=_tint2(col, self.k), line=S.NOLINE, round_=5,
+                       float_={'x': 0, 'y': 0, 'rel': 'PARA', 'hrel': 'COLUMN', 'wrap': 'BEHIND_TEXT'})
+        panel = re.sub(r'zOrder="\d+"', 'zOrder="0"', panel, count=1)      # 판은 도식 아래에 그린다(나중에 만든 개체가 위에 오므로 순서를 맨 아래로)
+        x = b.D.body[self.i]
+        j = x.index('>', x.index('<hp:p ')) + 1
+        b.D.body[self.i] = x[:j] + f'<hp:run charPrIDRef="{b.D.cp(1.0)}">{panel}<hp:t/></hp:run>' + x[j:]
+        b.gap(self.pad)
+        return False
+
+
 class Book(Deco, Blocks, Show):
     def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None,
-                 images='images', art_dir=None, theme=None, tabs=None, fonts=None):
-        """fonts: 글꼴 짝 이름(FONT_SETS: classic·modern·impact·friendly·humanist·myeongjo·press·round·poster·sturdy·handwrite·heritage·basic)이나
+                 images='images', art_dir=None, theme=None, tabs=None, fonts=None, margins=None):
+        """margins: 쪽 여백 (위, 아래, 왼쪽, 오른쪽) mm. 종이 끝에서 본문까지 거리(머리말·꼬리말 자리 포함). 기본은 (20, 20, 15, 15).
+        공문(기안문)은 (30, 15, 20, 15). 주면 본문 너비도 그에 맞춘다.
+        fonts: 글꼴 짝 이름(FONT_SETS: classic·modern·impact·friendly·humanist·myeongjo·press·round·poster·sturdy·handwrite·heritage·basic)이나
         (본문, 제목, 표지, 숫자, 표) 다섯 글꼴. 정하지 않으면 프리셋의 글꼴. 'basic'은 함초롬바탕·함초롬돋움만 써서 한컴독스(웹)·맥·모바일 뷰어처럼
         글꼴이 적은 곳에서도 모양이 그대로 보인다.
         preset: 프리셋 이름이나 json 경로. overrides: 문서별 조정({'color': {...}, 'size': {...}, 'font': {...}, 'palette': [...]}).
@@ -222,6 +264,11 @@ class Book(Deco, Blocks, Show):
         d.title = running_head or '문서'
         d.wrap_wide = 95      # 안쪽 너비 95mm 이상인 칸의 문장은 글자 단위 줄 나눔 + 양쪽 정렬, 그보다 좁으면 어절 단위 + 왼쪽 정렬
         self.W = float(self.T.get('width', 180.0))      # 본문 너비(mm): 서식 파일의 쪽 여백이 정한다(A4, 좌우 15mm)
+        self.margins = margins
+        if margins:
+            self.W = round(210.0 - margins[2] - margins[3], 2)
+            self.T['width'] = self.W
+            self.T['margin_left'] = margins[2]
         self.G = S.Shapes(d)
         self.running_head, self.page_number = running_head, page_number
         self.page_art = []      # 모든 쪽에 깔 장식 그림: [{'path': , 'w': , 'h': , 'x': , 'y': }] (종이 왼쪽 위 기준 mm)
@@ -273,7 +320,7 @@ class Book(Deco, Blocks, Show):
         d = self.D
         d.lscale = float(self._fit.get('ls', {}).get(str(n), 1.0))
         d.fscale = float(self._fit.get('fs', {}).get(str(n), 1.0))
-        if self._n_added:
+        if self._n_added and str(n) not in self._fit.get('join', []):      # join: 렌더러 없이 쪽을 채울 때(tools/flowfit.py) 앞 쪽에 이어 쓰는 쪽
             self._pb_pending = True
         self._mark_n = self._cur_page = n
 
@@ -492,14 +539,24 @@ class Book(Deco, Blocks, Show):
                 deco += self.G.el('ellipse', 8, 8, fill=pop, line=S.NOLINE, float_={'x': 166, 'y': 108, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
                 self.add(d.p_obj(bg + deco + bar, pp=d.pp(align='LEFT', line=100)))
             both = bool(scene) and bool(getattr(self, '_cover_figures', None))      # 그림과 숫자를 함께 싣는 표지: 간격을 줄여 한 쪽에 들게
+            if both and self.T.get('cover_band', True):
+                # 그림 + 숫자 표지: 위쪽을 주색 면으로 깔고 제목을 흰 글자로, 그림이 면의 아래 끝에 걸치게 둔다(잡지 표지처럼 무게가 실린다).
+                # 면 높이는 제목 줄 수로 정한다: 제목·부제가 면 안에 들고, 그림 윗부분이 면에 8mm쯤 걸친다.
+                nl_ = str(title).replace('↵', '\n').count('\n') + 1
+                hb = 44.0 + nl_ * 12.6 + 10.2 + (7.0 if subtitle else 0.0) + 12.0
+                bg = self.G.el('rect', 210, hb, fill=C['ink'], line=S.NOLINE, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})      # 먹색 면: 로고 네모의 과제 색이 면과 섞이지 않게
+                deco = self.G.el('ellipse', 120, 120, fill=_tint2(C['ink'], 0.08), line=S.NOLINE, float_={'x': 150, 'y': -38, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                deco += self.G.el('ellipse', 136, 136, fill=None, line=('SOLID', 0.5, _tint2(C['ink'], 0.3)), float_={'x': 142, 'y': -46, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                self.add(d.p_obj(bg + deco, pp=d.pp(align='LEFT', line=100)))
+                block = True
             self.gap(20 if both else 30)
             if tag:
                 self.add(d.p(tag, pp=d.pp(align='LEFT', line=120, left=left, nxt=5.0), size=10.5, bold=True, color='#FFFFFF' if block else C['accent'], font=F['head'], spacing=10))
             mk = getattr(self, '_cover_mark', None)
             mruns = ''
-            if mk and not block:      # 사업 로고: 제목 첫 줄 높이에 맞춰 본문 오른쪽 끝에 띄운다(제목 문단 기준)
+            if mk and (not block or both):      # 사업 로고: 제목 첫 줄 높이에 맞춰 본문 오른쪽 끝에 띄운다(제목 문단 기준). 색 면 위에서는 뜻 글자를 밝게
                 _, mw_, _ = self._logo_tiles(mk[0], mk[1] if len(mk) > 1 else None, 9.0)
-                shp, _, _ = self._logo_tiles(mk[0], mk[1] if len(mk) > 1 else None, 9.0, self.W - mw_, 1.0, float_=True, rel='PARA')
+                shp, _, _ = self._logo_tiles(mk[0], mk[1] if len(mk) > 1 else None, 9.0, self.W - mw_, 1.0, float_=True, rel='PARA', on_dark=block)
                 mruns = ''.join(f'<hp:run charPrIDRef="{d.cp(1.0)}">{x}<hp:t/></hp:run>' for x in shp)
             self.add(d.p(title, pp=d.pp(align='LEFT', line=124, left=left, keep_word=True), size=30 if block else 29, bold=True, color='#FFFFFF' if block else C['ink'],
                          font=F['display'], spacing=-4, extra_runs=mruns))
@@ -550,6 +607,34 @@ class Book(Deco, Blocks, Show):
             self.add(d.p_obj(box, pp=d.pp(align='LEFT', line=100)))
 
     # ------------------------------------------------------------------ 제목
+    def plate(self, pad=4.0, color=None, k=0.94):
+        """그림판: `with b.plate(): b.combine(...)`처럼 감싼 도식(한글 도형 묶음)을 옅은 색 둥근 판 위에 올린다. 문서의 대표 도식 한두 개에만 쓴다.
+        판 안에서는 본문 너비가 양옆 pad만큼 좁아지고, 판은 도식 위아래로 pad만큼 넉넉하다. 캡션은 with 밖에서 부른다."""
+        return _Plate(self, pad, color, k)
+
+    def motif(self, word, words=None, color=None):
+        """문서의 상징 표지(사업·모형 이름의 낱자 네모): 장 머리 오른쪽 끝에 작게 되풀이해 문서마다 다른 얼굴을 준다(표지·머리말 로고와 같은 낱자).
+        b.motif('JUMP') 뒤로 부르는 장 머리에 붙는다. color를 주면 한 색(모형이 한 과제에 딸릴 때)."""
+        self._motif = (word, words, color)
+
+    def _motif_cell(self, h, on=None):
+        """장 머리 오른쪽 칸에 넣을 낱자 네모 묶음(한글 도형). (칸 너비, 칸 내용)을 돌려준다."""
+        mt = getattr(self, '_motif', None)
+        if not mt:
+            return 0.0, None
+        word, words, color = mt
+        letters = [ch for ch in word if ch.isalpha()]
+        ts = min(7.2, max(h - 4.0, 5.0))
+        tg = ts * 0.14
+        gw = len(letters) * ts + (len(letters) - 1) * tg
+        kids = []
+        for k, ch in enumerate(letters):
+            col = color or self.series(k)
+            lp = self.D.p(ch.upper(), pp=self.D.pp(align='CENTER', line=100), size=ts * 1.75, bold=True, color='#FFFFFF', font=self.F['display'])
+            kids.append(self.G.el('rect', ts, ts, text=lp, fill=col, line=S.NOLINE, round_=16, margin=(0, 0, 0, 0), valign='CENTER', at=(k * (ts + tg), 0), level=1))
+        grp = self.G.group(gw, ts, kids)
+        return gw + 6.0, [self.D.p_obj(grp, pp=self.D.pp(align='RIGHT', line=100))]
+
     def chapter(self, num, title, page_break=False, lede=''):
         """장 제목. 프리셋의 chapter: plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠) |
         opener(큰 번호 + 제목 + 한 줄 요약) | pill(색 원 번호 + 옅은 둥근 띠) | bar(색 띠 전체 너비).
@@ -572,6 +657,12 @@ class Book(Deco, Blocks, Show):
     def _chapter(self, style, num, title, page_break, lede='', fx=0.0):
         d, C, Z, F = self.D, self.C, self.Z, self.F
         top = self._top(page_break)
+        if style == 'text':      # 표·도형 없는 문단 제목(담백형): 'Ⅰ. 추진 배경', '1. 추진 배경'
+            lab = str(num)
+            lab = lab + ('' if not lab or lab[-1] in '.)' else '.')
+            self.add(d.p(f'{lab} {title}'.strip(), pp=d.pp(align='LEFT', line=130, prev=0 if top else 5.0 + fx, nxt=1.6, keep_next=True, keep_word=True),
+                         size=Z['chapter'], bold=True, font=F['head'], color=C['ink'], page_break=page_break, extra_runs=self._before(page_break)))
+            return
         if style == 'plate':
             tp = d.p(title, pp=d.pp(align='CENTER', line=100), size=Z['chapter'], bold=True, font=F['head'], color=C['ink'])
             nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['chapter'] - 1.5, bold=True, font=F['head'], color='#FFFFFF')
@@ -582,11 +673,16 @@ class Book(Deco, Blocks, Show):
                              page_break=page_break, before=self._before(page_break)))
         elif style == 'band':      # 주색 번호 칸 + 옅은 제목 띠 + 강조색 밑줄
             pop = C.get('pop', C['accent'])
-            t = d.table([16, self.W - 16],
-                        [[Cell(str(num), bfid=d.bf(fill=C['accent'], b=('SOLID', 0.8, pop)), align='CENTER', va='CENTER', size=Z['chapter'] + 1.5, bold=True, font=F['num'],
-                               color='#FFFFFF', line=100, margin=(0, 0, 0, 0)),
-                          Cell(title, bfid=d.bf(fill=C['tint'], b=('SOLID', 0.8, pop)), align='LEFT', va='CENTER', size=Z['chapter'] + 1.0,
-                               bold=True, font=F['display'], color=C['ink'], line=100, margin=(4.0, 1, 0, 0))]], heights=[11.5], grid=False)
+            mw, mcell = self._motif_cell(11.5)
+            cells_ = [Cell(str(num), bfid=d.bf(fill=C['accent'], b=('SOLID', 0.8, pop)), align='CENTER', va='CENTER', size=Z['chapter'] + 1.5, bold=True, font=F['num'],
+                           color='#FFFFFF', line=100, margin=(0, 0, 0, 0)),
+                      Cell(title, bfid=d.bf(fill=C['tint'], b=('SOLID', 0.8, pop)), align='LEFT', va='CENTER', size=Z['chapter'] + 1.0,
+                           bold=True, font=F['display'], color=C['ink'], line=100, margin=(4.0, 1, 0, 0))]
+            ws_ = [16, self.W - 16]
+            if mcell:
+                cells_.append(Cell(mcell, bfid=d.bf(fill=C['tint'], b=('SOLID', 0.8, pop)), va='CENTER', margin=(0, 2.4, 0, 0)))
+                ws_ = [16, round(self.W - 16 - mw, 2), round(mw, 2)]
+            t = d.table(ws_, [cells_], heights=[11.5], grid=False)
             self._obj(t, prev=0 if top else 3.6 + fx, nxt=2.0, page_break=page_break, keep_next=True)
             if lede:
                 self.add(d.p(lede, pp=d.pp(align='LEFT', line=135, nxt=1.6, keep_word=True), size=Z['body'] - 0.2, color=C['muted'], font=F['body']))
@@ -609,22 +705,31 @@ class Book(Deco, Blocks, Show):
             ps = [d.p(title, pp=d.pp(align='LEFT', line=110, keep_word=True), size=Z['chapter'] + 1.0, bold=True, font=F['display'], color=C['ink'], spacing=-3)]
             hh = 14.0
             if lede:      # 한 줄 요약은 그 장의 결론: 본문보다 크고 굵게(제목 글꼴), 주색으로. 하위 글보다 먼저 읽힌다
-                ps.append(d.p(lede, pp=d.pp(align='LEFT', line=135, prev=1.2, keep_word=True), size=Z['body'] + 0.4, bold=True, color=_shade(C['accent'], 0.2),
+                ps.append(d.p(lede, pp=d.pp(align='LEFT', line=135, prev=1.2, keep_word=True), size=Z['body'] + 1.0, bold=True, color=_shade(C['accent'], 0.28),
                               font=F['head']))
-                hh += self._th(lede, self.W - nw - 5.6, Z['body'] + 0.4, 135) + 1.2
+                hh += self._th(lede, self.W - nw - 5.6 - (self._motif_cell(14.0)[0] if getattr(self, '_motif', None) else 0.0), Z['body'] + 1.0, 135) + 1.2
             # 장 머리 블록: 주색 번호 칸(흰 숫자) + 옅은 주색 바탕의 제목 칸. 가는 선만 두던 머리보다 장이 바뀌는 자리가 또렷하다
             top_ln, bot_ln = ('SOLID', 1.0, C['ink']), ('SOLID', 0.2, C['ink'])
-            t = d.table([nw, self.W - nw],
-                        [[Cell(str(num), bfid=d.bf(fill=C['accent'], t=top_ln, b=bot_ln), align='CENTER', va='CENTER', size=27, font=F['num'], color='#FFFFFF', line=100,
-                               margin=(0.3, 0.3, 1.6, 1.2)),
-                          Cell(ps, bfid=d.bf(fill=_tint2(C['accent'], 0.93), t=top_ln, b=bot_ln), va='CENTER', margin=(3.6, 1.0, 1.8, 1.4))]], heights=[round(hh, 1)], grid=False)
+            mw, mcell = self._motif_cell(hh)
+            cells_ = [Cell(str(num), bfid=d.bf(fill=C['accent'], t=top_ln, b=bot_ln), align='CENTER', va='CENTER', size=27, font=F['num'], color='#FFFFFF', line=100,
+                           margin=(0.3, 0.3, 1.6, 1.2)),
+                      Cell(ps, bfid=d.bf(fill=_tint2(C['accent'], 0.93), t=top_ln, b=bot_ln), va='CENTER', margin=(3.6, 1.0, 1.8, 1.4))]
+            ws_ = [nw, self.W - nw]
+            if mcell:      # 문서 상징(낱자 네모)을 장 머리 오른쪽 끝에
+                cells_.append(Cell(mcell, bfid=d.bf(fill=_tint2(C['accent'], 0.93), t=top_ln, b=bot_ln), va='CENTER', margin=(0, 2.6, 0, 0)))
+                ws_ = [nw, round(self.W - nw - mw, 2), round(mw, 2)]
+            t = d.table(ws_, [cells_], heights=[round(hh, 1)], grid=False)
             self._obj(t, prev=0 if top else 5.0 + fx, nxt=2.6, page_break=page_break, keep_next=True)
         elif style == 'pill':
             col = self.hue()
             tp = d.p(title, pp=d.pp(align='LEFT', line=100), size=Z['chapter'], bold=True, font=F['display'], color=C['ink'])
             nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['chapter'] - 1.0, bold=True, font=F['num'], color='#FFFFFF')
-            kids = [self.G.el('rect', self.W - 5.0, 10.6, text=tp, fill=_tint2(col, 0.86), line=S.NOLINE, round_=50, margin=(12.0, 14.0, 0, 0), at=(5.0, 1.2), level=1),
-                    self.G.el('ellipse', 13, 13, text=nump, fill=col, line=('SOLID', 0.8, '#FFFFFF'), margin=(0, 0, 0, 0), at=(0, 0), level=1)]
+            if str(num).strip():
+                kids = [self.G.el('rect', self.W - 5.0, 10.6, text=tp, fill=_tint2(col, 0.86), line=S.NOLINE, round_=50, margin=(12.0, 14.0, 0, 0), at=(5.0, 1.2), level=1),
+                        self.G.el('ellipse', 13, 13, text=nump, fill=col, line=('SOLID', 0.8, '#FFFFFF'), margin=(0, 0, 0, 0), at=(0, 0), level=1)]
+            else:      # 번호 없는 장: 빈 원을 그리지 않고 띠 왼쪽 끝에 주색 막대만 둔다
+                kids = [self.G.el('rect', self.W, 10.6, text=tp, fill=_tint2(col, 0.86), line=S.NOLINE, round_=50, margin=(8.0, 14.0, 0, 0), at=(0, 1.2), level=1),
+                        self.G.el('rect', 2.2, 6.0, fill=col, line=S.NOLINE, round_=50, at=(4.0, 3.5), level=1)]
             self.add(d.p_obj(self.G.group(self.W, 13, kids), pp=d.pp(align='LEFT', line=100, prev=0 if top else 3.6 + fx, nxt=1.8, keep_next=True),
                              page_break=page_break, before=self._before(page_break)))
         else:      # ribbon
@@ -666,6 +771,12 @@ class Book(Deco, Blocks, Show):
 
     def _section(self, style, num, title, page_break, prev):
         d, C, Z, F = self.D, self.C, self.Z, self.F
+        if style == 'text':      # 표·도형 없는 문단 제목(담백형): '가. 운영 현황'
+            lab = str(num)
+            lab = lab + ('' if not lab or lab[-1] in '.)' else '.')
+            self.add(d.p(f'{lab} {title}'.strip(), pp=d.pp(align='LEFT', line=130, prev=prev, nxt=1.0, keep_next=True, keep_word=True),
+                         size=Z['section'], bold=True, font=F['head'], color=C['ink'], page_break=page_break, extra_runs=self._before(page_break)))
+            return
         if style == 'boxnum':
             ul = ('SOLID', 0.5, C['accent2'])
             t = d.table([7.6, self.W - 7.6],
@@ -761,7 +872,10 @@ class Book(Deco, Blocks, Show):
 
     def caption(self, text):
         d = self.D
-        self.add(d.p(text, pp=d.pp(align='CENTER', line=130, prev=0.6, nxt=2.6), size=self.Z['table'], color=self.C['muted'], bold=True, font=self.F['head']))      # 그림 캡션 아래는 띄운다(바로 다음 표 캡션과 붙지 않게)
+        m = re.match(r'^(\[[^\]]{1,12}\]|<[^>]{1,12}>)\s*(.*)$', text)      # '[그림 3]'만 굵게, 설명은 보통 굵기: 소제목과 다투지 않는다
+        if m and '**' not in text:
+            text = f'**{m.group(1)}** {m.group(2)}'
+        self.add(d.p(text, pp=d.pp(align='CENTER', line=130, prev=0.6, nxt=2.6), size=self.Z['table'], color=self.C['muted'], bold=not m, font=self.F['head']))      # 그림 캡션 아래는 띄운다(바로 다음 표 캡션과 붙지 않게)
 
     def figure(self, path, width, caption=''):
         d = self.D
@@ -1176,6 +1290,11 @@ class Book(Deco, Blocks, Show):
         d = self.D
         sec = open(os.path.join(self.tpl, 'Contents', 'section0.xml'), encoding='utf-8').read()
         secpr = sec[sec.find('<hp:secPr'):sec.find('</hp:secPr>') + len('</hp:secPr>')]
+        if self.margins:      # 쪽 여백: 위·아래는 머리말·꼬리말 자리(10mm까지)와 나머지로 나눈다
+            t, bo, l, r = self.margins
+            hu = lambda v: str(int(round(v * 7200 / 25.4)))
+            ht, fb = min(10.0, t / 2), min(10.0, bo / 2)
+            secpr = re.sub(r'<hp:margin [^>]*/>', f'<hp:margin header="{hu(ht)}" footer="{hu(fb)}" gutter="0" left="{hu(l)}" right="{hu(r)}" top="{hu(t - ht)}" bottom="{hu(bo - fb)}"/>', secpr, count=1)
         run = '' if self._has_cover else self._ctrl()
         return (f'<hp:p id="1" paraPrIDRef="{d.pp(align="LEFT", line=100)}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
                 f'<hp:run charPrIDRef="{d.cp(1)}">{secpr}<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl>'

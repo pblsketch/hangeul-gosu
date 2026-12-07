@@ -7,12 +7,12 @@
 | 도구 | 하는 일 | 이 스킬에서의 자리 |
 |---|---|---|
 | rhwp (`@rhwp/core`, MIT) | HWP·HWPX를 SVG로 그리는 렌더러(WASM) | `tools/render.py`가 불러 쪽수·쪽 그림을 만든다. 꼬리 줄·쪽 채움 점검용 |
-| pyhwpxlib | HWPX 만들기·고치기·변환, 구조 검증(`pyhwpxlib validate`), HWP → HWPX 변환, rhwp 미리보기 | 구조 검증, 받은 HWP 양식을 HWPX로 바꿀 때 |
-| python-hwpx | 순수 파이썬으로 HWPX 읽기·고치기·만들기, 기존 문서의 손댄 곳만 바꾸기 | 받은 문서를 더 깊이 고쳐야 할 때(글만 채우는 일은 이 스킬의 `tools/fill_form.py`로 한다) |
+| pyhwpxlib | HWPX 만들기·고치기·변환, 구조 검증(`pyhwpxlib validate`), HWP → HWPX 변환, rhwp 미리보기 | 구조 검증 |
+| python-hwpx(Apache-2.0, requirements.txt에 있음) | 순수 파이썬으로 HWPX 읽기·고치기·만들기, HWP(5.0) 열기 | `tools/hwp2hwpx.py`가 HWP 양식·예시를 HWPX로 바꿀 때 쓴다. 받은 문서를 더 깊이 고쳐야 할 때(글 채우기·줄 늘리기는 `tools/fill_form.py`로 한다) |
 | hwpforge | HWPX 문서 모델, Markdown 연결, PDF 렌더러(Rust, 파이썬·명령줄·MCP) | Markdown 초안을 빠르게 HWPX로 옮길 때 후보 |
 | 한글(한컴오피스) | 최종 확인 | 쪽수·쪽 시작·줄 나눔 확인은 한글에서 |
 
-이 스킬의 엔진은 XML을 직접 짠다. 새 문서를 세밀하게 조판할 때는 엔진을, 받은 양식에 글만 채울 때는 `tools/fill_form.py`를 쓴다. 표의 줄을 늘리거나 서식을 바꾸는 편집은 python-hwpx 같은 편집 도구가 맞다.
+이 스킬의 엔진은 XML을 직접 짠다. 새 문서를 세밀하게 조판할 때는 엔진을, 받은 양식에 글을 채우고 표 줄을 늘릴 때는 `tools/fill_form.py`를, 예시 문서 모양을 따를 때는 `tools/like.py`를 쓴다. 양식의 서식 자체를 바꾸는 편집은 python-hwpx 같은 편집 도구가 맞다.
 
 ### 렌더러 준비
 

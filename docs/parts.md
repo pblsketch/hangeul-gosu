@@ -2,18 +2,22 @@
 
 `python3 tools/build.py --parts`로도 볼 수 있다. 파이썬에서는 `b.<부품>(…)`, JSON 설계서에서는 `["<부품>", 위치 인자…, {이름 인자}]`로 부른다.
 
+`Book(preset=, theme=, fonts=, margins=(위, 아래, 왼쪽, 오른쪽))`: 프리셋은 formal(격식) · refined(정제) · casual(캐주얼) · plain(담백: 검정·회색, 장·절 제목이 문단). margins는 쪽 여백(mm, 공문은 30, 15, 20, 15).
+
 ## 뼈대
 
-- `cover(title, subtitle='', org='', date='', tag='', art=None, scene=None, field=None, figures=None, figures_note='')`  
-  표지. field=[('연구 영역', '교육과정'), ('과제 번호', '교-4')]: 공모 계획서 표지 왼쪽 위 칸. figures=[(값, 단위, 이름), …]: 결과 보고서 표지의 큰 숫자(그림 대신), figures_note: 숫자 아래 한 줄. 프리셋의 cover: band(색 바탕 제목 칸) | rule(위아래 선) | card(둥근 색 판) | classic(겹선 틀) |
+- `cover(title, subtitle='', org='', date='', tag='', art=None, scene=None, field=None, figures=None, figures_note='', mark=None)`  
+  표지. 편집형 표지에 그림(scene)과 숫자(figures)를 함께 주면 위쪽을 먹색 면으로 깔고 제목을 흰 글자로 올린다(mark=('JUMP', [뜻…])이면 면 위 오른쪽에 사업 로고). field=[('연구 영역', '교육과정'), ('과제 번호', '교-4')]: 공모 계획서 표지 왼쪽 위 칸. figures=[(값, 단위, 이름), …]: 결과 보고서 표지의 큰 숫자(그림 대신), figures_note: 숫자 아래 한 줄. 프리셋의 cover: band(색 바탕 제목 칸) | rule(위아래 선) | card(둥근 색 판) | classic(겹선 틀) |
 - `toc(entries=None, title='차례', levels=2)`  
   차례. 새 쪽에서 시작하고, 차례 다음 내용도 새 쪽에서 시작한다. 쪽 번호 앞은 점선으로 채운다(오른쪽 탭).
 - `page(n)`  
   n쪽을 여기서 시작한다. 쪽 구성을 미리 정한 문서에서 쪽마다 한 번 부른다.
+- `motif(word, words=None, color=None)`  
+  문서의 상징 표지: 사업·모형 이름의 낱자 네모(예: JUMP, READ)를 이 뒤로 부르는 장 머리 오른쪽 끝에 작게 되풀이한다. 표지·머리말 로고와 같은 낱자라 문서마다 다른 얼굴이 생긴다. color를 주면 한 색.
 - `chapter(num, title, page_break=False, lede='')`  
-  장 제목. 프리셋의 chapter: plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠) |
+  장 제목. 프리셋의 chapter: text(표·도형 없는 문단 '1. 제목', plain 프리셋) | plate(둥근 제목판) | rule(번호 + 굵은 제목 + 가는 선) | ribbon(색 띠) |
 - `section(num, title, page_break=False)`  
-  절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선).
+  절 제목. 프리셋의 section: text(표 없는 문단 '가. 제목', plain 프리셋) | boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선).
 - `heading(title, page_break=False)`  
   번호 없는 제목(참고문헌, 부록). 차례에 장과 같은 수준으로 오른다.
 - `sub(text, page_break=False)`  
@@ -65,9 +69,9 @@
   SWOT 분석(2×2) + 전략(SO·ST·WO·WT). 각 칸은 짧은 항목 2~4개.
 - `system(rows, label_w=22.0, size=None, arrows=True)`  
   연구 체계도: 위에서 아래로 비전 → 주제 → 과제 → 세부 과제 → 기대 효과.
-- `acronym(items, size=None, node=11.0)`  
+- `acronym(items, size=None, node=11.0, color=None)`  
   머리글자 모형: items = [(글자, 낱말, 설명), …](3~6개). 글자는 원 안의 글(고칠 수 있다), 원은 이음선으로 잇는다.
-- `cycle(steps, center='', size=62.0, text_size=None, side=True)`  
+- `cycle(steps, center='', size=62.0, text_size=None, side=True, color=None)`  
   순환 도식: 원 둘레에 단계(3~6개)를 놓고 화살표로 잇는다. 모두 한글 도형(묶음)이라 글과 색을 고칠 수 있다. 원 안 이름은 모든 단계가 같은 크기로 들어가는 가장 큰 글자로 쓰고, 그래도 긴 이름만 어절 자리에서 두세 줄로 나눈다(원 밖으로 나가지 않게). 이름은 짧게, 설명은 옆 글에.
 - `gantt(months, rows, task_w=58.0, cat_w=0.0, size=None, terms=None, row_h=None, note_w=0.0, caption=None)`  
   월별 추진 일정. months = ['3', '4', …](달 이름), rows = [(추진 내용, [하는 달…]) | (분류, 추진 내용, [하는 달…]) | (…, 비고)].
@@ -75,8 +79,8 @@
   연구 과제 머리: 꼬리표(연구과제 n) + 과제 이름 + 목표 한 줄. 과제 이름은 체계도·검증 계획과 같은 낱말로. hue=False면 과제마다 색을 바꾸지 않고 주색 하나(과제 색이 문서에서 다른 뜻, 예: 주의할 수치에 쓰일 때).
 - `flow(steps, size=None, body_h=12.0)`  
   단계 흐름: steps = [(이름, 내용), ...]. 머리는 화살 모양 도형, 아래는 내용 칸. 한 표로 만든다(칸 너비가 같아 세로선이 맞는다).
-- `org(top, children, gap=None, size=None, body_h=11.0)`  
-  조직도(2단). top='이름' 또는 (이름, 설명), children=[(이름, 설명), ...](1~5개).
+- `org(top, children, gap=None, size=None, body_h=11.0, colors=None, icons=None)`  
+  조직도(2단). top='이름' 또는 (이름, 설명), children=[(이름, 설명), ...](1~5개). colors=[0, 1, 2, None]이면 팀 머리를 맡은 목표의 색으로, icons=['library', …]이면 팀 이름 앞에 아이콘.
 - `steps(items, style=None, size=None)`  
   단계. items = [(이름, 글), …] (3~6개). 번호 원을 이음선으로 잇는다. 이음선은 칸 끝에서 끝까지 닿아 틈이 없다.
 - `timeline(items, style=None, when_w=24.0, size=None, art=None, art_w=52.0)`  
@@ -105,8 +109,8 @@
   겹친 원 2~3개: items = [(이름, 짧은 글), …]. 가운데 이름표(center)는 너비를 글에 맞추고, 지름의 0.4를 넘으면 글자를 조금 줄이거나 두 줄로 나눠 이름표 높이를 늘린다. 겹친 곳은 두 색을 곱해 섞은 조각을 덮어 한글과 렌더러가 똑같이 그리고, 원 테두리는 맨 위에 다시 그려 잘리지 않는다. overlaps=['두 원이 겹친 자리 이름', …](1·2, 1·3, 2·3 차례)이면 겹친 자리에 이름을 넣는다. center는 셋이 겹친 가운데. side=[(머리, 글), …]이면 오른쪽에 점 목록.
 - `ring(items, center='', side=None, size=None, dia=None, inner=0.5, sub='')`  
   조각 고리 모형: 가운데 흰 원(center, sub) 둘레를 영역 조각 3~8개가 감싼다. 조각 이름은 조각 가운데에 맞춰 넣고, 바깥에 점선 고리를 두른다. side=[(머리, 글), …]이면 오른쪽에 번호 목록.
-- `hexagons(items, center=None, size=None, hx=None, side=None, icons=None)`  
-  벌집 모형: 가운데 육각형(center = (이름, 짧은 글), 짙은 주색, 큰 제목 글꼴) 둘레에 영역 육각형 2~6개(과제 색 테). hx는 육각형 한 변(mm). icons=['wrench', …]이면 둘레 이름 위에 색 선 아이콘.
+- `hexagons(items, center=None, size=None, hx=None, side=None, icons=None, tags=None)`  
+  벌집 모형: 가운데 육각형(center = (이름, 짧은 글), 짙은 주색, 큰 제목 글꼴) 둘레에 영역 육각형 2~6개(과제 색 테). hx는 육각형 한 변(mm). icons=['wrench', …]이면 둘레 이름 위에 두 톤 아이콘. tags=['실습', …]이면 칸마다 뜻 낱말의 색(색 열쇠)으로 칸과 옆 목록을 칠한다.
 - `radial(center, items, side=None, size=None, box=None, icons=None)`  
   가운데 원을 둘러싼 영역 원(3~8개): items = [(이름, 짧은 글[, 설명]), …]. side=True면 가운데 원(옅은 테두리 원 포함) + 양옆 둥근 카드를 화살표 선으로 잇는다. 카드 쪽 끝에 색 점, 원 쪽 끝에 화살촉. 왼쪽·오른쪽 카드 수가 달라도 한쪽 높이를 꽉 채운다. 가운데 이름은 원 안에 드는 한 가장 크게. icons=[…]이면 카드 왼쪽에 색 원 아이콘.
 - `pyramid(items, size=None, pw=None, band=None, caption=None, mono=True)`  
@@ -125,8 +129,8 @@
   핵심 문장 띠(한 문서에 한두 번). style: star(격식형, 별은 한글 도형) | rule(정제형, 위아래 선) | marker(캐주얼형, 형광 띠).
 - `stack(items, total=None, unit='', h=9.0, label='')`  
   구성비 띠 막대(가로 100%): items = [(이름, 값), …]. 칸 너비가 값에 비례하는 한 줄 표, 아래 줄에 이름과 값. 예산·응답 구성비에 쓴다(도넛 여러 개보다 견주기 쉽다). 작은 칸도 이름과 값이 한 줄에 들어가도록 너비를 넉넉히 잡는다.
-- `logo(text, parts=None)` → 줄 안 표기  
-  프로그램 이름을 낱자마다 과제 색으로: `b.para(b.logo('READ') + ' 모형은 …')`. `b.running_head = b.logo('READ') + ' 운영 계획서'`처럼 머리말에도 쓴다.
+- `logo(text, parts=None, color=None)` → 줄 안 표기  
+  프로그램 이름을 낱자마다 과제 색으로: `b.para(b.logo('READ') + ' 모형은 …')`. `b.running_head = b.logo('READ') + ' 운영 계획서'`처럼 머리말에도 쓴다. 모형이 한 과제에 딸리면 `color=`로 그 과제 색 하나(로고·머리글자 모형·순환 도식 모두 같은 색).
 - `series(i)` → 색  
   i번째 과제 색. 줄 안 표기에는 `{b:` + `b.series(0)[1:]` + `:글자}`.
 

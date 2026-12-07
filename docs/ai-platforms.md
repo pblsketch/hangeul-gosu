@@ -7,10 +7,10 @@
 | 쓰는 곳 | 설치 | 부탁하는 법 |
 |---|---|---|
 | Claude 앱(claude.ai, 데스크톱, 모바일) | [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)의 `hangeul-gosu.skill`을 설정의 스킬 메뉴에서 올리기 | "이 자료로 사업 계획서를 한글 파일로 만들어 줘" |
-| Claude Code | 아래 한 줄 설치, 또는 `git clone https://github.com/yoorrard/hangeul-gosu ~/.claude/skills/hangeul-gosu` | 같음(스킬이 저절로 켜짐) |
+| Claude Code | `/plugin marketplace add yoorrard/hangeul-gosu` → `/plugin install hangeul-gosu@hangeul-gosu`, 또는 아래 한 줄 설치 | 같음(스킬이 저절로 켜짐) |
 | ChatGPT | 스킬 메뉴의 '내 컴퓨터에서 올리기'로 `hangeul-gosu-offline.zip` 올리기 | 같음. 스킬 메뉴가 없으면 [대화에 zip 올리기](#chatgpt) |
 | Codex(CLI, 앱, IDE) | 아래 한 줄 설치, 또는 `git clone https://github.com/yoorrard/hangeul-gosu ~/.agents/skills/hangeul-gosu` | 같음, 또는 `$hangeul-gosu`로 불러 씀 |
-| Gemini CLI | `gemini skills install https://github.com/yoorrard/hangeul-gosu` | 같음 |
+| Gemini CLI | `gemini skills install https://github.com/yoorrard/hangeul-gosu`, MCP 도구까지 쓰려면 `gemini extensions install https://github.com/yoorrard/hangeul-gosu` | 같음 |
 | Cursor, GitHub Copilot, 그 밖의 에이전트 | `npx skills add yoorrard/hangeul-gosu`(설치된 에이전트를 찾아 넣음) 또는 저장소를 열기(`AGENTS.md`를 읽음) | 같음 |
 | Gemini 앱처럼 파이썬을 못 돌리는 대화형 AI | 설치 없음 | [JSON 설계서](spec.md)를 받아 내 컴퓨터에서 만들기 |
 
@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/yoorrard/hangeul-gosu/main/install.
 irm https://raw.githubusercontent.com/yoorrard/hangeul-gosu/main/install.ps1 | iex
 ```
 
-저장소를 이미 받았다면 그 폴더에서 `python3 install.py`만 실행해도 됩니다. `--list`로 넣을 곳을 먼저 보고, `--only claude`처럼 한 곳만 고르고, `--link`로 복사 대신 링크를 걸 수 있습니다. 넣는 곳은 `~/.claude/skills/hangeul-gosu`(Claude Code)와 `~/.agents/skills/hangeul-gosu`(Codex, Gemini CLI 등 공개 표준 폴더)입니다.
+저장소를 이미 받았다면 그 폴더에서 `python3 install.py`만 실행해도 됩니다. `python3 install.py --check`는 무엇이 갖춰졌고 무엇을 하면 되는지 보여 줍니다. 윈도에서 파이썬이 없으면 한 줄 설치가 winget으로 설치할지 묻습니다. `--list`로 넣을 곳을 먼저 보고, `--only claude`처럼 한 곳만 고르고, `--link`로 복사 대신 링크를 걸 수 있습니다. 넣는 곳은 `~/.claude/skills/hangeul-gosu`(Claude Code)와 `~/.agents/skills/hangeul-gosu`(Codex, Gemini CLI 등 공개 표준 폴더)입니다.
 
 | 쓰는 곳 | 쪽을 아래까지 자동으로 채우기(렌더러) |
 |---|---|
@@ -37,7 +37,7 @@ irm https://raw.githubusercontent.com/yoorrard/hangeul-gosu/main/install.ps1 | i
 ## Claude
 
 - **Claude 앱**: `hangeul-gosu.skill`을 설정의 스킬 메뉴에서 올립니다(조직 설정에 따라 메뉴 위치나 사용 여부가 다를 수 있습니다). 부탁하면 `SKILL.md`의 작업 순서를 따릅니다. 이미지 생성 커넥터(Canva 등)가 연결되어 있으면 삽화 자리까지 채웁니다.
-- **Claude Code**: 한 줄 설치를 쓰거나, `git clone https://github.com/yoorrard/hangeul-gosu ~/.claude/skills/hangeul-gosu` 뒤 `pip install -r ~/.claude/skills/hangeul-gosu/requirements.txt`. 한 프로젝트에서만 쓰려면 그 프로젝트의 `.claude/skills/hangeul-gosu`에 둡니다.
+- **Claude Code**: 플러그인으로 `/plugin marketplace add yoorrard/hangeul-gosu` 다음 `/plugin install hangeul-gosu@hangeul-gosu`. 또는 한 줄 설치를 쓰거나, `git clone https://github.com/yoorrard/hangeul-gosu ~/.claude/skills/hangeul-gosu` 뒤 `pip install -r ~/.claude/skills/hangeul-gosu/requirements.txt`. 한 프로젝트에서만 쓰려면 그 프로젝트의 `.claude/skills/hangeul-gosu`에 둡니다.
 - **MCP로**(Claude Desktop의 `claude_desktop_config.json`, Claude Code의 `claude mcp add`):
 
 ```json

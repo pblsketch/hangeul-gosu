@@ -41,6 +41,7 @@ class Deco:
             if self.T.get('image_tone', True) and self._mh():      # 흑백 삽화는 문서의 주제 색으로 입힌다
                 self._art.tone = (shade(self.C['accent'], 0.35), mix(tint(self.C['accent'], 0.35), tint(self.C.get('pop', self.C['accent']), 0.5), 0.45))
             self._art.ink = self.C['ink']
+            self._art.tone_sat = float(self.T.get('image_tone_sat', 8.0))
         return self._art
 
     def _mh(self):

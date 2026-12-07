@@ -7,6 +7,7 @@
     python3 install.py --link       # 복사 대신 이 폴더를 가리키는 링크(이 폴더를 고치거나 git pull하면 바로 반영)
     python3 install.py --no-pip     # 꾸러미 설치를 건너뜀
     python3 install.py --uninstall  # 넣은 스킬 폴더를 지움
+    python3 install.py --check      # 준비 점검: 파이썬, 꾸러미, 스킬 폴더, 쪽 채움 렌더러가 갖춰졌는지와 할 일
 
 넣는 곳
     claude   ~/.claude/skills/hangeul-gosu   Claude Code(터미널, VS Code·JetBrains 확장, 데스크톱 앱의 Code)
@@ -91,6 +92,51 @@ def place(path, link):
     say(f'  복사: {path}')
 
 
+PKGS = [('lxml', 'lxml'), ('PIL', 'Pillow'), ('resvg_py', 'resvg-py'), ('qrcode', 'qrcode'), ('numpy', 'numpy'), ('olefile', 'olefile'),
+        ('pypdf', 'pypdf'), ('xlrd', 'xlrd')]
+
+
+def check():
+    """준비 점검: 무엇이 갖춰졌고 무엇을 하면 되는지 한 화면에 보인다."""
+    import importlib
+    todo = []
+    ok_py = sys.version_info >= (3, 10)
+    say(f'파이썬 {sys.version.split()[0]}: ' + ('맞음' if ok_py else '3.10 이상이 필요'))
+    if not ok_py:
+        todo.append('파이썬 3.10 이상 설치: https://www.python.org/downloads/')
+    miss = []
+    for mod, pkg in PKGS:
+        try:
+            importlib.import_module(mod)
+        except Exception:
+            miss.append(pkg)
+    say('꾸러미: ' + ('모두 있음' if not miss else '없음 ' + ', '.join(miss)))
+    if miss:
+        todo.append(f'{sys.executable} -m pip install -r "{os.path.join(ROOT, "requirements.txt")}"')
+    for k, (p, who) in TARGETS.items():
+        say(f'스킬 폴더({who}): ' + ('있음' if os.path.lexists(p) else '없음'))
+    if not any(os.path.lexists(p) for p, _ in TARGETS.values()):
+        todo.append('python3 install.py  (스킬 폴더에 넣기)')
+    www = os.path.join(ROOT, 'tools', 'rhwp_www')
+    has_r = os.path.exists(os.path.join(www, 'rhwp.js'))
+    try:
+        importlib.import_module('playwright')
+        has_pw = True
+    except Exception:
+        has_pw = False
+    say('쪽 채움 렌더러: ' + ('있음' if (has_r and has_pw) else '없음(없어도 문서는 만들어지고, 쪽 끝은 한글에서 확인)'))
+    if not (has_r and has_pw):
+        todo.append('쪽을 아래까지 자동으로 채우려면: bash tools/setup_renderer.sh')
+    say('')
+    if todo:
+        say('할 일')
+        for t in todo:
+            say('  ' + t)
+    else:
+        say('준비가 끝났습니다. 쓰는 AI에서 "이 자료로 보고서를 한글 파일로 만들어 줘"처럼 부탁하세요.')
+    return not todo
+
+
 def main(argv):
     only = None
     if '--only' in argv:
@@ -99,6 +145,8 @@ def main(argv):
         if bad:
             sys.exit(f'--only에 쓸 수 있는 이름: {", ".join(TARGETS)} (받은 값: {", ".join(bad)})')
     keys = only or list(TARGETS)
+    if '--check' in argv:
+        sys.exit(0 if check() else 1)
     if '--list' in argv:
         for k in keys:
             p, who = TARGETS[k]

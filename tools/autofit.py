@@ -90,6 +90,7 @@ def view(page, is_note):
 def fit():
     M_LOW, M_HIGH, M_S = [float(x) for x in A.bottom.split(',')]
     st = load(FIT, {'ls': {}, 'fs': {}})
+    st.pop('join', None)      # 렌더러 없이 이어 쓴 쪽(flowfit.py)은 풀고, 계획한 쪽 구성대로 잰다
     st.setdefault('fx', {})
     cap, low_of, good, fcap, fgood = {}, {}, {}, {}, {}
     for it in range(A.iters):

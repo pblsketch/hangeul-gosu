@@ -22,6 +22,18 @@ t = d.table([30, 60, 30, 60],
              [val(4)]],
             heights=[9, 9, 8, 24], grid=False)
 b._obj(t)
+# 제목 문단 + 색 글씨 안내문 + 빈 문단, 빈 줄이 있는 예산표(합계 줄)
+b.add(d.p('1. 운영 계획', pp=d.pp(line=160, prev=5.0), size=12, bold=True, color=C['ink']))
+b.add(d.p('{c:0000FF:※ 운영 계획을 3줄 이내로 씁니다.}', pp=d.pp(line=160), size=10))
+b.add(d.p('', pp=d.pp(line=160), size=11))
+b.add(d.p('2. 예산', pp=d.pp(line=160, prev=4.0), size=12, bold=True, color=C['ink']))
+t2 = d.table([30, 90, 60],
+             [[lab('항목'), lab('산출 근거'), lab('금액(원)')],
+              [val(), val(), val()], [val(), val(), val()],
+              [lab('합계'), val(), val()]],
+             heights=[8, 8, 8, 8], grid=False)
+b._obj(t2)
+b.add(d.p('문의: **교무실**(전화 000-0000)', pp=d.pp(line=160, prev=3.0), size=10))
 b.add(d.p('위와 같이 신청합니다.', pp=d.pp(align='CENTER', line=160, prev=6.0), size=11))
 b.add(d.p('○○○○. ○○. ○○.', pp=d.pp(align='CENTER', line=160), size=11))
 b.add(d.p('{{학교명}}장', pp=d.pp(align='CENTER', line=160, prev=3.0), size=14, bold=True))

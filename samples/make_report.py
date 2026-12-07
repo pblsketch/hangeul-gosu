@@ -17,7 +17,8 @@ from gosu import Book
 out = sys.argv[1] if len(sys.argv) > 1 else 'out/report.hwpx'
 b = Book(preset=os.environ.get('GOSU_PRESET', 'refined'), running_head='2026 독서교육 선도학교 운영 결과 보고서(견본)',
          fit_state=os.path.join(HERE, 'report.fit.json'), tight_state=os.path.join(HERE, 'report.tight.json'),
-         toc_state=os.path.join(HERE, 'report.toc.json'), images=os.path.join(HERE, 'images'))
+         toc_state=os.path.join(HERE, 'report.toc.json'), images=os.path.join(HERE, 'images'),
+         overrides={'image_tone_sat': 34})      # 견본의 옅은 색 스케치(사진 자리 대신)를 주제 색 톤으로 맞춘다
 P0, P1, P2, P3 = (b.series(i)[1:] for i in range(4))      # 과제 색(줄 안 표기용)
 b.art_direction('학급 독서 운영 한 해의 결과 보고', audience='교원, 교육청 담당자, 학부모', setting='한국 초등학교 교실과 학교 도서관',
                 mood='차분하고 정돈된 편집 디자인')

@@ -5,6 +5,7 @@
   1) 낱말 하나가 도형 안쪽 너비보다 넓다(한글이 낱말 가운데서 글자 단위로 꺾는다)
   2) 줄 수 × 줄 높이가 도형 안쪽 높이보다 크다(글이 도형 위아래로 삐져나온다)
   3) 원 안 글: 글 덩어리의 위아래 끝에서 원의 폭이 줄보다 좁다(글이 원 선을 넘는다)
+  4) 작은 원·네모 안의 기호 한 글자('+', '→' 등): 글꼴의 기준선 때문에 가운데서 어긋나 보인다(막대·삼각형 도형으로 그린다)
 python3 lint_fit.py file.hwpx [--margin 1.0]"""
 import os, sys, re, zipfile, math
 from lxml import etree
@@ -167,6 +168,10 @@ def main(path, slack=0.6):
                 maxw = max(maxw, widest)
                 tw = tw or too
             name = repr(txt.replace('\n', ' ')[:16])
+            if len(txt.strip()) == 1 and txt.strip() in '+×−-→←↑↓▶◀▲▼' and W < 12.0:
+                # 작은 원·네모 안의 기호 한 글자는 글꼴의 기준선·폭 때문에 가운데서 어긋난다: 도형(막대·삼각형)으로 그린다
+                bad.append(f'  기호 글자를 도형 가운데에 둠(어긋나 보임): {name} 도형 {W:.1f}×{H:.1f}mm, 글자 대신 도형으로 그린다')
+                continue
             if tw:
                 bad.append(f'  낱말이 도형보다 넓음: {name} 낱말 {tw[0]!r} {tw[1]}mm > 안쪽 {tw[2]}mm')
             elif tot_h + (strict_extra if (rounded := (tag == 'ellipse' or int(shp.get('ratio', '0') or 0) >= 30)) else 0.0) > ih + (0.2 if rounded else slack):

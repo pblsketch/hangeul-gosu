@@ -4,8 +4,8 @@
     python3 tools/make_bundle.py            # dist/hangeul-gosu.skill(Claude 스킬), dist/hangeul-gosu-offline.zip(인터넷 없는 환경용)
 
 - hangeul-gosu.skill: 저장소 파일만(git에 올라간 것). Claude의 스킬 설정에 올린다.
-- hangeul-gosu-offline.zip: 저장소 파일 + wheels/(resvg-py, qrcode, olefile, pypdf, xlrd의 리눅스 x86_64용 wheel).
-  ChatGPT 코드 실행처럼 인터넷이 막힌 곳에서 pip install --no-index --find-links wheels resvg-py qrcode olefile pypdf xlrd 로 설치한다.
+- hangeul-gosu-offline.zip: 저장소 파일 + wheels/(resvg-py, qrcode, olefile, pypdf, xlrd, python-hwpx의 리눅스 x86_64용 wheel).
+  ChatGPT 코드 실행처럼 인터넷이 막힌 곳에서 pip install --no-index --find-links wheels resvg-py qrcode olefile pypdf xlrd python-hwpx 로 설치한다.
   wheel을 받으려면 이 명령을 돌리는 곳에서 pip가 꾸러미 저장소에 닿아야 한다.
 """
 import os, sys, subprocess, zipfile, tempfile, shutil
@@ -39,7 +39,7 @@ def main():
     os.makedirs(DIST, exist_ok=True)
     print('스킬:', zipit(os.path.join(DIST, 'hangeul-gosu.skill')))
     tmp = tempfile.mkdtemp(prefix='gosu-wheels-')
-    r = subprocess.run([sys.executable, '-m', 'pip', 'download', 'resvg-py', 'qrcode', 'olefile', 'pypdf', 'xlrd', '--no-deps', '-d', tmp, '--platform', 'manylinux2014_x86_64',
+    r = subprocess.run([sys.executable, '-m', 'pip', 'download', 'resvg-py', 'qrcode', 'olefile', 'pypdf', 'xlrd', 'python-hwpx', '--no-deps', '-d', tmp, '--platform', 'manylinux2014_x86_64',
                         '--python-version', '311', '--only-binary=:all:'], capture_output=True, text=True)
     whl = [f for f in os.listdir(tmp) if f.endswith('.whl')]
     if r.returncode or not whl:
@@ -49,7 +49,8 @@ def main():
                                            '- resvg-py: https://pypi.org/project/resvg-py/ (MIT. 안에 든 resvg: https://github.com/linebender/resvg)\n'
                                            '- qrcode: https://pypi.org/project/qrcode/ (BSD)\n'
                                            '- olefile: https://pypi.org/project/olefile/ (BSD), pypdf: https://pypi.org/project/pypdf/ (BSD), xlrd: https://pypi.org/project/xlrd/ (BSD)\n'
-                                           '설치: pip install --no-index --find-links wheels resvg-py qrcode olefile pypdf xlrd\n')
+                                           '- python-hwpx: https://pypi.org/project/python-hwpx/ (Apache-2.0, HWP 양식을 HWPX로 바꿀 때)\n'
+                                           '설치: pip install --no-index --find-links wheels resvg-py qrcode olefile pypdf xlrd python-hwpx\n')
     extra = [(os.path.join(tmp, f), os.path.join('wheels', f)) for f in whl] + [(note, 'wheels/WHEELS.txt')]
     print('오프라인 묶음:', zipit(os.path.join(DIST, 'hangeul-gosu-offline.zip'), extra), '·', ', '.join(whl))
     shutil.rmtree(tmp, ignore_errors=True)

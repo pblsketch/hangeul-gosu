@@ -77,7 +77,42 @@ def float_fill(p):
     return out
 
 
-def paras(sublist_or_root, bgs, top=False):
+SHAPES = (HP + 'rect', HP + 'ellipse', HP + 'polygon')
+
+
+def _box(el):
+    """묶음 안 도형의 (x, y, w, h): 바깥 묶음까지 자리를 더한다(hwpunit)."""
+    x = y = 0
+    e = el
+    while e is not None and e.tag in SHAPES + (HP + 'container',):
+        o = e.find(HP + 'offset')
+        if o is not None:
+            x += int(o.get('x', 0)); y += int(o.get('y', 0))
+        e = e.getparent()
+        if e is None or e.tag != HP + 'container' or e.getparent() is None or e.getparent().tag != HP + 'container':
+            break
+    sz = el.find(HP + 'curSz')
+    return x, y, int(sz.get('width', 0)) if sz is not None else 0, int(sz.get('height', 0)) if sz is not None else 0
+
+
+def under_fill(shape):
+    """바탕이 없는 글 상자 아래(같은 묶음에서 먼저 그려진, 글 상자 가운데를 덮는) 도형의 바탕색."""
+    top = shape
+    while top.getparent() is not None and top.getparent().tag == HP + 'container':
+        top = top.getparent()
+    if top is shape: return []
+    x, y, w, h = _box(shape); cx, cy = x + w / 2, y + h / 2
+    best = None
+    for el in top.iter(*SHAPES):
+        if el is shape: break
+        f = [m.get('faceColor') for m in el.findall(HC + 'fillBrush/' + HC + 'winBrush') if (m.get('faceColor') or '').startswith('#')]
+        if not f: continue
+        bx, by, bw, bh = _box(el)
+        if bx <= cx <= bx + bw and by <= cy <= by + bh: best = f[0].upper()
+    return [best] if best else []
+
+
+def paras(sublist_or_root, bgs, top=False, any_bg=False):
     for p in sublist_or_root.findall(HP + 'p'):
         if top:
             if p.get('pageBreak') == '1':
@@ -91,7 +126,7 @@ def paras(sublist_or_root, bgs, top=False):
                 used[font] += len(t)
                 back = [shade] if shade else (bgs or ['#FFFFFF'])
                 if re.fullmatch(r'#[0-9A-Fa-f]{6}', col):
-                    r = min(contrast(col, b) for b in back)
+                    r = (max if any_bg else min)(contrast(col, b) for b in back)
                     if top and not shade and not bgs and FLOAT['bg']:      # 색 판이 깔린 쪽: 색 판이나 흰 종이 가운데 하나와 대비가 맞으면 된다
                         r = max(contrast(col, b) for b in FLOAT['bg'] + ['#FFFFFF'])
                     if r < 4.5: low.append((round(r, 1), col, back[0], size, t[:22]))
@@ -114,7 +149,13 @@ def paras(sublist_or_root, bgs, top=False):
                         shape = dt.getparent()
                         b = [m.get('faceColor') for m in shape.findall(HC + 'fillBrush/' + HC + 'winBrush') if (m.get('faceColor') or '').startswith('#')]
                         b += [m.get('value') for m in shape.findall(HC + 'fillBrush/' + HC + 'gradation/' + HC + 'color')]
-                        for sl in dt.findall(HP + 'subList'): paras(sl, [x.upper() for x in b if x and len(x) == 7])
+                        b = [x.upper() for x in b if x and len(x) == 7]
+                        any_ = False
+                        if not b:      # 바탕 없는 글 상자: 같은 묶음 아래 도형의 색, 없으면 쪽에 깔린 색 판(그 위일 수도, 흰 종이 위일 수도)
+                            b = under_fill(shape)
+                            if not b and FLOAT['bg']:
+                                b, any_ = FLOAT['bg'] + ['#FFFFFF'], True
+                        for sl in dt.findall(HP + 'subList'): paras(sl, b, any_bg=any_)
 
 
 for n in sorted(x for x in z.namelist() if re.match(r'Contents/section\d+\.xml', x)):

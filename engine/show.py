@@ -255,6 +255,8 @@ class Show:
         size = size or self.Z['table']
         labels = labels or {'S': ('강점', 'Strength'), 'W': ('약점', 'Weakness'), 'O': ('기회', 'Opportunity'), 'T': ('위협', 'Threat')}
         cols = {'S': self.series(0), 'W': self.series(1), 'O': self.series(2), 'T': self.series(3)}
+        if getattr(self, '_ckeys', None):      # 색 열쇠가 있는 문서: 과제 색과 뜻이 겹치지 않는 짝(강점·기회 먹색 계열, 약점·위협 갈색 계열)
+            cols = {'S': C['ink'], 'O': mix(C['ink'], '#5E8FB8', 0.55), 'W': '#9A6A3C', 'T': '#7D4F55'}
         P, g = 22.0, 1.2
         tw = round((self.W - 2 * P - g) / 2, 2)
         R, r = 9.0, 1.6
@@ -511,10 +513,12 @@ class Show:
         r0, legend = [], []
         if label:
             r0.append(Cell(label, align='CENTER', va='CENTER', size=size, bold=True, color=C['ink'], font=F['head'], word=True))
+        pcts = [v / tot * 100 for _n, v in items]
+        dec = any(abs(p_ - round(p_)) >= 0.05 for p_ in pcts)      # 한 조각이라도 소수가 있으면 모두 소수 첫째 자리로(52.6%와 11%가 섞이지 않게)
         for i, ((name, v), w) in enumerate(zip(items, ws)):
             col = self._kcol(name, i)
-            pct = v / tot * 100
-            ptxt = f'{pct:.1f}%'.replace('.0%', '%')
+            pct = pcts[i]
+            ptxt = f'{pct:.1f}%' if dec else f'{pct:.0f}%'
             inside = w >= self.D.est_mm(ptxt, size + 0.6) * 1.1 + 1.6      # 칸 안에 비율이 넉넉히 들 때만
             r0.append(Cell(ptxt if inside else '', bfid=d.bf(fill=col, r=('SOLID', 0.6, '#FFFFFF')), align='CENTER', va='CENTER',
                            size=size + 0.6, bold=True, color=ink_on(col), margin=(0.2, 0.2, 0, 0), font=F['num']))
@@ -558,9 +562,10 @@ class Show:
             if isinstance(body, (list, tuple)):
                 r1.append(Cell(self._bul_ps(body, size), bfid=d.bf(t=('SOLID', 0.4, col)), va='TOP', margin=(1.6, 1.6, 1.6, 0.6)))
                 hb = max(hb, self._bul_h(body, ws[i] - 3.2, size) + 2.4)
-            else:
-                r1.append(Cell(body, bfid=d.bf(t=('SOLID', 0.4, col)), va='TOP', size=size, color=C['text'], line=132, margin=(1.6, 1.6, 1.6, 0.6), word=True))
-                hb = max(hb, self._th(body, ws[i] - 3.2, size, 132) + 2.4)
+            else:      # 짧은 설명은 화살 띠 안 이름과 같은 가운데 줄에 맞춘다(첫 칸은 오른쪽 끝이 뾰족해 이름이 조금 왼쪽에 선다)
+                ml, mr = (1.0, 1.4 + tip) if i == 0 else (1.2, 2.0)
+                r1.append(Cell(body, bfid=d.bf(t=('SOLID', 0.4, col)), align='CENTER', va='TOP', size=size, color=C['text'], line=132, margin=(ml, mr, 1.6, 0.6), word=True))
+                hb = max(hb, self._th(body, ws[i] - ml - mr, size, 132) + 2.4)
         self._obj(d.table(ws, [r0, r1], heights=[h + 0.4, round(hb, 1)], grid=False), prev=1.0, nxt=1.0)
 
     # ------------------------------------------------------------------ 겹친 원
@@ -1192,9 +1197,12 @@ class Show:
             texts.append(G.el('rect', Lw - tx_ - 1.4, hs[i], text=tp, fill=None, line=S.NOLINE, margin=(0, 1.0, 0.6, 0.6), at=(tx_, y), level=1, valign='CENTER'))
             y += hs[i]
             if i < n - 1:
-                kids.append(G.el('ellipse', 5.6, 5.6, fill='#FFFFFF', line=('SOLID', 0.6, C['muted']), at=(Lw / 2 - 2.8, y + pg / 2 - 2.8), level=1,
-                                 text=d.p('+', pp=d.pp(align='CENTER', line=100), size=size + 2.0, bold=True, color=C['ink'], font=F['head']), margin=(0, 0, 0, 0),
-                                 valign='CENTER'))
+                # '+' 글자는 글꼴마다 기준선과 폭이 달라 원 가운데서 어긋난다: 글자 대신 가로·세로 막대 둘로 그려 정확히 가운데에 둔다
+                cx_, cy_ = Lw / 2, y + pg / 2
+                cd_ = min(5.0, pg - 1.2)      # 원은 위아래 카드 테두리에 닿지 않게(간격보다 1.2mm 작게)
+                kids.append(G.el('ellipse', cd_, cd_, fill='#FFFFFF', line=('SOLID', 0.5, C['muted']), at=(cx_ - cd_ / 2, cy_ - cd_ / 2), level=1))
+                kids.append(G.el('rect', cd_ * 0.52, 0.66, fill=C['ink'], line=S.NOLINE, at=(cx_ - cd_ * 0.26, cy_ - 0.33), level=1))
+                kids.append(G.el('rect', 0.66, cd_ * 0.52, fill=C['ink'], line=S.NOLINE, at=(cx_ - 0.33, cy_ - cd_ * 0.26), level=1))
                 y += pg
         # 가운데 큰 화살(덩어리 화살표)
         ah = min(H * 0.42, 26.0)

@@ -18,7 +18,7 @@
 만든 그림은 내용이 같으면 같은 파일을 다시 쓴다(파일 이름이 내용의 해시).
 SVG를 PNG로 바꾸는 데 resvg-py를 쓴다(pip install resvg-py). QR은 qrcode(pip install qrcode).
 """
-import os, json, math, hashlib, random, tempfile
+import os, re, json, math, hashlib, random, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -469,11 +469,24 @@ class Art:
             raise KeyError(f'아이콘 "{name}"이 없습니다. 비슷한 이름: {near or "(없음)"}')
         return (f'<g fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{inner}</g>')
 
-    def icon(self, name, color=None, size=6.0, bg=None, shape='circle', stroke=2.0, ring=None):
-        """아이콘 그림. bg를 주면 그 색 바탕(circle | round | square | blob) 위에 올린다. size: 한 변 mm."""
+    _NODUO = {'chart-column', 'chart-bar', 'chart-line', 'chart-no-axes-column', 'presentation', 'route', 'trending-up', 'trending-down', 'library', 'wifi'}
+
+    def _icon_fill(self, name, color):
+        """두 톤 아이콘의 옅은 면: 아이콘의 도형·패스를 같은 색의 옅은 빛으로 채운다(선만 있는 흔한 아이콘보다 손본 느낌, 인쇄에서도 또렷하다)."""
+        if name in self._NODUO or str(color).upper() in ('#FFFFFF', '#FFF', 'WHITE'):
+            return ''
+        inner = _icons().get(name, '')
+        els = re.findall(r'<(circle|rect|ellipse|polygon|path)\b([^>]*?)/?>', inner)
+        if not els:
+            return ''
+        return f'<g fill="{tint(color, 0.74)}" stroke="none">' + ''.join(f'<{t}{a}/>' for t, a in els) + '</g>'
+
+    def icon(self, name, color=None, size=6.0, bg=None, shape='circle', stroke=2.0, ring=None, duo=True):
+        """아이콘 그림. bg를 주면 그 색 바탕(circle | round | square | blob) 위에 올린다. size: 한 변 mm.
+        duo=True(바탕 없는 아이콘): 선 아래에 옅은 면을 깐 두 톤 아이콘."""
         c = color or self.col(0)
         if bg is None:
-            b = self._icon_svg(name, c, stroke)
+            b = (self._icon_fill(name, c) if duo else '') + self._icon_svg(name, c, stroke)
             return self._png('ico', f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 26 26">{b}</svg>', size, ppmm=max(self.ppmm, 16))
         V = 48.0
         if shape == 'circle':
@@ -682,7 +695,8 @@ class Art:
             import numpy as _np
             a = _np.asarray(im).astype(int)
             ch = a.max(-1) - a.min(-1)
-            if ch.mean() < 8 and _np.percentile(ch, 95) < 30:      # 거의 흑백인 그림만(옅은 색이 든 삽화를 몇 장만 물들이면 한 문서 안에서 그림체가 갈린다)
+            lim = getattr(self, 'tone_sat', 8.0)      # 기본: 거의 흑백인 그림만. 문서 설정 image_tone_sat로 옅은 색 스케치까지 넓힐 수 있다
+            if ch.mean() < lim and _np.percentile(ch, 95) < max(30, lim * 3):      # 거의 흑백인 그림만(옅은 색이 든 삽화를 몇 장만 물들이면 한 문서 안에서 그림체가 갈린다)
                 g = ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=0.5)
                 im = ImageOps.colorize(g, black=tone[0], white='#FFFFFF', mid=tone[1], blackpoint=0, whitepoint=246, midpoint=150)
         S = 3

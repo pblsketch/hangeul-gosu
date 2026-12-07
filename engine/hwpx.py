@@ -632,6 +632,8 @@ class Doc:
         text = re.sub(r'(\d[\d,.]*(?:만|천|억|백만|천만)?) (원|명|곳|개|개월|시간|호|회|쪽|점|권|건|학급|차시)',
                       lambda m: m.group(1) + chr(160) + m.group(2), text)
         text = re.sub(r'(?<![가-힣])(월|주|연|총|약|매월|매주) (\d)', lambda m: m.group(1) + chr(160) + m.group(2), text)      # '월 100만 원', '주 1회'
+        # 날짜 '2026. 12. 31.', '2. 23.(화)'는 묶음 빈칸으로: 날짜가 두 줄로 갈리지 않게('2.'만 줄 끝에 남지 않게)
+        text = re.sub(r'(\d\.) (?=\d{1,2}\.(?:[\s(~)]|$|\d))', lambda m: m.group(1) + chr(160), text)
         key = _hashlib.md5(re.sub(r'\{([a-z]):[0-9A-Fa-f]{6}:', r'{\1:', re.sub(r'\s', '', text)).encode('utf8')).hexdigest()[:12]      # 줄 안 표기의 색 번호는 빼고 잰다(주제 색을 바꿔도 조정이 남게)
         self.pidmap[pid] = key      # 문단 번호 → 글 지문(내용이 바뀌어도 조정이 다른 문단으로 옮겨 가지 않게)
         if key in self.tight:   # 한두 글자만 넘어가는 문단: 자간을 살짝 줄임

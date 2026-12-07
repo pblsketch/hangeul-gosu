@@ -121,7 +121,9 @@ www = os.environ.get('RHWP_WWW', os.path.join(HERE, 'rhwp_www'))
 if '--no-render' in sys.argv or not os.path.exists(os.path.join(www, 'rhwp.js')):
     o, rc = run('estimate.py', src)
     nb = o.count('넘칠 수 있음') + o.count('아래가 빔')
-    add('쪽 어림(렌더러 없이 ±7%)', warn=nb, note=(o.split(': ', 1)[-1].split('  →')[0][:60] if o.strip() else '') + ' · 한글에서 확인')
+    nf = o.count('많이 빔')
+    add('쪽 어림(렌더러 없이 ±7%)', fix=nf, warn=nb, note=(o.split(': ', 1)[-1].split('  →')[0][:60] if o.strip() else '') + ' · 한글에서 확인'
+        + (' · 많이 빈 쪽: 장마다 쪽을 나누지 말고 이어 쓰거나, 받은 자료 안에서 그 쪽 내용을 더한다' if nf else ''))
 else:
     d = src + '.render'
     for f in glob.glob(os.path.join(d, 'r*.svg')): os.remove(f)
@@ -132,6 +134,18 @@ else:
     else:
         n = int(m.group(1)); mx = cfg.get('max_pages')
         add('쪽수(렌더러 기준)', fix=1 if (mx and n > mx) else 0, note=f'{n}쪽' + (f' / 제한 {mx}쪽' if mx else '') + ' · 한글에서 다시 확인')
+        try:      # 쪽 아래 빈 자리: 마지막 쪽·표지·차례가 아닌데 4분의 1 넘게 빈 쪽은 쪽 나눔을 빼거나 내용을 더한다
+            sys.path.insert(0, HERE); import pagetext
+            pg, full = pagetext.page_infos(src, d)
+            info = json.load(open(src + '.heads.json', encoding='utf8')) if os.path.exists(src + '.heads.json') else {}
+            skip = {0} if info.get('cover') else set()
+            if info.get('toc'): skip.add(1 if info.get('cover') else 0)
+            fill = [(i + 1, p_['bottom'] / full) for i, p_ in enumerate(pg[:-1]) if i not in skip and full]
+            low = [f'{i}쪽 {r:.0%}' for i, r in fill if r < 0.75]
+            mid = [f'{i}쪽 {r:.0%}' for i, r in fill if 0.75 <= r < 0.88]
+            add('쪽 아래 빈 자리', fix=len(low), warn=len(mid), note=', '.join(low + mid) + (' · 장마다 쪽을 나누지 말고 이어 쓰거나 내용을 더한다' if low else ''))
+        except Exception as e:
+            add('쪽 아래 빈 자리', note=f'재지 못함({e.__class__.__name__})')
         o, rc = run('tails.py', d, '3')
         add('꼬리 줄(한두 글자만 넘어간 줄)', warn=num(o, 'tails'), note='표 머리 칸은 잘못 잡힐 수 있음' if num(o, 'tails') else '')
 
