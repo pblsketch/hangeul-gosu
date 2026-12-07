@@ -21,7 +21,7 @@ def convert(src, dst=None):
     r = subprocess.run([sys.executable, '-c', code, os.path.abspath(src), os.path.abspath(dst)], capture_output=True, text=True, cwd='/')
     if r.returncode or not os.path.exists(dst):
         err = (r.stderr or r.stdout).strip().splitlines()[-1:] or ['']
-        hint = ('python-hwpx가 없습니다: pip install python-hwpx' if 'No module named' in err[0] else err[0][:200])
+        hint = ('python-hwpx가 없습니다: pip install python-hwpx(인터넷이 없으면 오프라인 묶음 폴더에서 pip install --no-index --find-links wheels python-hwpx)' if 'No module named' in err[0] else err[0][:200])
         raise RuntimeError(f'HWP를 HWPX로 바꾸지 못했습니다({hint}). 한글에서 HWPX로 저장해 달라고 하고, 그 전에 양식을 버리고 새로 짜지 않습니다.')
     return dst
 
