@@ -69,12 +69,14 @@
 
 | 쓰는 곳 | 설치 |
 |---|---|
-| Claude 앱(claude.ai, 데스크톱) | [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)의 `hangeul-gosu.skill`을 설정의 스킬 메뉴에서 올립니다. |
-| ChatGPT | 스킬 메뉴의 '내 컴퓨터에서 올리기'로 `hangeul-gosu-offline.zip`을 올립니다. 메뉴가 없으면 [대화에 올리는 방법](docs/ai-platforms.md#chatgpt). |
+| Claude 앱(claude.ai, 데스크톱) | [`hangeul-gosu.skill` 받기](https://github.com/yoorrard/hangeul-gosu/releases/latest/download/hangeul-gosu.skill) → 설정의 스킬 메뉴에서 올립니다. |
+| ChatGPT | [`hangeul-gosu-offline.zip` 받기](https://github.com/yoorrard/hangeul-gosu/releases/latest/download/hangeul-gosu-offline.zip) → 스킬 메뉴의 '내 컴퓨터에서 올리기'로 올립니다. 스킬 메뉴가 없으면 대화에 zip을 올리고 "올린 zip을 풀고 hangeul-gosu/SKILL.md를 읽은 뒤 그대로 해 줘"라고 먼저 말합니다. |
 | Claude Code | `/plugin marketplace add yoorrard/hangeul-gosu` 다음 `/plugin install hangeul-gosu@hangeul-gosu`, 또는 아래 한 줄 설치 |
 | Codex | 아래 한 줄 설치(스킬 폴더 `~/.agents/skills`에 넣습니다) |
 | Gemini CLI | `gemini skills install https://github.com/yoorrard/hangeul-gosu`(MCP 도구까지는 `gemini extensions install https://github.com/yoorrard/hangeul-gosu`) |
 | Cursor, GitHub Copilot 등 | `npx skills add yoorrard/hangeul-gosu`, 또는 저장소를 열면 `AGENTS.md`를 읽습니다. |
+
+셸을 쓰는 AI(Claude Code, Codex, Gemini CLI, Cursor)에게는 이 저장소 주소를 주고 "README대로 한글 고수를 설치해 줘"라고만 해도 됩니다. 직접 설치하려면 한 줄이면 됩니다.
 
 ```bash
 # 맥·리눅스: Claude Code·Codex·Gemini CLI의 스킬 폴더에 넣고 파이썬 꾸러미까지 설치

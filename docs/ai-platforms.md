@@ -6,9 +6,9 @@
 
 | 쓰는 곳 | 설치 | 부탁하는 법 |
 |---|---|---|
-| Claude 앱(claude.ai, 데스크톱, 모바일) | [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)의 `hangeul-gosu.skill`을 설정의 스킬 메뉴에서 올리기 | "이 자료로 사업 계획서를 한글 파일로 만들어 줘" |
+| Claude 앱(claude.ai, 데스크톱, 모바일) | [`hangeul-gosu.skill` 받기](https://github.com/yoorrard/hangeul-gosu/releases/latest/download/hangeul-gosu.skill) → 설정의 스킬 메뉴에서 올리기 | "이 자료로 사업 계획서를 한글 파일로 만들어 줘" |
 | Claude Code | `/plugin marketplace add yoorrard/hangeul-gosu` → `/plugin install hangeul-gosu@hangeul-gosu`, 또는 아래 한 줄 설치 | 같음(스킬이 저절로 켜짐) |
-| ChatGPT | 스킬 메뉴의 '내 컴퓨터에서 올리기'로 `hangeul-gosu-offline.zip` 올리기 | 같음. 스킬 메뉴가 없으면 [대화에 zip 올리기](#chatgpt) |
+| ChatGPT | [`hangeul-gosu-offline.zip` 받기](https://github.com/yoorrard/hangeul-gosu/releases/latest/download/hangeul-gosu-offline.zip) → 스킬 메뉴의 '내 컴퓨터에서 올리기'로 올리기 | 같음. 스킬 메뉴가 없으면 [대화에 zip 올리기](#chatgpt) |
 | Codex(CLI, 앱, IDE) | 아래 한 줄 설치, 또는 `git clone https://github.com/yoorrard/hangeul-gosu ~/.agents/skills/hangeul-gosu` | 같음, 또는 `$hangeul-gosu`로 불러 씀 |
 | Gemini CLI | `gemini skills install https://github.com/yoorrard/hangeul-gosu`, MCP 도구까지 쓰려면 `gemini extensions install https://github.com/yoorrard/hangeul-gosu` | 같음 |
 | Cursor, GitHub Copilot, 그 밖의 에이전트 | `npx skills add yoorrard/hangeul-gosu`(설치된 에이전트를 찾아 넣음) 또는 저장소를 열기(`AGENTS.md`를 읽음) | 같음 |
@@ -65,7 +65,7 @@ ChatGPT도 같은 꼴의 스킬을 읽습니다. 스킬 메뉴에서 만들기 �
 
 ### 대화에 올리기(스킬 메뉴가 없을 때)
 
-1. [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)에서 `hangeul-gosu-offline.zip`을 받습니다(직접 만들려면 `python3 tools/make_bundle.py`).
+1. [`hangeul-gosu-offline.zip`](https://github.com/yoorrard/hangeul-gosu/releases/latest/download/hangeul-gosu-offline.zip)을 받습니다(직접 만들려면 `python3 tools/make_bundle.py`).
 2. 대화에 zip을 올리고 [`chatgpt-instructions.md`](chatgpt-instructions.md)의 지침을 붙여 넣은 뒤 부탁합니다. 자주 쓰면 **맞춤 GPT**를 만들어 zip을 '지식'에 올리고, 지침을 '지침'에 붙이고, '코드 인터프리터'를 켭니다.
 3. ChatGPT가 만든 `.hwpx`를 내려받아 한글에서 엽니다.
 
