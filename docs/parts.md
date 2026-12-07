@@ -47,9 +47,9 @@
 
 ## 표
 
-- `table(cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6, caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=False, hl=None)`  
+- `table(cols, header, rows, aligns=None, label_col=True, size=None, row_h=6.0, bullets=False, prev=0.6, nxt=0.6, caption=None, repeat_header=False, unit=None, source=None, note=None, total=False, zebra=None, corner=None, merge_labels=False, hl=None, em=None)`  
   머리행 + 본문행 표. cols: 칸 너비(mm, 합이 본문 너비. None이면 글 길이로 자동), rows: 문자열이나 Cell. label_col: 첫 칸을 이름 칸으로 꾸밈. merge_labels=True: 첫 칸에 같은 이름이 이어지면 한 칸으로 합침. 수치 열은 가운데 정렬.
-  hl=[열 번호, …]: 그 열을 강조색 옅은 바탕 + 굵은 짙은 글로(학습한 계획서의 '시사점'·'반영 사항' 열). 표 너비가 본문 너비의 85% 이상이면 본문 너비까지 넓힌다.
+  hl=[열 번호, …]: 그 열을 강조색 옅은 바탕 + 굵은 짙은 글로(학습한 계획서의 '시사점'·'반영 사항' 열). em=[열 번호, …]: 바탕 없이 글만 굵은 짙은 주색으로(목표 값 같은 핵심 열). 표 너비가 본문 너비의 85% 이상이면 본문 너비까지 넓힌다.
 - `keyvalue(pairs, label_w=27.0, size=None)`  
   이름 칸 | 내용 칸 표(머리행 없음).
 - `bar_table(header, rows, value_col, cols=None, max_value=None, unit='', size=None, bar_w=46.0, aligns=None, caption=None, source=None)`  
@@ -92,6 +92,9 @@
 
 과제·영역마다 주제 색 4색을 나눠 칠한다(`b.series(i)`). 모두 한글 도형과 표라 받은 사람이 글자와 색을 고칠 수 있다.
 
+- `color_keys({'실습': 0, '고용': 1, '정착': 2, '멘토': 3})`  
+  색 열쇠: 낱말마다 과제 색을 문서 전체에 고정한다. 이름에 그 낱말이 든 단계(`steps`), 결합 모형 칸, 로드맵 카드, 월별 일정 줄, 구성비 막대, 단계 막대, 방사형 카드, 벌집 칸, 표지·근거 숫자는 쪽이 바뀌어도 같은 색이다. 맞는 낱말이 없는 칸은 회청색이고, 매트릭스·강조 열 표·핵심 문장 띠는 과제 색 대신 먹색을 쓴다(색 하나가 두 뜻을 갖지 않게). 로고(`logo`)의 낱자 색이 같은 차례라 로고가 곧 색 범례가 된다. 과제나 단계가 여러 도식에 되풀이되는 계획서에 쓴다.
+
 - `pillars(items, top=None, bottom=None, size=None, gap=3.0, arrow=True, mono=False)`  
   과제 기둥형 모형: 주제 띠 → 기둥(큰 번호 원, 색 테 카드, 항목, 색 화살표, 결과 칸) → 성과 띠. items = [(제목, 부제, [항목…], 결과), …](2~4개). mono=True면 주색 하나(결재 문서처럼 과제를 색으로 가를 까닭이 없을 때).
 - `swot(S, W, O, T, strategy=None, style='petal' | 'circle')`, `swot_petal(...)`, `swot_circle(...)`  
@@ -106,6 +109,16 @@
   벌집 모형: 가운데 육각형(center = (이름, 짧은 글), 짙은 주색) 둘레에 영역 육각형 2~6개(과제 색 테). hx는 육각형 한 변(mm).
 - `radial(center, items, side=None, size=None, box=None)`  
   가운데 원을 둘러싼 영역 원(3~8개): items = [(이름, 짧은 글[, 설명]), …]. side=True면 가운데 원(옅은 테두리 원 포함) + 양옆 둥근 카드를 화살표 선으로 잇는다. 카드 쪽 끝에 색 점, 원 쪽 끝에 화살촉. 왼쪽·오른쪽 카드 수가 달라도 한쪽 높이를 꽉 채운다.
+- `pyramid(items, size=None, pw=None, band=None, caption=None, mono=True)`  
+  피라미드(위계·비전 체계): items = [(이름, 짧은 글, 설명), …](3~5층, 위층부터). 층 안에 이름과 짧은 글, 오른쪽에 층 높이에 맞춘 설명과 점선. 먹색 한 색의 짙기로 층을 나눠 꼭대기(비전)가 가장 짙고, 꼭대기 설명은 크고 굵다. mono=False면 꼭대기 먹색 + 아래층 과제 색.
+- `combine(parts, result, size=None, lw=None, logo=False, logo_words=None)`  
+  결합 모형: 왼쪽 요소들(parts = [(이름, 짧은 글), …], 2~4개)을 +로 더해 큰 화살표로 오른쪽 결과 판(result = (이름, 짧은 글[, [항목…]]))에 잇는다. 항목을 (값, 이름) 짝으로 주면 결과 판 아래에 큰 숫자 줄로 둔다. logo=True면 결과 이름의 영문 낱자에 과제 색, logo_words=['실습', …]이면 그 아래에 'J 실습 · U 고용 …' 범례 줄.
+- `funnel(items, unit='', size=None, fw=None, band=9.6, fmt='{:,.0f}', note=None, kind='funnel')`  
+  단계를 거치며 줄어드는 수. items = [(단계, 값, 짧은 글), …](3~6단계). kind='funnel': 깔때기 띠 안에 단계와 값. kind='bars': 막대 길이가 값에 비례하는 단계 막대(수치가 정직하게 보인다, 왼쪽에 단계 이름). 어느 쪽이든 오른쪽에 앞 단계 대비 비율과 짧은 글을 두 칸으로 둔다(짧은 글이 두 줄이 되어도 글의 시작선이 맞는다). 값은 받은 자료의 숫자만.
+- `roadmap(phases, size=None, card_h=None)`  
+  단계 로드맵: phases = [(기간, 단계 이름, [할 일…], 이정표), …](3~5단계). 화살촉이 있는 시간 축 위에 기간과 이정표(◆), 아래에 같은 높이의 단계 카드. 계단식 대신 나란히 둔다.
+- `matrix(items, x_label=('낮음', '높음'), y_label=('낮음', '높음'), x_title='', y_title='', quads=None, side=None, size=None, mw=None, mh=None, side_pos='right')`  
+  2×2 매트릭스: items = [(이름, x, y), …](x·y는 0~1). quads = (왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래) 칸 이름. 오른쪽 위 칸이 가장 짙다. 점·칸 이름·설명 머리가 칸마다 같은 색이고, 점 이름은 가운데 선을 넘지 않는 쪽에 붙는다. side=[(칸 이름, 글), …]이면 번호 설명: side_pos='right'(오른쪽) | 'below'(매트릭스를 본문 너비로 키우고 아래에 칸 색 단으로 나란히).
 - `voices(items, cols=2, size=None)`  
   면담·설문에서 들은 말: items = [(아이콘 이름, 누구, 말), …]. 얼굴 자리는 아이콘 원, 말은 말풍선 도형.
 - `keyline(text, mark='★', color=None, size=None, style=None)`  
@@ -132,7 +145,9 @@
 - `donuts(items, size=None, color=None)`  
   도넛 줄. items = [(백분율, 이름[, 덧붙임]), …] (1~4개). 가운데 숫자는 칸의 글이다. 값은 확인한 것만.
 - `linechart(labels, series, names=None, h=34.0, unit='', values=True, colors=None, ymin=None, ymax=None, area=False)`  
-  선 그래프. labels: 가로 이름, series: [[값…], …], names: 계열 이름. 그림 아래에 가로 이름과 값 줄을 표로 붙인다(값은 글이라 고칠 수 있다).
+  선 그래프(그림). labels: 가로 이름, series: [[값…], …], names: 계열 이름. 그림 아래에 가로 이름과 값 줄을 표로 붙인다(값은 글이라 고칠 수 있다).
+- `colchart(labels, series, names=None, unit='', suffix='', h=36.0, w=None, fmt='{:g}', colors=None, ymin=None, ymax=None, kind='bar', note=None)`  
+  세로 막대(계열이 둘 이상이면 묶은 막대) 또는 꺾은선(kind='line') 그래프를 한글 도형으로 그린다. 막대·점·값·이름이 모두 도형과 글이라 받은 사람이 한글에서 고친다(그림 그래프와 다르다). 두 계열(시범·목표, 지난해·올해)이면 앞 계열은 회색, 뒤 계열은 주색. 막대는 0에서 시작하고, 꺾은선에 ymin을 주면 왼쪽에 눈금 값과 옅은 눈금선을 둔다(어디서 시작하는지 보이게). suffix='%'는 값 뒤에, unit='천 명'은 왼쪽 위 '(단위: …)'로. 값은 받은 자료의 숫자만.
 
 ## 안내·소식
 

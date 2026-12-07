@@ -71,18 +71,25 @@ def order(s, m):
     w, h = s['w_mm'], s['h_mm']
     shape = 'wide landscape' if w > h * 1.15 else ('tall portrait' if h > w * 1.15 else 'near-square')
     parts = [f'Subject: {(s["brief"] or s["name"]).rstrip(". ")}.']
+    ctx = ' '.join(str(D.get(k, '')) for k in ('topic', 'setting', 'audience'))
+    school = any(k in ctx for k in ('학교', '초등', '중학', '고등학', '학생', '교실', '교원', '학부모', 'school', 'student'))      # 학교 문서인지(사람·옷차림 안내가 달라진다)
     if D.get('topic'):
-        parts.append(f'Context: an illustration for a Korean school document about {D["topic"]}'
+        parts.append(f'Context: an illustration for a Korean {"school" if school else "public"} document about {D["topic"]}'
                      + (f', read by {D["audience"]}' if D.get('audience') else '') + '.')
     if D.get('setting'):
         parts.append(f'Setting: {D["setting"]}.')
     parts.append(f'Style: {medium}.' + (f' Mood: {D["mood"]}.' if D.get('mood') else ''))
     if pal:
         parts.append(f'Color palette limited to {pal} with plenty of white or off-white; no neon, no heavy gradients.')
-    if D.get('people', True):
+    if D.get('people', True) and school:
         parts.append('People, if any: Korean elementary school students and teachers, natural and modest, small in the frame or seen from the side or back, '
                      'no close-up faces, nobody singled out. Students wear everyday casual clothes (Korean public elementary schools have no uniforms): '
                      'sweaters, hoodies, t-shirts, jeans; no school uniforms, ties, blazers, sailor collars or pleated uniform skirts. '
+                     'Nobody holds a phone or tablet unless the subject asks for it.')
+    elif D.get('people', True):
+        parts.append('People, if any: Korean adults fitting the setting (for example young workers, staff, residents), natural and modest, '
+                     'small in the frame or seen from the side or back, no close-up faces, nobody singled out. Everyday or work clothes that suit the place '
+                     '(work jackets, safety vests only where the setting needs them); no suits and ties unless the subject asks. '
                      'Nobody holds a phone or tablet unless the subject asks for it.')
     else:
         parts.append('No people; show objects and spaces only.')
@@ -90,7 +97,8 @@ def order(s, m):
                  'pure white background that blends into the paper (no gray floor panel), '
                  'consistent line weight and lighting with the other illustrations in the same document.')
     avoid = ('any text, letters, numbers, signage, logos, watermarks, frames, borders, collage panels, brand products, cartoon characters, '
-             'school uniforms, smartphones, adults standing with crossed arms, Japanese-style classrooms or sliding doors, colored floor shadows or blobs under the scene')
+             + ('school uniforms, ' if school else '') + 'smartphones, adults standing with crossed arms, '
+             + ('Japanese-style classrooms or sliding doors, ' if school else 'Japanese-style interiors, ') + 'colored floor shadows or blobs under the scene')
     if D.get('avoid'):
         avoid += ', ' + D['avoid']
     parts.append(f'Avoid: {avoid}.')

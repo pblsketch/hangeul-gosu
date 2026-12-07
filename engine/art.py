@@ -681,7 +681,8 @@ class Art:
         elif tone:      # 흑백 삽화(채도가 낮은 그림)만 주제 색 세 톤으로 입힌다: 그림자는 주색, 중간은 주색과 강조색 사이, 종이는 흰색 그대로
             import numpy as _np
             a = _np.asarray(im).astype(int)
-            if (a.max(-1) - a.min(-1)).mean() < 20:
+            ch = a.max(-1) - a.min(-1)
+            if ch.mean() < 8 and _np.percentile(ch, 95) < 30:      # 거의 흑백인 그림만(옅은 색이 든 삽화를 몇 장만 물들이면 한 문서 안에서 그림체가 갈린다)
                 g = ImageOps.autocontrast(ImageOps.grayscale(im), cutoff=0.5)
                 im = ImageOps.colorize(g, black=tone[0], white='#FFFFFF', mid=tone[1], blackpoint=0, whitepoint=246, midpoint=150)
         S = 3

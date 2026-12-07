@@ -20,7 +20,7 @@ python3 tools/selftest.py              # 자체 시험
 ## 문서를 만드는 세 가지 길
 
 1. **파이썬**(쪽 채움까지 가장 정밀): 같은 갈래의 견본을 복사해 내용만 바꾼다.
-   `samples/make_memo.py`(기관 내부 보고서), `make_diagrams.py`(과제 색 도식 모음: 시청 사업 계획, 표지 + 5쪽), `make_themes.py`(주제 색 32가지), `make_fonts.py`(글꼴 짝 13가지), `make_plan.py`(공모 계획서), `make_report.py`(결과 보고서), `make_news.py`(소식지), `make_letter.py`(가정통신문), `make_guide.py`(행사 안내).
+   `samples/make_memo.py`(기관 내부 보고서), `make_diagrams.py`(과제 색 도식 모음: 시청 사업 계획, 표지 + 6쪽), `make_themes.py`(주제 색 32가지), `make_fonts.py`(글꼴 짝 13가지), `make_plan.py`(공모 계획서), `make_report.py`(결과 보고서), `make_news.py`(소식지), `make_letter.py`(가정통신문), `make_guide.py`(행사 안내).
 2. **JSON 설계서**(코드 없이): [`docs/spec.md`](docs/spec.md) 꼴로 쓰고 `python3 tools/build.py spec.json out.hwpx --check`.
 3. **MCP 도구**: `python3 tools/mcp_server.py`를 MCP 서버로 등록하면 도구 8개(`get_guide`, `list_parts`, `read_source`, `build_document`, `check_document`, `image_prompts`, `fetch_images`, `render_pages`)를 부른다([`docs/ai-platforms.md`](docs/ai-platforms.md)).
 

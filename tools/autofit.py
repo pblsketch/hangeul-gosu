@@ -203,13 +203,16 @@ def find_tails(hwpx, d, maxc=4):
             if not (0 < b['y'] - a['y'] <= 2.1 * max(a['fs'], b['fs'])): continue
             wa, wb = a['x1'] - a['x0'] + a['fs'], b['x1'] - b['x0'] + b['fs']
             short = (len(core) <= maxc and 1 <= len(bt) <= maxc + 2) or (1 <= len(core) <= 7 and wb <= 0.13 * wa)
-            if not (short and len(at) >= 7): continue
+            # 수와 단위가 두 줄로 갈린 곳('주거비는 1' / '년 정착을'): 글자 단위 줄 나눔에서 생긴다. 꼬리 줄처럼 자간으로 푼다
+            split = bool(re.search(r'\d$', at)) and bool(re.match(r'(년|월|일|명|곳|개|원|%|시간|주|호|회|쪽|점|세|권|건|만|천|억|학급|차시|배)', bt))
+            if not ((short and len(at) >= 7) or split): continue
             key = at[-9:] + bt
+            key2 = at[-8:] + bt[:6]
             for pid, n in ps:      # 한 문단의 끝과 맞는 것만 꼬리 줄이다(표에서 위아래 칸이 이어져 보이는 것은 거른다)
                 if '\x01' in n: continue
-                if n.endswith(key):
+                if (short and len(at) >= 7 and n.endswith(key)) or (split and key2 in n):
                     k = pm.get(pid)
-                    if k: found[k] = (at[-10:] + ' / ' + bt, os.path.basename(f)[1:3])
+                    if k: found[k] = (at[-10:] + ' / ' + bt[:12], os.path.basename(f)[1:3])
     return found
 
 

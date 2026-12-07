@@ -111,6 +111,8 @@ class Deco:
             return self.A.placeholder(w, h, r=rr if shape != 'rect' else 0)
         if isinstance(fallback, str) and os.path.exists(fallback):
             return self.A.photo(fallback, w, h, shape=shape, r=rr, focus=focus)
+        if isinstance(fallback, str) and fallback in getattr(self.A, 'SCENES', ()):      # 삽화 이름만 준 것('city')
+            fallback = ('scene', fallback)
         if isinstance(fallback, tuple) and fallback[0] == 'scene':
             return self._fit_art(self.A.scene(fallback[1], max(w, h * 1.5)), w, h, rr, shape)
         if isinstance(fallback, tuple) and fallback[0] == 'spot':
@@ -374,7 +376,7 @@ class Deco:
         r0, r1, r2 = [], [], []
         bh = 0.0
         for i, (name, body) in enumerate(items):
-            col = self.hue(i) if self._mh() else C['accent']
+            col = (self._kcol(name, i) if getattr(self, '_ckeys', None) else self.hue(i)) if self._mh() else C['accent']
             img = self.A.node(ws[i], nh, color=col, left=i > 0, right=i < n - 1, kind='ring' if style == 'ring' else 'fill', line=mix(C['line'], C['muted'], 0.35), r=nh * 0.44)
             r0.append(Cell(str(i + 1), bfid=d.bf(img=img), align='CENTER', va='CENTER', size=10.5, bold=True, color=col if style == 'ring' else '#FFFFFF',
                            line=100, margin=(0, 0, 0, 0), font=F['num']))
@@ -634,7 +636,8 @@ class Deco:
             self._obj(d.table(widths, [c0, c1] if has_cap else [c0], heights=[h, 5.4] if has_cap else [h], grid=False), prev=1.0, nxt=1.0)
 
     def spot_text(self, art, title, text, side='right', w=34.0, bullets=None, size=None):
-        """삽화와 글을 나란히. art: ('spot', 아이콘 이름) | ('scene', 장면 이름) | 그림 파일 | 그림 자리 이름.
+        """삽화와 글을 나란히. art: ('spot', 아이콘 이름) | ('scene', 장면 이름) | 그림 파일 | 그림 자리 이름 |
+        ('slot', 그림 자리 이름, 대신할 그림[, 주문 글]).
         글은 제목 + 문단(+ 글머리표)."""
         d, C, F = self.D, self.C, self.F
         size = size or self.Z['body']
@@ -642,6 +645,9 @@ class Deco:
             path, ah = self.A.spot(art[1], w), w
         elif isinstance(art, tuple) and art[0] == 'scene':
             path, ah = self.A.scene(art[1], w), round(w * 2 / 3, 2)
+        elif isinstance(art, tuple) and art[0] == 'slot':      # ('slot', 그림 자리 이름, 대신할 그림): 그림이 없으면 내장 삽화
+            ah = round(w * 0.75, 1)
+            path = self.slot(str(art[1]), w, ah, brief=art[3] if len(art) > 3 else title, fallback=art[2] if len(art) > 2 else None)
         elif os.path.exists(str(art)):
             ah = round(w * 0.75, 1)
             path = self.A.photo(art, w, ah, r=self.T.get('radius', 3.0))

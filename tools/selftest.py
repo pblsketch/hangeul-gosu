@@ -67,6 +67,15 @@ _own = {k for k in _Book.__dict__ if not k.startswith('_')}      # Book이 부�
 _wrapped = {'donuts', 'linechart', 'acronym', 'cycle', 'likert', 'prepost', 'swot', 'system'}      # 캡션을 붙이려고 일부러 감싼 것
 _clash = sorted({k for base in _Book.__mro__[1:] for k in base.__dict__ if not k.startswith('_')} & _own - _wrapped)
 check('Book 메서드가 부품 이름을 가리지 않음', not _clash, str(_clash))
+_ck = _Book('refined', theme='cool-persimmon'); _ck.color_keys({'실습': 0, '고용': 1})
+check('색 열쇠: 이름의 낱말로 색을 고르고, 맞는 낱말이 없으면 회청색', _ck._kcol('실습 수당', 3) == _ck.series(0) and _ck._kcol('고용 인건비', 0) == _ck.series(1)
+      and _ck._kcol('준비', 0) not in [_ck.series(i) for i in range(4)])
+_np = _ck.D.p('청년은 월 100만 원의 수당을 받고 1,068백만 원을 쓴다')
+check('수와 띄어 쓴 단위는 묶음 빈칸(월 100만 원)', _np.count('<hp:nbSpace/>') >= 3, _np[-300:])
+_cc = _Book('refined'); _cc.colchart(['2025', '2026', '2027'], [[1, 2, 3], [2, 3, 4]], names=['가', '나'], suffix='%')
+_cc.colchart(['가', '나', '다'], [[40.1, 38.2, 36.0]], kind='line', ymin=30, unit='천 명'); _cc.funnel([('신청', 300), ('선발', 120), ('정착', 56)], kind='bars', unit='명')
+_cp = os.path.join(tmp, 'charts.hwpx'); _cc.save(_cp)
+o, rc = run(T('lint_hwpx.py'), _cp); check('한글 도형 그래프(묶은 막대·꺾은선·단계 막대) 구조', o.endswith('OK'), o[-300:])
 
 print('2. 만든 문서가 점검을 통과하는가')
 for f in parts + [os.path.join(tmp, x) for x in ('guide.hwpx', 'letter.hwpx', 'report.hwpx', 'plan.hwpx', 'news.hwpx')]:

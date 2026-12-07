@@ -489,11 +489,13 @@ class Doc:
             elif c.isupper(): em += 0.66
             else: em += 0.54
             i += 1
-        return em * size * getattr(self, 'fscale', 1.0) * 0.3528 * ratio / 100.0 + big * getattr(self, 'big_icon', 4.0) * 1.03
+        return em * size * getattr(self, 'fscale', 1.0) * 0.3528 * ratio / 100.0 * getattr(self, '_mfac', 1.0) + big * getattr(self, 'big_icon', 4.0) * 1.03
 
-    def _pw(self, body, cap, size, ratio):
+    def _pw(self, body, cap, size, ratio, balance=False):
         """구절 자리에서 나눈 줄 목록. 나눌 필요가 없으면 [body], 한 토막이 칸보다 길면 None.
-        나눌 수 있는 자리: 띄어쓰기, 그리고 여는 괄호 앞(낱말에 붙은 괄호 풀이를 다음 줄로 넘길 수 있다)."""
+        나눌 수 있는 자리: 띄어쓰기, 그리고 여는 괄호 앞(낱말에 붙은 괄호 풀이를 다음 줄로 넘길 수 있다).
+        balance=True(가운데 맞춘 글): 줄 길이를 고르게. False(왼쪽 맞춘 글): 앞줄을 85% 넘게 채우고 마지막 줄만 짧게
+        (고르게 나누면 왼쪽 맞춘 넓은 칸에서 줄마다 오른쪽이 비어 '일찍 꺾인' 글로 보인다)."""
         toks, glue = [], []      # glue[i]: 앞 토막과 띄어쓰기 없이 붙어 있음
         for k, part in enumerate(body.split(' ')):
             sub = re.split(r'(?<=[가-힣0-9A-Za-z」])(?=\()', part)
@@ -525,7 +527,7 @@ class Doc:
                     c = 0.0 if fill >= 0.2 else (0.2 - fill) * 3      # 마지막 줄은 다섯 분의 1만 차면 된다(앞줄을 덜 비운다)
                     if core(join(i, n - 1)) <= 4 and i > 0: c += 6.0
                 else:
-                    c = (1 - fill) ** 2
+                    c = (1 - fill) ** 2 if balance else (max(0.0, 0.86 - fill) ** 2) * 4.0
                     if depth[j]: c += 0.5
                     if glue[j + 1]: c -= 0.03      # 여는 괄호 앞: 낱말 사이를 가르는 것보다 낫다
                     # 쉼표·쌍점·닫는 괄호 뒤는 구절이 끝나는 자리: 줄이 절반 넘게 찼으면 여기서 나누는 쪽을 고른다
@@ -542,9 +544,21 @@ class Doc:
             out.append(join(i, j)); i = j + 1
         return out
 
-    def phrase_wrap(self, text, width_mm, size, ratio=100, hang=None, squeeze=False):
+    def phrase_wrap(self, text, width_mm, size, ratio=100, hang=None, squeeze=False, balance=False, font=None):
+        keep = getattr(self, '_mfac', 1.0)
+        # 글꼴마다 글자 폭이 다르다: 한컴 윤고딕은 함초롬보다 한글 낱자가 좁다(한글과 렌더러 모두 약 0.88em). 어림을 그만큼 줄여
+        # 넓은 칸에서 줄이 일찍 꺾이지 않게 한다. 줄마다 칸 너비의 95% 안에 드는 여유는 그대로 둔다.
+        fn = font or getattr(self, 'base_font', '') or ''
+        self._mfac = 0.93 if '윤고딕' in str(fn) else 1.0
+        try:
+            return self._phrase_wrap(text, width_mm, size, ratio, hang, squeeze, balance)
+        finally:
+            self._mfac = keep
+
+    def _phrase_wrap(self, text, width_mm, size, ratio=100, hang=None, squeeze=False, balance=False):
         """어절 단위 칸의 글을 구절(띄어쓰기) 자리에서 직접 나눈다(↵). (글, 장평)을 돌려준다.
-        줄마다 칸 너비의 95% 안에 들게 하고, 줄 길이는 고르게 고른다. 여유를 두느라 줄이 늘거나, 마지막 줄이 한두 낱말로 남거나,
+        줄마다 칸 너비의 95% 안에 들게 하고(한글과 렌더러의 글자 폭 차이에도 칸을 넘지 않게), 왼쪽 맞춘 글은 앞줄을 넉넉히 채우고
+        가운데 맞춘 글(balance=True)은 줄 길이를 고르게 고른다. 여유를 두느라 줄이 늘거나, 마지막 줄이 한두 낱말로 남거나,
         괄호 안에서 줄이 갈리거나, 한 토막이 칸보다 길면 장평을 97→94→91→88%로 좁혀 푼다(사람이 한글에서 하는 방식).
         한글과 rhwp의 줄나눔 차이에 기대지 않으므로 어디서 열어도 같은 자리에서 줄이 바뀐다."""
         if '↵' in text or not text or ' ' not in text:
@@ -570,12 +584,12 @@ class Doc:
                 if d_ > 0:
                     b += 1; break      # 괄호 안에서 줄이 갈림
             return b
-        nat = self._pw(body, full * 0.995, size, ratio)
+        nat = self._pw(body, full * 0.995, size, ratio, balance)
         if nat is not None and len(nat) == 1 and self.est_mm(body, size, ratio) <= full * 0.95:
             return text, ratio
         cands = []
         for k in (1.0, 0.97, 0.94, 0.91, 0.88):
-            ln = self._pw(body, full * 0.95, size, ratio * k)
+            ln = self._pw(body, full * 0.95, size, ratio * k, balance)
             if ln is not None:
                 cands.append((len(ln), bad(ln), k, ln))
         if not cands:
@@ -614,6 +628,10 @@ class Doc:
             text = self.glue_tail(text)
         # 인용 표시 '(저자, 2026c)'는 쉼표 뒤를 묶음 빈칸으로: 연도만 다음 줄로 넘어가지 않게
         text = re.sub(r'(\([^()\n]{1,26}),\s(\d{4}[a-c]?\))', lambda m: m.group(1) + ',' + chr(160) + m.group(2), text)
+        # 수와 띄어 쓴 단위('월 100만 원', '1,068백만 원')는 묶음 빈칸으로: 수와 단위가 다른 줄로 갈리지 않게
+        text = re.sub(r'(\d[\d,.]*(?:만|천|억|백만|천만)?) (원|명|곳|개|개월|시간|호|회|쪽|점|권|건|학급|차시)',
+                      lambda m: m.group(1) + chr(160) + m.group(2), text)
+        text = re.sub(r'(?<![가-힣])(월|주|연|총|약|매월|매주) (\d)', lambda m: m.group(1) + chr(160) + m.group(2), text)      # '월 100만 원', '주 1회'
         key = _hashlib.md5(re.sub(r'\{([a-z]):[0-9A-Fa-f]{6}:', r'{\1:', re.sub(r'\s', '', text)).encode('utf8')).hexdigest()[:12]      # 줄 안 표기의 색 번호는 빼고 잰다(주제 색을 바꿔도 조정이 남게)
         self.pidmap[pid] = key      # 문단 번호 → 글 지문(내용이 바뀌어도 조정이 다른 문단으로 옮겨 가지 않게)
         if key in self.tight:   # 한두 글자만 넘어가는 문단: 자간을 살짝 줄임
@@ -955,7 +973,8 @@ class Doc:
                     pp = cell.bullet
                 rt, t0, wrapped = cell.ratio, t, False
                 if getattr(self, 'phrase', True) and not cell.nowrap and self.pp_keep.get(pp, False):
-                    t, rt = self.phrase_wrap(t, inner_w, cell.size or self.base_size, cell.ratio or 100, squeeze=cell.squeeze)
+                    t, rt = self.phrase_wrap(t, inner_w, cell.size or self.base_size, cell.ratio or 100, squeeze=cell.squeeze, balance=cell.align == 'CENTER',
+                                             font=cell.font if cell.font is not None else getattr(self, 'cell_font', None))
                     wrapped = True
                 plan_.append([t, rt, pp, t0, wrapped])
             # 한 칸 안의 문단은 장평을 하나로: 어느 문단이 좁혀졌으면 나머지도 같은 장평으로 다시 나눈다(줄마다 글자 폭이 달라 보이지 않게)
@@ -964,7 +983,8 @@ class Doc:
                 rmin = min(rs_)
                 for x in plan_:
                     if x[4] and x[1] != rmin:
-                        t2, r2 = self.phrase_wrap(x[3], inner_w, cell.size or self.base_size, rmin, squeeze=cell.squeeze)
+                        t2, r2 = self.phrase_wrap(x[3], inner_w, cell.size or self.base_size, rmin, squeeze=cell.squeeze, balance=cell.align == 'CENTER',
+                                                  font=cell.font if cell.font is not None else getattr(self, 'cell_font', None))
                         if r2 == rmin:
                             x[0], x[1] = t2, r2
             out = [self.p(x[0], pp=x[2], size=cell.size, color=cell.color, bold=cell.bold, font=cell.font if cell.font is not None else getattr(self, 'cell_font', None), spacing=cell.spacing, ratio=x[1]) for x in plan_]

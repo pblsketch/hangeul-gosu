@@ -12,6 +12,8 @@
 - keyline: ★ 핵심 문장 띠
 """
 import math
+import re
+from xml.sax.saxutils import escape as _xesc
 from hwpx import Cell
 import shapes as S
 from art import tint, shade, mix, ink_on
@@ -36,6 +38,64 @@ class Show:
         from art import deepen
         j = i - m
         return deepen(mix(P[j % m], P[(j + 2) % m], 0.5))
+
+    def color_keys(self, keys):
+        """낱말마다 과제 색을 문서 전체에 고정한다: b.color_keys({'실습': 0, '고용': 1, '정착': 2, '멘토': 3}).
+        이름에 그 낱말이 든 단계·카드·일정 줄·예산 막대·결합 모형 칸·깔때기 막대는 쪽이 바뀌어도 같은 색이고, 맞는 낱말이 없는 칸은
+        차분한 회청색이 된다. 로고(b.logo)의 낱자 색도 같은 차례라, 로고가 문서의 색 범례가 된다(색의 뜻이 쪽마다 흔들리지 않게)."""
+        self._ckeys = [(str(k), int(v)) for k, v in keys.items()]
+
+    def _kcol(self, name, i, neutral=None):
+        """색 열쇠가 있으면 이름에 든 낱말의 색(맞는 낱말이 없으면 neutral 또는 회청색), 열쇠가 없으면 i번째 과제 색."""
+        keys = getattr(self, '_ckeys', None)
+        if not keys:
+            return self.series(i)
+        txt = str(name)
+        for k, v in sorted(keys, key=lambda kv: -len(kv[0])):      # 긴 낱말을 먼저 본다
+            if k in txt:
+                return self.series(v)
+        return neutral or self._slate()
+
+    def _slate(self, k=0.0):
+        """뜻이 없는 칸의 회청색(먹색을 옅게). k가 클수록 옅다."""
+        return tint(mix(self.C['ink'], '#7F8B99', 0.55), k)
+
+    def _logo_tiles(self, word, words=None, ts=9.0, x0=0.0, y0=0.0, size=None, on_dark=False, float_=False, rel='PAPER'):
+        """영문 로고의 낱자마다 과제 색 네모(흰 굵은 글자)를 나란히 세운다. words가 있으면 네모 아래에 낱자의 뜻을 단다(로고가 곧 색 범례).
+        한글 도형이라 글자·색을 고칠 수 있다. float_=True면 종이 기준으로 띄운다(표지). (도형 XML 목록, 너비, 높이)를 돌려준다."""
+        d, F, G = self.D, self.F, self.G
+        size = size or self.Z['table']
+        tg = ts * 0.12
+        wl = (self._lh(size - 0.4, 110) + 0.4) if words else 0.0
+        out = []
+        letters = [ch for ch in word if ch.isalpha()]
+        for k_, ch in enumerate(letters):
+            col_ = self.series(k_)
+            x, y = x0 + k_ * (ts + tg), y0
+            pos = ({'float_': {'x': x, 'y': y, 'rel': rel, 'wrap': 'IN_FRONT_OF_TEXT'}} if float_ else {'at': (x, y), 'level': 1})
+            lp = d.p(ch.upper(), pp=d.pp(align='CENTER', line=100), size=ts * 2.05, bold=True, color='#FFFFFF', font=F['display'])
+            out.append(G.el('rect', ts, ts, text=lp, fill=col_, line=('SOLID', 0.5, tint(col_, 0.35)), round_=14, margin=(0, 0, 0, 0), valign='CENTER', **pos))
+            if words and k_ < len(words):
+                wc = tint(col_, 0.45) if on_dark else shade(col_, 0.1)
+                wp = d.p(words[k_], pp=d.pp(align='CENTER', line=110), size=size - 0.4, bold=True, color=wc, font=F['head'])
+                p2 = ({'float_': {'x': x - tg / 2, 'y': y + ts + 0.8, 'rel': rel, 'wrap': 'IN_FRONT_OF_TEXT'}} if float_ else {'at': (x - tg / 2, y + ts + 0.8), 'level': 1})
+                out.append(G.el('rect', ts + tg, wl, text=wp, fill=None, line=S.NOLINE, margin=(0, 0, 0, 0), valign='CENTER', **p2))
+        n = len(letters)
+        return out, n * ts + (n - 1) * tg, ts + ((0.8 + wl) if words else 0.0)
+
+    def _hub_text(self, center, dia, size, grow=6.0, color='#FFFFFF', font=None):
+        """여러 요소가 모이는 가운데 원의 이름: 원 안에 드는 한 가장 크게, 가장 굵은 제목 글꼴로(둘레 요소보다 먼저 읽히게)."""
+        d, F = self.D, self.F
+        s_ = size + grow
+        while s_ > size + 1.0:
+            t = center if '↵' in center else self._balance(center, dia * 0.64, s_)
+            lines = t.split('↵')
+            if all(d.est_mm(x, s_) * 1.04 <= dia * 0.66 for x in lines) and len(lines) * self._lh(s_, 112) <= dia * 0.6:
+                break
+            s_ -= 0.5
+        else:
+            t = center if '↵' in center else self._balance(center, dia * 0.64, s_)
+        return d.p(t, pp=d.pp(align='CENTER', line=112, keep_word=True), size=s_, bold=True, color=color, font=font or F['display'])
 
     def logo(self, text, parts=None, bold=True):
         """프로그램 이름을 낱자(또는 parts로 나눈 조각)마다 과제 색으로. 줄 안 표기를 돌려준다: b.para(b.logo('READ') + ' 모형은 …')"""
@@ -105,7 +165,7 @@ class Show:
         """핵심 문장 한 줄을 띠로 세운다. 한 문서에 한두 번만. style: star(격식형: 별 칸 + 옅은 바탕) | rule(정제형: 위아래 선 사이 굵은 글) |
         marker(캐주얼형: 형광 띠). 정하지 않으면 프리셋을 따른다."""
         d, C, F, G = self.D, self.C, self.F, self.G
-        col = color or C['pop']
+        col = color or (C['ink'] if getattr(self, '_ckeys', None) else C['pop'])      # 색 열쇠가 있는 문서: 강조색(과제 색 하나)이 아니라 먹색
         size = size or self.Z['body'] + 0.4
         style = style or {'formal': 'star', 'refined': 'rule', 'casual': 'marker'}.get(self.look, 'star')
         if style == 'rule':
@@ -296,8 +356,7 @@ class Show:
             labels.append(self._tbox(tp, bw, bh + 0.8, mx - bw / 2, my - (bh + 0.8) / 2))
         kids += labels
         cd = 2 * r0 - 3.0
-        tp = d.p(self._balance(center.replace('↵', ' '), cd * 0.7, size + 2.0) if '↵' not in center else center, pp=d.pp(align='CENTER', line=112),
-                 size=size + 2.0, bold=True, color=C['ink'], font=F['head'])
+        tp = self._hub_text(center, cd * (0.86 if sub else 1.0), size, grow=4.5, color=C['ink'])      # 조각들이 둘러싼 이름: 조각 이름보다 크게
         if sub:
             tp += d.p(sub, pp=d.pp(align='CENTER', line=112, prev=0.4), size=size - 0.4, color=C['muted'], font=F['table'])
         kids.append(G.el('ellipse', cd, cd, text=tp, fill='#FFFFFF', line=('SOLID', 0.8, tint(C['accent'], 0.25)), margin=(1.0, 1.0, 0.4, 0.4),
@@ -307,13 +366,13 @@ class Show:
             return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
         self._with_side(grp, Wg, Hg, side, size, numbered=True)
 
-    def _with_side(self, grp, Wg, Hg, side, size, numbered=False):
+    def _with_side(self, grp, Wg, Hg, side, size, numbered=False, cols=None):
         """왼쪽 도식 + 오른쪽 설명(색 점 또는 색 번호 + 머리 + 글). 설명은 도식 높이 가운데에 맞춘다."""
         d, C, F = self.D, self.C, self.F
         tw = self.W - Wg - 5.0
         ps = []
         for i, (hd, body) in enumerate(side):
-            col = self.series(i)
+            col = cols[i] if cols else self._kcol(hd, i)
             mark = f'{{g:{col[1:]}:{i + 1:02d}}}' if numbered else f'{{c:{col[1:]}:●}}'
             ps.append(d.p(f'{mark} {{b:{shade(col, 0.1)[1:]}:{hd}}}', pp=d.pp(align='LEFT', line=120, prev=0 if i == 0 else 2.0, keep_word=True),
                           size=size + 0.8, bold=True, color=C['ink'], font=F['head']))
@@ -337,7 +396,7 @@ class Show:
         angs = [-90 + 60 * k for k in range(6)]      # 위부터 시계 방향(둘레 자리)
         for i, it in enumerate(items[:6]):
             a = math.radians(angs[i] + 30)      # 뾰족 위 육각형의 이웃 방향(0°+60°k): 변끼리 마주 본다
-            cells.append(((dist * math.cos(a), dist * math.sin(a)), it, self.series(i)))
+            cells.append(((dist * math.cos(a), dist * math.sin(a)), it, self._kcol(it[0], i, neutral=self._slate(0.12 * (i % 2)))))
         xs = [c[0][0] for c in cells]
         ys = [c[0][1] for c in cells]
         pad = 1.2
@@ -355,9 +414,9 @@ class Show:
             name, short = it[0], (it[1] if len(it) > 1 else '')
             bw = Rh * 1.38
             tc = '#FFFFFF' if is_c else shade(col, 0.35)
-            ns = size + (2.0 if is_c else 1.2)
+            ns = size + (3.6 if is_c else 1.2)      # 가운데 육각형 이름은 둘레보다 한 단계 크게
             nm = self._balance(name, bw, ns)
-            tp = d.p(nm, pp=d.pp(align='CENTER', line=112), size=ns, bold=True, color=tc, font=F['head'])
+            tp = d.p(nm, pp=d.pp(align='CENTER', line=112), size=ns, bold=True, color=tc, font=F['display'] if is_c else F['head'])
             bh = self._th(nm, bw, ns, 112)
             if short:
                 sh = self._balance(short, bw, size - 0.4)
@@ -434,7 +493,7 @@ class Show:
         if label:
             r0.append(Cell(label, align='CENTER', va='CENTER', size=size, bold=True, color=C['ink'], font=F['head'], word=True))
         for i, ((name, v), w) in enumerate(zip(items, ws)):
-            col = self.series(i)
+            col = self._kcol(name, i)
             pct = v / tot * 100
             r0.append(Cell(f'{pct:.1f}%'.replace('.0%', '%') if w >= 12 else '', bfid=d.bf(fill=col, r=('SOLID', 0.6, '#FFFFFF')), align='CENTER', va='CENTER',
                            size=size + 0.6, bold=True, color=ink_on(col), margin=(0.4, 0.4, 0, 0), font=F['num']))
@@ -445,7 +504,7 @@ class Show:
                  for (name, v), w in zip(items, ws)) + 1.6
         if label:
             r1.insert(0, Cell('', margin=(0, 0, 0, 0)))
-        self._obj(d.table(([lw] if label else []) + ws, [r0, r1], heights=[h, round(h1, 1)], grid=False), prev=1.2, nxt=1.0)
+        self._obj(d.table(([lw] if label else []) + ws, [r0, r1], heights=[h, round(h1, 1)], grid=False), prev=2.2, nxt=1.0)      # 바로 위 표의 아랫선과 붙지 않게
 
     # ------------------------------------------------------------------ 화살 띠
     def chevrons(self, items, icons=None, size=None, h=13.0, shades=None):
@@ -581,9 +640,10 @@ class Show:
                 kids.append(self._tbox(tp, ow, oh, ox - ow / 2, oy - oh / 2))
         if center:
             cx, cy = (cents[(0, 1, 2)][:2] if (n == 3 and (0, 1, 2) in cents) else (gx, gy))
-            cw = max(13.0, min(D * 0.34, self.D.est_mm(center, size + 0.2) + 4.6))      # 셋이 겹친 곳 안에 들게(원 테두리를 덮지 않게)
-            tp = d.p(center, pp=d.pp(align='CENTER', line=110, keep_word=True), size=size + 0.2, bold=True, color='#FFFFFF', font=F['head'])
-            kids.append(G.el('rect', cw, 6.6, text=tp, fill=C['ink'], line=('SOLID', 0.6, '#FFFFFF'), round_=50, margin=(0.4, 0.4, 0, 0), at=(cx - cw / 2, cy - 3.3), level=1,
+            cs = size + 1.4      # 가운데 이름은 중심 개념: 원 이름(size + 1.8)에 가깝게, 굵은 흰 글자
+            cw = max(14.0, min(D * 0.38, self.D.est_mm(center, cs) + 5.0))
+            tp = d.p(center, pp=d.pp(align='CENTER', line=110, keep_word=True), size=cs, bold=True, color='#FFFFFF', font=F['head'])
+            kids.append(G.el('rect', cw, 7.4, text=tp, fill=C['ink'], line=('SOLID', 0.6, '#FFFFFF'), round_=50, margin=(0.4, 0.4, 0, 0), at=(cx - cw / 2, cy - 3.7), level=1,
                              valign='CENTER'))
         grp = G.group(Wg, Hg, kids)
         if not side:
@@ -631,7 +691,7 @@ class Show:
         kids = []
         ang = [(-90 + 360.0 * i / n) for i in range(n)]
         for i, a in enumerate(ang):
-            col = self.series(i)
+            col = self._kcol(items[i][0], i)
             x1, y1 = cx + d0 / 2 * math.cos(math.radians(a)), cy + d0 / 2 * math.sin(math.radians(a))
             x2, y2 = cx + (R - dn / 2) * math.cos(math.radians(a)), cy + (R - dn / 2) * math.sin(math.radians(a))
             x0, y0 = min(x1, x2), min(y1, y2)
@@ -639,11 +699,11 @@ class Show:
                              at=(x0, y0), level=1))
         ring = G.el('ellipse', d0 + 4.0, d0 + 4.0, fill=None, line=('DOT', 0.3, C['line']), at=(cx - d0 / 2 - 2.0, cy - d0 / 2 - 2.0), level=1)
         kids.append(ring)
-        tp = d.p(center, pp=d.pp(align='CENTER', line=112, keep_word=True), size=size + 1.6, bold=True, color='#FFFFFF', font=F['head'])
+        tp = self._hub_text(center, d0, size, grow=4.0)
         kids.append(G.el('ellipse', d0, d0, text=tp, fill=C['ink'], line=('SOLID', 1.0, '#FFFFFF'), margin=(1.0, 1.0, 0.4, 0.4), at=(cx - d0 / 2, cy - d0 / 2), level=1))
         for i, (it, a) in enumerate(zip(items, ang)):
             name, desc = it[0], it[1]
-            col = self.series(i)
+            col = self._kcol(name, i)
             x, y = cx + R * math.cos(math.radians(a)), cy + R * math.sin(math.radians(a))
             tp = d.p(self._balance(name, dn * 0.78, size + 0.6), pp=d.pp(align='CENTER', line=110), size=size + 0.6, bold=True, color=shade(col, 0.2), font=F['head'])
             if desc:
@@ -689,7 +749,7 @@ class Show:
             ch = (H - gap * (m - 1)) / m      # 한쪽 카드는 높이를 같게(한쪽이 비지 않게)
             for j, it in enumerate(its):
                 i = k0 + j
-                col = self.series(i)
+                col = self._kcol(it[0], i)
                 name, short = it[0], (it[1] if len(it) > 1 else '')
                 desc = it[2] if len(it) > 2 else ''
                 y0 = j * (ch + gap)
@@ -716,8 +776,7 @@ class Show:
         kids += cards
         for ex, ey, qx, qy, col in conns:      # 카드 쪽 점은 카드 테두리 위에
             kids.append(G.el('ellipse', 2.8, 2.8, fill=col, line=('SOLID', 0.5, '#FFFFFF'), at=(ex - 1.4, ey - 1.4), level=1))
-        tp = d.p(self._balance(center.replace('↵', ' '), hub * 0.62, size + 1.8) if '↵' not in center else center,
-                 pp=d.pp(align='CENTER', line=112), size=size + 1.8, bold=True, color='#FFFFFF', font=F['head'])
+        tp = self._hub_text(center, hub, size)      # 다섯 화살이 모이는 이름: 카드 제목보다 크게
         kids.append(G.el('ellipse', hub, hub, text=tp, fill=C['ink'], line=('SOLID', 1.2, '#FFFFFF'), margin=(1.0, 1.0, 0.4, 0.4),
                          at=(hx - hub / 2, hy - hub / 2), level=1, valign='CENTER'))
         grp = G.group(W, H, kids)
@@ -741,7 +800,7 @@ class Show:
                     row += [Cell(''), Cell('')] + ([Cell('')] if j < cols - 1 else [])
                     continue
                 ico, who, say = items[a + j]
-                col = self.series(a + j)
+                col = self._kcol(who, a + j, neutral=(C['ink'] if (a + j) % 2 else self._slate())) if getattr(self, '_ckeys', None) else self.series(a + j)
                 ip = self.A.icon(ico, color='#FFFFFF', size=10.0, bg=col, shape='circle', stroke=1.8)
                 av = [d.p_obj(self._pic(ip, 9.6, 9.6, alt='아이콘입니다.'), pp=d.pp(align='CENTER', line=100)),
                       d.p(who, pp=d.pp(align='CENTER', line=110, prev=0.6, keep_word=True), size=size - 1.2, bold=True, color=shade(col, 0.15), font=F['head'])]
@@ -762,3 +821,499 @@ class Show:
             ws += [aw, round(cw - aw, 2)] + ([g] if j < cols - 1 else [])
         ws[-1] = round(self.W - sum(ws[:-1]), 2)
         self._obj(d.table(ws, rows, heights=hs, grid=False), prev=1.0, nxt=1.0)
+
+    # ------------------------------------------------------------------ 피라미드(위계·비전 체계)
+    def pyramid(self, items, size=None, pw=None, band=None, caption=None, mono=True):
+        """피라미드: 위(좁은 꼭대기)에서 아래(넓은 바닥)로 층을 쌓는다. items = [(이름, 짧은 글, 설명), …](3~5층, 위층부터).
+        층마다 이름·짧은 글은 층 가운데에, 설명은 오른쪽에 층 높이에 맞춰 두고 점선으로 잇는다. 맨 위층은 짙은 주색, 나머지는 과제 색.
+        비전 → 목표 → 전략 → 기반처럼 위로 갈수록 좁아지는 위계에 쓴다."""
+        d, C, F, G = self.D, self.C, self.F, self.G
+        n = len(_need(items, 'pyramid', 2))
+        size = size or self.Z['table']
+        W = self.W
+        Pw = pw or round(W * 0.5, 1)
+        gap, lead = 1.4, 8.0
+        dw = W - Pw - lead - 1.0      # 설명 너비
+        dh = []
+        for i, it in enumerate(items):
+            desc = it[2] if len(it) > 2 else ''
+            ds = size + 1.2 if i == 0 else size      # 꼭대기(비전)의 설명은 문서의 핵심 문장: 아래층 설명보다 크게·굵게
+            dh.append(self._th(it[0], dw, size + 0.8, 120) + (self._th(desc, dw, ds, 140) + 0.6 if desc else 0.0))
+        bh = band or max(13.0, max(dh) + 2.4)
+        H = n * bh
+        kids, texts = [], []
+        cx = Pw / 2
+        # 한 색(먹색)의 짙기로 층을 나눈다: 꼭대기(비전)가 가장 짙어 눈이 먼저 간다. 과제 색을 쓰면 아래층의 원색이 꼭대기보다 눈에 띈다.
+        cols = ([mix(C['ink'], tint(C['ink'], 0.72), i / max(n - 1, 1)) for i in range(n)] if mono else
+                [C['ink']] + [self.series(i) for i in range(n - 1)])
+        for i, it in enumerate(items):
+            y0, y1 = i * bh, (i + 1) * bh - gap
+            w0, w1 = Pw * (y0 / H), Pw * ((y1) / H)
+            w0 = max(w0, 0.0)
+            col = cols[i]
+            pts = [(cx, y0)] if i == 0 else [(cx - w0 / 2, y0), (cx + w0 / 2, y0)]
+            pts += [(cx + w1 / 2, y1), (cx - w1 / 2, y1)]
+            kids.append(G.poly(pts, fill=col, line=S.NOLINE, at=(0, 0), level=1))
+            name, short = it[0], (it[1] if len(it) > 1 else '')
+            tc = ink_on(col)
+            ym = y0 + (y1 - y0) * (0.62 if i == 0 else 0.5)
+            bw = max(w1 * (0.5 if i == 0 else 0.78), 14.0)
+            tp = d.p(self._balance(name, bw, size + 1.0), pp=d.pp(align='CENTER', line=110), size=size + 1.0, bold=True, color=tc, font=F['head'])
+            th = self._th(self._balance(name, bw, size + 1.0), bw, size + 1.0, 110)
+            if short and i > 0:
+                tp += d.p(self._balance(short, bw, size - 0.4), pp=d.pp(align='CENTER', line=110, prev=0.3), size=size - 0.4, color=tc, font=F['table'])
+                th += self._th(short, bw, size - 0.4, 110) + 0.3
+            texts.append(self._tbox(tp, bw, th + 0.6, cx - bw / 2, ym - (th + 0.6) / 2))
+            # 오른쪽 설명: 층 오른쪽 변의 가운데에서 점선으로 잇는다
+            yc = (y0 + y1) / 2
+            xe = cx + (Pw * (yc / H)) / 2 + 1.0
+            x2 = Pw + lead - 1.0
+            dot = mix(col, C['ink'], 0.25)
+            kids.append(G.el('line', max(x2 - xe, 0.3), 0.3, line=('DOT', 0.3, mix(dot, '#FFFFFF', 0.3) if i else C['ink']), p1=(0, 0), p2=(x2 - xe, 0), at=(xe, yc),
+                             level=1))
+            kids.append(G.el('ellipse', 1.8, 1.8, fill=dot, line=S.NOLINE, at=(x2 - 0.9, yc - 0.9), level=1))
+            desc = it[2] if len(it) > 2 else ''
+            dp = d.p(name, pp=d.pp(align='LEFT', line=120, keep_word=True), size=size + 0.8, bold=True,
+                     color=(C['ink'] if (i == 0 or mono) else shade(col, 0.1)), font=F['head'])
+            if desc:
+                dp += d.p(desc, pp=d.pp(align='LEFT', line=140, prev=0.6, keep_word=True), size=size + 1.2 if i == 0 else size, bold=(i == 0),
+                          color=C['ink'] if i == 0 else C['text'], font=F['head'] if i == 0 else F['body'])
+            texts.append(self._tbox(dp, dw, dh[i] + 0.6, Pw + lead + 1.0, yc - (dh[i] + 0.6) / 2))
+        grp = G.group(W, H, kids + texts)
+        self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
+        if caption:
+            self.caption(caption)
+
+    # ------------------------------------------------------------------ 깔때기(단계별 인원)
+    def funnel(self, items, unit='', size=None, fw=None, band=9.6, fmt='{:,.0f}', note=None, kind='funnel'):
+        """깔때기: 단계를 거치며 줄어드는 수(모집 → 선발 → 수료 → 고용 → 정착). items = [(단계, 값, 짧은 글), …](3~6단계).
+        띠 안에 단계와 값을, 오른쪽에 앞 단계 대비 비율과 짧은 글을 띠 높이에 맞춰 둔다. 한 색의 짙기로 단계를 나눈다. 값은 받은 자료의 숫자만."""
+        d, C, F, G = self.D, self.C, self.F, self.G
+        n = len(_need(items, 'funnel', 2))
+        size = size or self.Z['table']
+        if kind == 'bars':
+            return self._stage_bars(items, unit, size, band, fmt, note)
+        W = self.W
+        Fw = fw or round(W * 0.52, 1)
+        gap = 1.2
+        base = C['accent']
+        cols = [mix(shade(base, 0.15), tint(base, 0.42), i / max(n - 1, 1)) for i in range(n)]
+        dw = W - Fw - 9.0
+        kids, texts = [], []
+        H = n * band
+        for i, it in enumerate(items):
+            name, v = it[0], it[1]
+            short = it[2] if len(it) > 2 else ''
+            y0, y1 = i * band, (i + 1) * band - gap
+            wt = Fw * (1.0 - 0.56 * i / n)
+            wb = Fw * (1.0 - 0.56 * (i + 1) / n) + (Fw * 0.56 / n) * (gap / band)
+            cx = Fw / 2
+            kids.append(G.poly([(cx - wt / 2, y0), (cx + wt / 2, y0), (cx + wb / 2, y1), (cx - wb / 2, y1)], fill=cols[i], line=S.NOLINE, at=(0, 0), level=1))
+            tc = ink_on(cols[i])
+            lab = f'{name}  {{b:{tc[1:]}:{fmt.format(v)}{unit}}}'
+            bw = wb * 0.9
+            ls_ = size + (1.4 if i == n - 1 else 0.6)      # 마지막 단계는 최종 성과: 한 단계 크게
+            tp = d.p(lab, pp=d.pp(align='CENTER', line=110), size=ls_, bold=True, color=tc, font=F['head'])
+            th = self._lh(ls_, 110) + 0.6
+            texts.append(self._tbox(tp, bw, th, cx - bw / 2, (y0 + y1) / 2 - th / 2))
+            yc = (y0 + y1) / 2
+            rate = f'{v / items[i - 1][1] * 100:.0f}%' if i and items[i - 1][1] else ''
+            x1 = cx + wt / 2 - (wt - wb) / 4 + 1.0
+            kids.append(G.el('line', max(Fw + 5.0 - x1, 0.3), 0.3, line=('DOT', 0.3, C['muted']), p1=(0, 0), p2=(Fw + 5.0 - x1, 0), at=(x1, yc), level=1))
+            # 비율과 짧은 글을 두 칸으로: 짧은 글의 둘째 줄이 글의 시작선에 맞는다
+            rwid = self.D.est_mm('앞 단계의 100%', size) * 1.08 + 2.4
+            rp = d.p(f'{{b:{shade(base, 0.1)[1:]}:{"앞 단계의 " + rate if rate else "출발"}}}', pp=d.pp(align='LEFT', line=125), size=size, color=C['text'],
+                     font=F['body'])
+            rh = self._lh(size, 125) + 0.4
+            texts.append(self._tbox(rp, rwid, rh, Fw + 6.5, yc - rh / 2))
+            if short:
+                dp = d.p(short, pp=d.pp(align='LEFT', line=125, keep_word=True), size=size, color=C['text'], font=F['body'])
+                dh = self._th(short, dw - rwid, size, 125) + 0.4
+                texts.append(self._tbox(dp, dw - rwid, dh, Fw + 6.5 + rwid, yc - dh / 2))
+        grp = G.group(W, H, kids + texts)
+        self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.0)))
+        if note:
+            self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))
+
+    def _stage_bars(self, items, unit, size, band, fmt, note):
+        """단계별 인원 막대(funnel(kind='bars')): 막대 길이가 값에 비례한다(깔때기 모양보다 수치가 정직하게 보인다).
+        왼쪽에 단계 이름(오른쪽 맞춤), 가운데 막대와 값, 오른쪽에 앞 단계 대비 비율과 짧은 글. 색 열쇠(color_keys)가 있으면 단계 이름의 색."""
+        d, C, F, G = self.D, self.C, self.F, self.G
+        n = len(items)
+        W = self.W
+        lw = max(18.0, max(self.D.est_mm(it[0], size + 0.8) for it in items) * 1.06 + 3.0)
+        rw = round(W * 0.42, 1)
+        bmax = W - lw - rw - 6.0
+        vmax = max(float(it[1]) for it in items) or 1.0
+        bh = band - 2.4
+        H = n * band
+        kids, texts = [], []
+        grad = [mix(C['ink'], tint(C['ink'], 0.6), i / max(n - 1, 1)) for i in range(n)]
+        for i, it in enumerate(items):
+            name, v = it[0], float(it[1])
+            short = it[2] if len(it) > 2 else ''
+            col = self._kcol(name, i, neutral=grad[i]) if getattr(self, '_ckeys', None) else grad[i]
+            y0 = i * band + 1.2
+            yc = y0 + bh / 2
+            bw = max(bmax * v / vmax, 1.0)
+            kids.append(G.el('rect', bw, bh, fill=col, line=S.NOLINE, at=(lw, y0), level=1))
+            last = i == n - 1
+            ls_ = size + (1.4 if last else 0.6)      # 마지막 단계는 최종 성과: 한 단계 크게
+            np_ = d.p(name, pp=d.pp(align='RIGHT', line=110), size=ls_, bold=True, color=C['ink'] if not last else shade(col, 0.15), font=F['head'])
+            th = self._lh(ls_, 110) + 0.6
+            texts.append(self._tbox(np_, lw - 2.6, th, 0.0, yc - th / 2))
+            vt = f'{fmt.format(v)}{unit}'
+            vw = self.D.est_mm(vt, ls_) * 1.1 + 3.0
+            inside = bw >= vw + 1.0
+            vp = d.p(vt, pp=d.pp(align='RIGHT' if inside else 'LEFT', line=110), size=ls_, bold=True, color=ink_on(col) if inside else shade(col, 0.2), font=F['num'])
+            texts.append(self._tbox(vp, vw, th, (lw + bw - vw - 0.4) if inside else (lw + bw + 1.2), yc - th / 2))
+            rate = f'{v / float(items[i - 1][1]) * 100:.0f}%' if i and items[i - 1][1] else ''
+            # 비율과 짧은 글을 두 칸으로 나눈다: 짧은 글이 두 줄이 되어도 둘째 줄이 글의 시작선에 맞는다
+            rcol = shade(C['accent'], 0.1)
+            rwid = self.D.est_mm('앞 단계의 100%', size) * 1.08 + 2.4
+            rp = d.p(f'{{b:{rcol[1:]}:{"앞 단계의 " + rate if rate else "출발"}}}', pp=d.pp(align='LEFT', line=125), size=size, color=C['text'], font=F['body'])
+            rh = self._lh(size, 125) + 0.4
+            texts.append(self._tbox(rp, rwid, rh, W - rw, yc - rh / 2))
+            if short:
+                dp = d.p(short, pp=d.pp(align='LEFT', line=125, keep_word=True), size=size, color=C['text'], font=F['body'])
+                dh = self._th(short, rw - rwid, size, 125) + 0.4
+                texts.append(self._tbox(dp, rw - rwid, dh, W - rw + rwid, yc - dh / 2))
+        kids.append(G.el('line', 0.3, H, line=('SOLID', 0.5, C['ink']), p1=(0, 0), p2=(0, H), at=(lw, 0), level=1))      # 막대가 시작하는 기준선
+        grp = G.group(W, H, kids + texts)
+        self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.0)))
+        if note:
+            self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))
+
+    # ------------------------------------------------------------------ 단계 로드맵(시간 축 + 이정표 + 단계 카드)
+    def roadmap(self, phases, size=None, card_h=None):
+        """단계 로드맵: 가로 시간 축 위에 기간과 이정표, 아래에 단계 카드(이름 + 할 일). phases = [(기간, 단계 이름, [할 일…], 이정표), …](3~5단계).
+        축은 끝에 화살촉이 있는 굵은 선, 단계가 시작하는 자리에 과제 색 표지. 계단식 로드맵 대신 같은 높이로 나란히 둔다."""
+        d, C, F, G = self.D, self.C, self.F, self.G
+        n = len(_need(phases, 'roadmap', 2))
+        size = size or self.Z['table']
+        W = self.W
+        pw = W / n
+        cw = pw - 3.0
+        top_h = max(self._th(p[0], cw, size + 0.4, 115) + (self._th('◆ ' + p[3], cw, size - 0.2, 115) + 0.4 if len(p) > 3 and p[3] else 0) for p in phases) + 1.0
+        ya = top_h + 2.6      # 축의 가운데
+        body = []
+        for p in phases:
+            tasks = p[2] if len(p) > 2 else []
+            hh = self._lh(size + 0.8, 115) + 1.2 + sum(self._th('· ' + t, cw - 5.0, size, 130) for t in tasks) + 3.2
+            body.append(hh)
+        ch = card_h or max(body)
+        yc0 = ya + 5.2
+        H = yc0 + ch + 0.4
+        kids, texts = [], []
+        kids.append(G.el('rect', W - 7.2, 1.6, fill=tint(C['ink'], 0.25), line=S.NOLINE, at=(3.2, ya - 0.8), level=1))
+        kids.append(G.poly([(W - 4.6, ya - 3.0), (W, ya), (W - 4.6, ya + 3.0)], fill=tint(C['ink'], 0.25), line=S.NOLINE, at=(0, 0), level=1))
+        for i, p in enumerate(phases):
+            col = self._kcol(p[1], i)
+            x0 = i * pw
+            mx = x0 + 3.2
+            kids.append(G.el('ellipse', 5.0, 5.0, fill=col, line=('SOLID', 0.8, '#FFFFFF'), at=(mx - 2.5, ya - 2.5), level=1))
+            tp = d.p(p[0], pp=d.pp(align='LEFT', line=115, keep_word=True), size=size + 0.4, bold=True, color=shade(col, 0.1), font=F['head'])
+            if len(p) > 3 and p[3]:
+                tp += d.p(f'{{c:{col[1:]}:◆}} {p[3]}', pp=d.pp(align='LEFT', line=115, prev=0.4, keep_word=True), size=size - 0.2, color=C['text'], font=F['table'])
+            texts.append(self._tbox(tp, cw, top_h, x0 + 0.6, 0.0))
+            # 단계 카드: 위에 색 막대, 옅은 바탕
+            kids.append(G.el('rect', cw, ch, fill=tint(col, 0.93), line=S.NOLINE, round_=6, at=(x0, yc0), level=1))
+            kids.append(G.el('rect', cw, 1.4, fill=col, line=S.NOLINE, at=(x0, yc0), level=1))
+            cp = d.p(f'{i + 1:02d}  {p[1]}', pp=d.pp(align='LEFT', line=115, keep_word=True), size=size + 0.8, bold=True, color=shade(col, 0.12), font=F['head'])
+            for t in (p[2] if len(p) > 2 else []):
+                cp += d.p(f'·⇥{t}', pp=d.pp(align='LEFT', line=130, left=2.4, indent=-2.4, tab=1, prev=0.6 if t == p[2][0] else 0.2, keep_word=True), size=size,
+                          color=C['text'], font=F['table'])
+            texts.append(G.el('rect', cw, ch - 1.6, text=cp, fill=None, line=S.NOLINE, margin=(2.6, 2.4, 1.6, 1.0), at=(x0, yc0 + 1.6), level=1, valign='TOP'))
+        grp = G.group(W, H, kids + texts)
+        self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
+
+    # ------------------------------------------------------------------ 2×2 매트릭스(우선순위·위치 짓기)
+    def matrix(self, items, x_label=('낮음', '높음'), y_label=('낮음', '높음'), x_title='', y_title='', quads=None, side=None, size=None, mw=None, mh=None,
+               side_pos='right'):
+        """2×2 매트릭스: 두 기준으로 항목의 자리를 보인다(효과–실행 난이도, 중요도–시급성). items = [(이름, x, y), …](x·y는 0~1).
+        quads = (왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래) 칸 이름. 오른쪽 위 칸을 가장 짙게 칠해 먼저 할 일을 드러낸다.
+        side=[(머리, 글), …]이면 설명을 붙인다: side_pos='right'(오른쪽) | 'below'(아래에 칸 이름 색의 단으로 나란히. 매트릭스를 본문 너비로 크게).
+        점·칸 이름·설명 머리는 칸마다 같은 색이다(설명 머리가 칸 이름과 같으면 그 칸 색). 점 이름은 가운데 선을 넘지 않는 쪽에 붙인다."""
+        d, C, F, G = self.D, self.C, self.F, self.G
+        _need(items, 'matrix', 1)
+        size = size or self.Z['table']
+        below = bool(side) and side_pos == 'below'
+        Mw = mw or (round(self.W - 9.0, 1) if below else (round(self.W * 0.56, 1) if side else round(self.W * 0.8, 1)))
+        Mh = mh or round(Mw * (0.4 if below else 0.66), 1)
+        ax = 9.0      # 세로축 이름 자리
+        ay = 7.5      # 가로축 이름 자리
+        W, H = Mw + ax, Mh + ay
+        kids, texts = [], []
+        acc, pop = C['accent'], C.get('pop', C['accent'])
+        fills = [tint(acc, 0.9), tint(pop, 0.8), tint(acc, 0.95), tint(acc, 0.9)]
+        qcols = [shade(acc, 0.25), shade(pop, 0.2), self._slate(), self._slate()]      # 칸 색: 오른쪽 위(먼저 할 일)는 강조색, 아래 두 칸은 회청색
+        if getattr(self, '_ckeys', None):      # 색 열쇠가 있는 문서: 칸은 먹색·회청색으로만(과제 색과 뜻이 겹치지 않게). 먼저 할 칸이 가장 짙다
+            qcols = [mix(C['ink'], self._slate(), 0.5), C['ink'], self._slate(0.1), self._slate(0.1)]
+            fills = [tint(qcols[0], 0.9), tint(C['ink'], 0.82), tint(self._slate(), 0.92), tint(self._slate(), 0.9)]
+        hw, hh = Mw / 2, Mh / 2
+        for k, (qx, qy) in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):
+            kids.append(G.el('rect', hw - 0.6, hh - 0.6, fill=fills[k], line=S.NOLINE, at=(ax + qx * hw + 0.3, qy * hh + 0.3), level=1))
+            if quads and k < len(quads) and quads[k]:
+                qc = qcols[k]
+                tp = d.p(quads[k], pp=d.pp(align='RIGHT' if qx else 'LEFT', line=110), size=size - 0.2, bold=True, color=qc, font=F['head'])
+                texts.append(self._tbox(tp, hw - 6.0, self._lh(size - 0.2, 110) + 0.6, ax + qx * hw + (4.0 if qx == 0 else 2.0), qy * hh + (1.6 if qy == 0 else hh - 6.0)))
+        # 축: 왼쪽 아래에서 오른쪽·위로 화살표
+        kids.append(G.el('line', Mw, 0.3, line=('SOLID', 0.6, C['ink']), p1=(0, 0), p2=(Mw, 0), at=(ax, Mh), level=1, tail='ARROW', hsz='MEDIUM_MEDIUM'))
+        kids.append(G.el('line', 0.3, Mh, line=('SOLID', 0.6, C['ink']), p1=(0, Mh), p2=(0, 0), at=(ax, 0), level=1, tail='ARROW', hsz='MEDIUM_MEDIUM'))
+        ls = size - 0.6
+        lh = self._lh(ls, 110) + 0.4
+        lw_, tw_ = Mw * 0.22, Mw * 0.5      # 가로축 이름: 왼쪽 끝 | 가운데 제목 | 오른쪽 끝(서로 겹치지 않는 자리)
+        for txt, x, wbox, al in ((x_label[0], ax + 1.0, lw_, 'LEFT'), (x_title, ax + Mw * 0.25, tw_, 'CENTER'), (x_label[1], ax + Mw - 1.0 - lw_, lw_, 'RIGHT')):
+            if txt:
+                texts.append(self._tbox(d.p(txt, pp=d.pp(align=al, line=110), size=ls, bold=(txt == x_title), color=C['muted'] if txt != x_title else C['ink'],
+                                            font=F['head'] if txt == x_title else F['table']), wbox, lh, x, Mh + 1.6))
+        yl = (y_label[1] + '↵↑' if False else y_label[1])
+        for txt, y in ((y_label[1], 0.6), (y_title, Mh / 2 - lh * 1.5), (y_label[0], Mh - lh - 0.6)):
+            if txt:
+                t2 = '↵'.join(txt.split(' ')) if txt == y_title else txt
+                nl = t2.count('↵') + 1
+                texts.append(self._tbox(d.p(t2, pp=d.pp(align='CENTER', line=110), size=ls, bold=(txt == y_title), color=C['ink'] if txt == y_title else C['muted'],
+                                            font=F['head'] if txt == y_title else F['table']), ax - 1.0, lh * nl, 0.0, y))
+        for i, it in enumerate(items):
+            name, x, y = it[0], float(it[1]), float(it[2])
+            px, py = ax + 2.0 + x * (Mw - 4.0), (1.0 - y) * (Mh - 4.0) + 2.0
+            k = (0 if y >= 0.5 else 2) + (1 if x >= 0.5 else 0)      # 점이 놓인 칸
+            col = qcols[k]
+            kids.append(G.el('ellipse', 3.6, 3.6, fill=col, line=('SOLID', 0.6, '#FFFFFF'), at=(px - 1.8, py - 1.8), level=1))
+            nw = self.D.est_mm(name, size) * 1.08 + 2.0
+            mid = ax + hw
+            # 이름은 점 오른쪽이 기본. 가운데 세로선이나 오른쪽 끝을 넘으면 왼쪽에 붙인다(칸 경계를 넘지 않게)
+            over_r = (px + 2.6 + nw > mid - 0.8) if px < mid else (px + 2.6 + nw > ax + Mw - 1.0)
+            left = over_r and ((px - 2.6 - nw > ax + 0.8) if px < mid else (px - 2.6 - nw > mid + 0.8))
+            tp = d.p(name, pp=d.pp(align='RIGHT' if left else 'LEFT', line=110), size=size, bold=True, color=shade(col, 0.1), font=F['head'])
+            texts.append(self._tbox(tp, nw, self._lh(size, 110) + 0.6, (px - 2.6 - nw) if left else (px + 2.6), py - (self._lh(size, 110) + 0.6) / 2))
+        grp = G.group(W, H, kids + texts)
+        if not side:
+            return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
+        qmap = {q: qcols[k] for k, q in enumerate(quads or []) if q}
+        scols = [qmap.get(hd, self._kcol(hd, i)) for i, (hd, _) in enumerate(side)]
+        if not below:
+            return self._with_side(grp, W, H, side, size, numbered=True, cols=scols)
+        self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.6)))
+        m = len(side)
+        g_ = 4.0
+        cw = round((self.W - g_ * (m - 1)) / m, 2)
+        cells, ws, hmax = [], [], 0.0
+        for i, (hd, body) in enumerate(side):
+            col = scols[i]
+            ps = [d.p(f'{{g:{col[1:]}:{i + 1:02d}}}  {{b:{col[1:]}:{hd}}}', pp=d.pp(align='LEFT', line=115, keep_word=True), size=size + 0.8, bold=True,
+                      color=C['ink'], font=F['head']),
+                  d.p(body, pp=d.pp(align='LEFT', line=140, prev=0.8, keep_word=True), size=size, color=C['text'], font=F['body'])]
+            hmax = max(hmax, self._lh(size + 0.8, 115) + 0.8 + self._th(body, cw - 1.0, size, 140))
+            if i:
+                cells.append(Cell('', margin=(0, 0, 0, 0), size=1, line=100))
+                ws.append(g_)
+            cells.append(Cell(ps, bfid=d.bf(t=('SOLID', 0.8, col)), va='TOP', margin=(0.2, 0.2, 1.6, 0.6)))
+            ws.append(cw)
+        ws[-1] = round(self.W - sum(ws[:-1]), 2)
+        self._obj(d.table(ws, [cells], heights=[round(hmax + 2.6, 1)], grid=False), prev=0.0, nxt=1.0)
+
+    # ------------------------------------------------------------------ 결합 모형(A + B + C → 결과)
+    def combine(self, parts, result, size=None, lw=None, logo=False, logo_words=None):
+        """결합 모형: 왼쪽 요소들을 더해(+) 오른쪽 결과를 만든다. parts = [(이름, 짧은 글), …](2~4개), result = (이름, 짧은 글[, [항목…]]).
+        학습한 계획서에서 '교육과정 + 수업 틀 + 지원 체제 → 모형'처럼 구성 요소를 보일 때 쓴 꼴이다.
+        결과의 항목을 (값, 이름) 짝으로 주면 결과 칸 아래에 큰 숫자 줄로 둔다(예: ('90%', '실습 수료')). 값은 받은 자료의 숫자만.
+        logo=True면 결과 이름의 영문 낱자마다 과제 색을 옅게 입힌다(로고와 같은 색 차례). logo_words=['실습', '고용', …]이면 그 아래에
+        낱자와 뜻을 한 줄로 풀어 적는다(J 실습 · U 고용 …: 로고가 곧 색 범례)."""
+        d, C, F, G = self.D, self.C, self.F, self.G
+        n = len(_need(parts, 'combine', 2))
+        size = size or self.Z['table']
+        W = self.W
+        Lw = lw or round(W * 0.46, 1)
+        aw = 15.0
+        Rw = W - Lw - aw - 4.0
+        hs = [max(self._lh(size + 1.0, 115) + (self._th(p[1], Lw - 8.0, size, 130) + 0.6 if len(p) > 1 and p[1] else 0) + 4.4, 13.0) for p in parts]
+        pg = 6.4      # + 자리
+        H = sum(hs) + pg * (n - 1)
+        kids, texts = [], []
+        y = 0.0
+        for i, p in enumerate(parts):
+            col = self._kcol(p[0], i)
+            kids.append(G.el('rect', Lw, hs[i], fill=tint(col, 0.92), line=('SOLID', 0.6, col), round_=10, at=(0, y), level=1))
+            kids.append(G.el('rect', 2.4, hs[i] - 3.0, fill=col, line=S.NOLINE, round_=50, at=(2.4, y + 1.5), level=1))
+            tp = d.p(p[0], pp=d.pp(align='LEFT', line=115, keep_word=True), size=size + 1.0, bold=True, color=shade(col, 0.12), font=F['head'])
+            if len(p) > 1 and p[1]:
+                tp += d.p(p[1], pp=d.pp(align='LEFT', line=130, prev=0.6, keep_word=True), size=size, color=C['text'], font=F['table'])
+            texts.append(G.el('rect', Lw - 8.0, hs[i], text=tp, fill=None, line=S.NOLINE, margin=(0, 1.0, 0.6, 0.6), at=(6.6, y), level=1, valign='CENTER'))
+            y += hs[i]
+            if i < n - 1:
+                kids.append(G.el('ellipse', 5.6, 5.6, fill='#FFFFFF', line=('SOLID', 0.6, C['muted']), at=(Lw / 2 - 2.8, y + pg / 2 - 2.8), level=1,
+                                 text=d.p('+', pp=d.pp(align='CENTER', line=100), size=size + 2.0, bold=True, color=C['ink'], font=F['head']), margin=(0, 0, 0, 0),
+                                 valign='CENTER'))
+                y += pg
+        # 가운데 큰 화살(덩어리 화살표)
+        ah = min(H * 0.42, 26.0)
+        x0 = Lw + 2.0
+        ym = H / 2
+        kids.append(G.poly([(x0, ym - ah * 0.28), (x0 + aw * 0.52, ym - ah * 0.28), (x0 + aw * 0.52, ym - ah / 2), (x0 + aw, ym), (x0 + aw * 0.52, ym + ah / 2),
+                            (x0 + aw * 0.52, ym + ah * 0.28), (x0, ym + ah * 0.28)], fill=tint(C['ink'], 0.3), line=S.NOLINE, at=(0, 0), level=1))
+        # 결과
+        rx = Lw + aw + 4.0
+        name, short = result[0], (result[1] if len(result) > 1 else '')
+        its = result[2] if len(result) > 2 else []
+        figs = [t for t in its if isinstance(t, (tuple, list))]
+        its = [t for t in its if not isinstance(t, (tuple, list))]
+        popc = C.get('pop', C['accent'])
+        # 결과 판의 위계: 모형 이름이 판에서 가장 크고 굵다(숫자 줄보다 크게).
+        # logo=True이고 이름이 영문 낱자로 시작하면 낱자마다 과제 색 네모(흰 굵은 글자)로 로고를 세우고, 네모 아래에 낱자의 뜻(logo_words)을 단다.
+        m_ = re.match(r'([A-Za-z]+)(.*)$', name) if logo else None
+        kids.append(G.el('rect', Rw, H, fill=C['ink'], line=S.NOLINE, round_=8, at=(rx, 0), level=1))
+        fv, fl = size + 5.0, size - 0.2      # 숫자 줄은 모형 이름보다 작게
+        fh = self._lh(fv, 100) + self._lh(fl, 110) + 1.6
+        fy = H - fh - 3.0
+        top_h = (fy - 2.0) if figs else H
+        if m_:
+            word, rest = m_.group(1), m_.group(2).strip()
+            nL = len(word)
+            ts = min(11.0, (Rw - 10.0 - (self.D.est_mm(rest, size + 6.0) * 1.1 + 3.0 if rest else 0)) / (nL + 0.12 * (nL - 1)))      # 네모 한 변
+            tg = ts * 0.12
+            rest_w = (self.D.est_mm(rest, size + 6.0) * 1.1 + 2.0) if rest else 0.0
+            row_w = nL * ts + (nL - 1) * tg + (2.6 + rest_w if rest else 0.0)
+            wl = self._lh(size - 0.4, 110) + 0.4 if logo_words else 0.0
+            sl = (self._th(short, Rw - 8.0, size + 1.2, 125) + 2.4) if short else 0.0
+            blk = ts + (0.8 + wl if logo_words else 0.0) + sl + self._lh(size, 125) * len(its)
+            y_ = max((top_h - blk) / 2, 2.0)
+            x_ = rx + (Rw - row_w) / 2
+            shp, _, _ = self._logo_tiles(word, logo_words, ts, x_, y_, size, on_dark=True)
+            kids.extend(shp)
+            if rest:
+                rp = d.p(rest, pp=d.pp(align='LEFT', line=100), size=size + 6.0, bold=True, color='#FFFFFF', font=F['display'])
+                texts.append(self._tbox(rp, rest_w, ts, x_ + nL * ts + (nL - 1) * tg + 2.6, y_))
+            yy = y_ + ts + (0.8 + wl if logo_words else 0.0)
+            if short or its:
+                sp_ = d.p(short or '', pp=d.pp(align='CENTER', line=125, keep_word=True), size=size + 1.2, bold=True, color=tint(C['ink'], 0.88), font=F['head'])
+                for t in its:
+                    sp_ += d.p(f'{{c:{tint(popc, 0.35)[1:]}:●}} {t}', pp=d.pp(align='CENTER', line=125, prev=0.3, keep_word=True), size=size, color='#FFFFFF',
+                               font=F['table'])
+                hh_ = sl + self._lh(size, 125) * len(its)
+                texts.append(self._tbox(sp_, Rw - 8.0, max(hh_ - 1.0, 4.0), rx + 4.0, yy + 1.6))
+        else:
+            ns = size + 5.0
+            tp = d.p(name, pp=d.pp(align='CENTER', line=110, keep_word=True), size=ns, bold=True, color='#FFFFFF', font=F['display'])
+            th = self._th(name, Rw - 6.0, ns, 110)
+            if short:
+                tp += d.p(short, pp=d.pp(align='CENTER', line=125, prev=1.6, keep_word=True), size=size + 1.2, bold=True, color=tint(C['ink'], 0.86), font=F['head'])
+                th += self._th(short, Rw - 6.0, size + 1.2, 125) + 1.6
+            for t in its:
+                tp += d.p(f'{{c:{tint(popc, 0.35)[1:]}:●}} {t}', pp=d.pp(align='CENTER', line=125, prev=0.8 if t == its[0] else 0.3, keep_word=True),
+                          size=size, color='#FFFFFF', font=F['table'])
+                th += self._lh(size, 125) + 0.5
+            texts.append(G.el('rect', Rw - 6.0, max(th + 1.0, 6.0), text=tp, fill=None, line=S.NOLINE, margin=(0, 0, 0, 0),
+                              at=(rx + 3.0, max((top_h - th - 1.0) / 2, 1.0)), level=1, valign='CENTER'))
+        if figs:      # 결과 판 아래: 숫자 줄(값은 이름의 뜻 색, 이름은 옅은 흰 글)
+            kids.append(G.el('line', Rw - 10.0, 0.3, line=('SOLID', 0.3, tint(C['ink'], 0.45)), p1=(0, 0), p2=(Rw - 10.0, 0), at=(rx + 5.0, fy - 1.4), level=1))
+            fw_ = (Rw - 4.0) / len(figs)
+            for j, f in enumerate(figs):
+                fc = tint(self._kcol(f[1], j, neutral=popc), 0.3) if getattr(self, '_ckeys', None) else tint(popc, 0.25)      # 색 열쇠가 있으면 이름의 뜻대로
+                fp = d.p(str(f[0]), pp=d.pp(align='CENTER', line=100), size=fv, bold=True, color=fc, font=F['num'])
+                fp += d.p(str(f[1]), pp=d.pp(align='CENTER', line=110, prev=0.8), size=fl, color=tint(C['ink'], 0.85), font=F['table'])
+                texts.append(self._tbox(fp, fw_, fh, rx + 2.0 + j * fw_, fy))
+        grp = G.group(W, H, kids + texts)
+        self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
+
+    # ------------------------------------------------------------------ 세로 막대·꺾은선 그래프(한글 도형)
+    def colchart(self, labels, series, names=None, unit='', suffix='', h=36.0, w=None, fmt='{:g}', colors=None, ymin=None, ymax=None, size=None,
+                 kind='bar', note=None, align='CENTER'):
+        """세로 막대 그래프(계열이 둘 이상이면 묶은 막대) 또는 꺾은선(kind='line')을 한글 도형으로 그린다.
+        막대·점·값·이름이 모두 한글 도형과 글이라 받은 사람이 한글에서 값과 색을 고칠 수 있다(그림으로 붙인 그래프와 다르다).
+        labels: 가로 이름, series: [[값…], …], names: 계열 이름(둘 이상이면 오른쪽 위에 범례). suffix: 값 뒤에 붙는 말('%', '명').
+        unit: 왼쪽 위의 단위 표기. 두 계열(시범·목표, 지난해·올해)이면 앞 계열은 회색으로 물러나고 뒤 계열이 주색이 된다.
+        막대는 0에서 시작한다(ymin은 꺾은선에만 쓴다). 값은 받은 자료의 숫자만 쓴다."""
+        d, C, F, G = self.D, self.C, self.F, self.G
+        n = len(_need(labels, 'colchart', 2))
+        series = [[float(v) for v in sv] for sv in series]
+        m = len(series)
+        size = size or self.Z['table']
+        Wc = w or self.W
+        if colors is None:
+            colors = [tint(C['ink'], 0.6), C['accent']] if m == 2 else ([C['accent']] if m == 1 else [self.series(k) for k in range(m)])
+        ls = size - 0.4
+        lg_h = (self._lh(ls, 110) + 2.4) if ((names and m > 1) or unit) else 0.0
+        vh = self._lh(size, 105) + 0.8
+        gw = Wc / n
+        lab_h = max(self._th(x, gw - 2.0, size, 115) for x in labels) + 1.8
+        top = lg_h + vh + 0.6
+        vmax = ymax or max(max(sv) for sv in series) or 1.0
+        lo = (ymin if (kind == 'line' and ymin is not None) else 0.0)
+        H = top + h + lab_h
+        y0 = top + h      # 바닥선
+        kids, texts = [], []
+        ax = 0.0
+        if kind == 'line' and lo:      # 0에서 시작하지 않는 꺾은선: 왼쪽에 눈금 값과 옅은 눈금선을 둔다(어디서 시작하는지 보이게)
+            span = vmax - lo
+            step = next(st for st in (0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000) if span / st <= 4)
+            vmax = math.ceil(vmax / step) * step
+            ax = max(self.D.est_mm(fmt.format(vmax), ls) * 1.1 + 2.0, 7.0)
+            t = lo
+            while t <= vmax + 1e-9:
+                yy = y0 - h * (t - lo) / (vmax - lo)
+                if t > lo:
+                    kids.append(G.el('line', Wc - ax, 0.3, line=('DOT', 0.2, C['line']), p1=(0, 0), p2=(Wc - ax, 0), at=(ax, yy), level=1))
+                lh_ = self._lh(ls, 105) + 0.4
+                texts.append(self._tbox(d.p(fmt.format(t) if t % 1 else f'{t:g}', pp=d.pp(align='RIGHT', line=105), size=ls - 0.4, color=C['muted'], font=F['num']),
+                                        ax - 1.6, lh_, 0.0, yy - lh_ / 2))
+                t += step
+        Y = lambda v: y0 - h * (v - lo) / max(vmax - lo, 1e-9)
+        gw = (Wc - ax) / n
+        kids.append(G.el('line', Wc - ax, 0.3, line=('SOLID', 0.5, C['ink']), p1=(0, 0), p2=(Wc - ax, 0), at=(ax, y0), level=1))
+        vs_ = size - 0.2
+        if kind == 'line':
+            for k, sv in enumerate(series):
+                col = colors[k % len(colors)]
+                pts = [(ax + i * gw + gw / 2, Y(v)) for i, v in enumerate(sv)]
+                for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                    x0_, y0_ = min(x1, x2), min(y1, y2)
+                    kids.append(G.el('line', max(abs(x2 - x1), 0.3), max(abs(y2 - y1), 0.3), line=('SOLID', 0.9, col), p1=(x1 - x0_, y1 - y0_), p2=(x2 - x0_, y2 - y0_),
+                                     at=(x0_, y0_), level=1))
+                for i, ((x, y), v) in enumerate(zip(pts, sv)):
+                    last = i == n - 1
+                    dd = 3.4 if last else 2.6
+                    kids.append(G.el('ellipse', dd, dd, fill=col if last else '#FFFFFF', line=('SOLID', 0.7, col), at=(x - dd / 2, y - dd / 2), level=1))
+                    vt = fmt.format(v) + suffix
+                    tp = d.p(vt, pp=d.pp(align='CENTER', line=105), size=vs_ + (0.8 if last else 0), bold=True, color=shade(col, 0.15) if last else C['text'],
+                             font=F['num'])
+                    tw = self.D.est_mm(vt, vs_ + 1.0) * 1.15 + 2.0
+                    texts.append(self._tbox(tp, tw, vh, x - tw / 2, y - vh - 1.6))
+        else:
+            bw = min(gw * 0.62 / m, 15.0)
+            gp = min(1.2, bw * 0.12)
+            tot = bw * m + gp * (m - 1)
+            for i in range(n):
+                gx = ax + i * gw + (gw - tot) / 2
+                for k in range(m):
+                    v = series[k][i]
+                    bh = max(h * v / vmax, 0.4)
+                    x = gx + k * (bw + gp)
+                    col = colors[k % len(colors)]
+                    kids.append(G.el('rect', bw, bh, fill=col, line=S.NOLINE, at=(x, y0 - bh), level=1))
+                    lead = k == m - 1
+                    vt = fmt.format(v) + suffix
+                    tp = d.p(vt, pp=d.pp(align='CENTER', line=105), size=vs_ + (0.6 if lead else 0), bold=lead, color=shade(col, 0.2) if lead else C['muted'],
+                             font=F['num'])
+                    tw = max(bw + gp * 2, self.D.est_mm(vt, vs_ + 0.6) * 1.15 + 1.0)
+                    texts.append(self._tbox(tp, tw, vh, x + bw / 2 - tw / 2, y0 - bh - vh - 0.2))
+        for i, lab in enumerate(labels):
+            tp = d.p(lab, pp=d.pp(align='CENTER', line=115, keep_word=True), size=size, bold=True, color=C['ink'], font=F['head'])
+            texts.append(self._tbox(tp, gw - 2.0, lab_h - 1.0, ax + i * gw + 1.0, y0 + 1.0))
+        if unit:
+            texts.append(self._tbox(d.p(f'(단위: {unit})', pp=d.pp(align='LEFT', line=110), size=ls, color=C['muted'], font=F['body']),
+                                    self.D.est_mm(f'(단위: {unit})', ls) * 1.1 + 2.0, lg_h - 1.6, 0.0, 0.0))
+        if names and m > 1:      # 범례: 오른쪽 위, 네모 + 이름
+            x = Wc
+            for k in reversed(range(m)):
+                nm = names[k]
+                tw = self.D.est_mm(nm, ls) * 1.1 + 1.0
+                x -= tw
+                texts.append(self._tbox(d.p(nm, pp=d.pp(align='LEFT', line=110), size=ls, bold=k == m - 1, color=C['ink'], font=F['head']), tw, lg_h - 1.6, x, 0.0))
+                x -= 3.6
+                kids.append(G.el('rect', 2.6, 2.6, fill=colors[k % len(colors)], line=S.NOLINE, at=(x, (lg_h - 1.6) / 2 - 1.3), level=1))
+                x -= 4.0
+        grp = G.group(Wc, H, kids + texts)
+        self.add(d.p_obj(grp, pp=d.pp(align=align, line=100, prev=1.2, nxt=1.0)))
+        if note:
+            self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))

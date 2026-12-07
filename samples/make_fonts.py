@@ -11,8 +11,9 @@ from gosu import Book, FONT_SETS, FONT_INFO
 from hwpx import Cell
 
 out = sys.argv[1] if len(sys.argv) > 1 else 'out/fonts.hwpx'
-b = Book(preset='refined', theme='nordic-sand', running_head='한글 고수 글꼴 짝 견본',
-         fit_state=os.path.join(HERE, 'fonts.fit.json'), tight_state=os.path.join(HERE, 'fonts.tight.json'))
+# 쪽 채움 도구를 쓰지 않는다: 한 쪽이 거의 표 하나라, 렌더러에 맞춰 줄 간격을 늘리면 한글에서는 큰 제목 글꼴 칸이 늘어나 표가 다음 쪽으로 넘어간다.
+# 칸 높이(H1, H2)를 한글에서 연 화면에 맞춰 정했다.
+b = Book(preset='refined', theme='nordic-sand', running_head='한글 고수 글꼴 짝 견본', tight_state=os.path.join(HERE, 'fonts.tight.json'))
 d, C = b.D, b.C
 P1 = b.series(1)[1:]
 
@@ -39,7 +40,7 @@ def row(name):
 names = list(FONT_SETS)
 W = b.W
 cw = [40.0, round(W - 40.0 - 38.0, 2), 38.0]
-H1, H2 = float(os.environ.get('H1', 33.3)), float(os.environ.get('H2', 30.45))
+H1, H2 = float(os.environ.get('H1', 32.0)), float(os.environ.get('H2', 30.0))      # 한글에서는 큰 제목 글꼴의 줄이 렌더러보다 높아 칸이 늘어난다: 쪽마다 여유를 둔다
 b.page(1)
 b.chapter('01', '글꼴 짝 13가지', lede='본문·제목·표지·숫자·표 다섯 자리의 글꼴을 한 번에 고른다. 모두 한글에 딸려 오는 글꼴이다.')
 b._obj(d.table(cw, [row(n) for n in names[:7]], heights=[H1] * 7, grid=False), prev=0.6, nxt=1.0)

@@ -24,10 +24,16 @@ from xml.sax.saxutils import escape as _esc
 from hwpx import Cell, mm
 import shapes as S
 from art import tint, shade, mix
+from deco import _plain
 
 
 def _items(x):
     return [x] if isinstance(x, str) else list(x)
+
+
+def _tint_soft(c):
+    from art import tint as _t
+    return _t(c, 0.92)
 
 
 def _need(xs, what):
@@ -141,7 +147,10 @@ class Blocks:
             hs.append(7.0)
         cells = []
         for i, it in enumerate(items):
-            ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=19, bold=True, color=(shade(C['pop'], 0.12) if (i == 0 and C.get('pop')) else C['accent']), font=F['num'],
+            ecol = (shade(C['pop'], 0.12) if (i == 0 and C.get('pop')) else C['accent'])
+            if getattr(self, '_ckeys', None):
+                ecol = shade(self._kcol(it[2], i, neutral=C['ink']), 0.05)
+            ps = [d.p(f'{it[0]}', pp=d.pp(align='CENTER', line=100), size=19, bold=True, color=ecol, font=F['num'],
                       after_runs=(f'<hp:run charPrIDRef="{d.cp(10, C["muted"], False, None, F["body"])}"><hp:t> {_esc(str(it[1]))}</hp:t></hp:run>' if it[1] else '')),
                   d.p(it[2], pp=d.pp(align='CENTER', line=128, prev=0.6, keep_word=True), size=size, color=C['text'], font=F['body'])]
             cells.append(Cell(ps, bfid=d.bf(fill=fill, l=edge if (i == 0 and look != 'refined') else (('DOT', 0.3, C['line']) if i else None),
@@ -180,7 +189,7 @@ class Blocks:
         look = self.look
         if look == 'formal':
             ln = ('SOLID', 0.4, C['ink'])
-            lab = Cell('↵'.join(label), bfid=d.bf(fill=shade(C.get('pop', C['accent']), 0.12), all=ln), align='CENTER', va='CENTER', size=size + 0.6, bold=True, font=F['head'], color='#FFFFFF', line=125)
+            lab = Cell('↵'.join(label.replace(' ', '')), bfid=d.bf(fill=shade(C.get('pop', C['accent']), 0.12), all=ln), align='CENTER', va='CENTER', size=size + 0.6, bold=True, font=F['head'], color='#FFFFFF', line=125)
             body_c = Cell(ps, bfid=d.bf(all=ln, fill=C['tint']), va='CENTER', margin=(3.0, 3.0, 2.2, 2.2))
             return self._obj(d.table([lw, tw], [[lab, body_c]], heights=[h], grid=False), prev=1.0, nxt=1.4)
         if look == 'refined':
@@ -206,6 +215,8 @@ class Blocks:
         cols = {'S': C['accent'], 'O': C['accent2'], 'W': self.T.get('swot_warm', '#9A5B13'), 'T': self.T.get('swot_risk', '#8A3B2E')}
         if self.look == 'formal':
             cols = {'S': C['accent'], 'O': C['accent2'], 'W': '#5A6577', 'T': '#5A6577'}
+        elif self._mh() and not getattr(self, '_ckeys', None):      # 과제 색이 있는 프리셋: 원형·꽃잎 SWOT과 같은 짝(S·W·O·T = 첫째~넷째 색). 색 열쇠가 있으면 기본 짝(과제 색과 뜻이 겹치지 않게)
+            cols = {'S': self.series(0), 'W': self.series(1), 'O': self.series(2), 'T': self.series(3)}
         half = round(self.W / 2, 2)
         ln = self._ln(0.2, C['line'])
 
@@ -216,11 +227,29 @@ class Blocks:
                 ps.append(d.p('·⇥' + x, pp=d.pp(align='LEFT', line=self.T['line']['table'], left=2.6, indent=-2.6, tab=1, keep_word=True), size=size, color=C['text'], font=F['body']))
             return Cell(ps, bfid=d.bf(fill=tint(col, 0.94), t=('SOLID', 0.3, mix(col, C['line'], 0.4)), b=ln, l=ln if j else None, r=None), va='TOP', margin=(2.6, 2.0, 1.8, 1.4))
 
-        def hgt(*lists):
-            return round(max(3.4 + self._lh(size + 2.4, 110) + 1.0 + sum(self._th(x, half - 7.4, size, self.T['line']['table']) for x in xs) + 1.6 for xs in lists), 1)
+        def hgt(*lists):      # 표 칸은 글이 넘치면 한글이 줄을 늘리므로, 칸 높이는 넉넉한 어림(1.05배) 대신 실제 글 폭에 가깝게 잰다(칸 아래가 비지 않게)
+            nl = lambda x: max(1, int(math.ceil(self.D.est_mm(_plain(x), size) * 0.93 / max(half - 7.4, 1.0))))
+            return round(max(3.4 + self._lh(size + 2.4, 110) + 1.0 + sum(nl(x) * self._lh(size, self.T['line']['table']) for x in xs) + 1.2 for xs in lists), 1)
         rows = [[cell('S', S, 0), cell('W', W, 1)], [cell('O', O, 0), cell('T', T, 1)]]
-        self._obj(d.table([half, round(self.W - half, 2)], rows, heights=[hgt(S, W), hgt(O, T)], grid=False), prev=1.0, nxt=0.6 if strategy else 1.0)
-        if strategy:
+        self._obj(d.table([half, round(self.W - half, 2)], rows, heights=[hgt(S, W), hgt(O, T)], grid=False), prev=1.0, nxt=2.0 if strategy else 1.0)      # 격자 아랫선과 전략 표 윗선이 겹줄로 붙지 않게 띄운다
+        if strategy and all(k in strategy for k in ('SO', 'ST', 'WO', 'WT')):      # 네 전략이 모두 있으면 2×2로(SO·WO / ST·WT): 세로 길이가 절반
+            lw = 17.0
+            tw = round(self.W / 2 - lw, 2)
+            out, hs = [], []
+            for row in (('SO', 'WO'), ('ST', 'WT')):
+                cells = []
+                for j, k in enumerate(row):
+                    sub = {'SO': '강점·기회', 'ST': '강점·위협', 'WO': '약점·기회', 'WT': '약점·위협'}[k]
+                    lab_ps = [d.p(f'{k} 전략', pp=d.pp(align='CENTER', line=110), size=size, bold=True, font=F['head'], color=C['ink']),
+                              d.p(sub, pp=d.pp(align='CENTER', line=110, prev=0.3), size=size - 1.4, font=F['body'], color=C['muted'])]
+                    top = ln if not out else None
+                    cells.append(Cell(lab_ps, bfid=d.bf(fill=C['label_fill'] if self.look != 'refined' else _tint_soft(C['accent']), b=ln, t=top, l=ln if j else None),
+                                      va='CENTER', margin=(0.4, 0.4, 0.6, 0.6)))
+                    cells.append(Cell(strategy[k], bfid=d.bf(b=ln, t=top), va='CENTER', size=size, color=C['text'], line=130, margin=(2.0, 1.6, 0.8, 0.8)))
+                out.append(cells)
+                hs.append(round(max(max(self._th(strategy[k], tw - 3.6, size, 130) for k in row) + 2.2, 11.0), 1))
+            self._obj(d.table([lw, tw, lw, round(self.W - 2 * lw - tw, 2)], out, heights=hs, grid=False), prev=0.0, nxt=1.0)
+        elif strategy:
             lw = 24.0
             out, hs = [], []
             for k in ('SO', 'ST', 'WO', 'WT'):
@@ -416,7 +445,7 @@ class Blocks:
                 fill_on = on
                 if has_cat and C.get('pop'):
                     k_ = len(cat_runs) - 1
-                    fill_on = (tint(self.series(k_), 0.35) if self._mh() else (tint(C['accent'], 0.45), tint(C['pop'], 0.45))[k_ % 2])      # 구분마다 과제 색(목표 1·2·3이 체계도와 같은 색)
+                    fill_on = (tint(self._kcol(cat_runs[-1][2], k_), 0.35) if self._mh() else (tint(C['accent'], 0.45), tint(C['pop'], 0.45))[k_ % 2])      # 구분마다 과제 색(목표 1·2·3이 체계도와 같은 색)
                 row.append(Cell('', bfid=d.bf(fill=fill_on if active else None, b=hl, l=None if pb else hl), margin=(0, 0, 0, 0)))
             if note_w:
                 row.append(Cell(note, bfid=d.bf(b=hl, l=hl), align='CENTER', va='CENTER', size=size - 0.4, color=C['muted'], line=115, margin=(0.6, 0.6, 0.3, 0.3), word=True))

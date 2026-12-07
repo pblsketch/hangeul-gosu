@@ -92,10 +92,17 @@ print('겹친 글 도형', clash); bad += clash
 # 도형 안 글의 세로 자리: 글이 든 도형(원·다각형·사각형)은 가운데 맞춤이어야 한다. 위쪽에 붙으면 원 안 이름이 원 위로 쏠린다.
 # 표지의 날짜·기관 이름처럼 일부러 아래에 붙인 것(BOTTOM)은 그대로 둔다.
 top = 0
-for dt in x.iter('{%s}drawText' % ns['hp']):
+for shp in x.iter():      # 원·다각형 안 글, 사각형 안 한 문단 글(이름표)만 본다. 여러 줄 목록을 담은 카드는 위에서 시작해도 된다
+    tag = shp.tag.split('}')[-1]
+    if tag not in ('rect', 'ellipse', 'polygon'):
+        continue
+    dt = shp.find('hp:drawText', ns)
+    if dt is None:
+        continue
     sl = dt.find('hp:subList', ns)
     txt = ''.join(t.text or '' for t in dt.findall('.//hp:t', ns)).strip()
-    if txt and sl is not None and sl.get('vertAlign', 'TOP') == 'TOP':
+    nps = len(dt.findall('.//hp:p', ns))
+    if txt and sl is not None and sl.get('vertAlign', 'TOP') == 'TOP' and (tag != 'rect' or nps <= 1):
         top += 1; print('  위쪽에 붙은 도형 글:', repr(txt[:14]))
 print('위쪽에 붙은 도형 글', top); bad += top
 print('OK' if not bad else 'FAIL')
