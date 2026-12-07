@@ -8,6 +8,15 @@
 python3 lint_hwpx.py file.hwpx"""
 import sys, zipfile, re
 from lxml import etree
+
+def _tx(t):
+    """글 요소(hp:t)의 글. 안에 든 묶음 빈칸·탭은 빈칸, 줄 바꿈은 줄 바꿈으로(그 뒤 글까지)."""
+    s = t.text or ''
+    for ch in t:
+        n = ch.tag.split('}')[-1] if isinstance(ch.tag, str) else ''
+        s += ('\n' if n == 'lineBreak' else ' ' if n in ('nbSpace', 'fwSpace', 'tab') else '') + (ch.tail or '')
+    return s
+
 z = zipfile.ZipFile(sys.argv[1])
 x = etree.fromstring(z.read('Contents/section0.xml'))
 ns = {'hp': 'http://www.hancom.co.kr/hwpml/2011/paragraph'}
@@ -23,7 +32,7 @@ for tc in x.findall('.//hp:tc', ns):
     w = int(tc.find('hp:cellSz', ns).get('width')) / U
     m = tc.find('hp:cellMargin', ns)
     inner = w - (int(m.get('left')) + int(m.get('right'))) / U
-    txt = ''.join(t.text or '' for t in tc.findall('.//hp:t', ns)).strip()
+    txt = ''.join(_tx(t) for t in tc.findall('.//hp:t', ns)).strip()
     if w < 6.0 and txt:
         narrow += 1; print('  좁은 칸 글자:', round(w, 1), repr(txt[:12]))
     for pic in tc.findall('.//hp:pic', ns):
@@ -65,7 +74,7 @@ for g in x.iter('{http://www.hancom.co.kr/hwpml/2011/paragraph}container'):
         tag = ch.tag.split('}')[-1]
         if tag not in TXT:
             continue
-        txt = ''.join(t.text or '' for t in ch.findall('.//hp:t', ns)).strip()
+        txt = ''.join(_tx(t) for t in ch.findall('.//hp:t', ns)).strip()
         if not txt:
             continue
         o, sz = ch.find('hp:offset', ns), ch.find('hp:curSz', ns)
@@ -101,7 +110,7 @@ for shp in x.iter():      # 원·다각형 안 글, 사각형 안 한 문단 글
     if dt is None:
         continue
     sl = dt.find('hp:subList', ns)
-    txt = ''.join(t.text or '' for t in dt.findall('.//hp:t', ns)).strip()
+    txt = ''.join(_tx(t) for t in dt.findall('.//hp:t', ns)).strip()
     nps = len(dt.findall('.//hp:p', ns))
     if txt and sl is not None and sl.get('vertAlign', 'TOP') == 'TOP' and (tag != 'rect' or nps <= 1):
         top += 1; print('  위쪽에 붙은 도형 글:', repr(txt[:14]))

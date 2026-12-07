@@ -15,7 +15,7 @@ rm -rf "$TMP"
 # 쪽 그림용 화면 글꼴(선택): Pretendard(SIL OFL 1.1). 한컴 윤고딕·HY헤드라인처럼 한글에만 있는 글꼴을 쪽 그림에서 비슷한 굵기로 그린다.
 ( cd "$TMP" 2>/dev/null || TMP="$(mktemp -d)"; cd "$TMP" && npm pack --silent pretendard@1.3.9 >/dev/null 2>&1 && tar -xzf pretendard-1.3.9.tgz && \
   for w in Light Regular Medium SemiBold Bold ExtraBold; do cp "package/dist/web/static/woff2/Pretendard-$w.woff2" "$HERE/rhwp_www/pret-$w.woff2"; done && \
-  cp package/LICENSE.txt "$HERE/rhwp_www/PRETENDARD_LICENSE.txt" ) || echo "  Pretendard를 받지 못함(없어도 돈다)"
+  ( cp package/dist/LICENSE.txt "$HERE/rhwp_www/PRETENDARD_LICENSE.txt" 2>/dev/null || cp package/LICENSE.txt "$HERE/rhwp_www/PRETENDARD_LICENSE.txt" ) ) || echo "  Pretendard를 받지 못함(없어도 돈다)"
 echo "[2/3] 파이썬 꾸러미(playwright, lxml, pillow)"
 python3 -m pip install --quiet playwright lxml pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages playwright lxml pillow
 echo "[3/3] chromium"

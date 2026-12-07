@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""렌더러 없이 쪽 채우기(ChatGPT·Gemini 웹처럼 렌더러를 못 쓰는 곳). 많이 빈 쪽(어림 80% 아래) 뒤의 억지 쪽 나눔을 풀어
-다음 쪽 내용을 이어 쓴다. 쪽 수를 정해 둔 계획보다 '쪽 아래가 크게 빈 문서'를 막는 것이 먼저다.
+"""렌더러 없이 쪽 채우기(Claude 앱·ChatGPT·Gemini 웹처럼 렌더러를 못 쓰는 곳). 많이 빈 쪽(어림 80% 아래) 뒤의 억지 쪽 나눔을 풀어
+다음 쪽 내용을 이어 쓴다. 꽉 찬 쪽(어림 97% 넘음) 뒤의 억지 쪽 나눔도 푼다(넘치면 다음 쪽이 한두 줄만 남고 비므로).
+쪽 수를 정해 둔 계획보다 '쪽 아래가 크게 빈 문서'를 막는 것이 먼저다.
 
     python3 tools/flowfit.py build.py out.hwpx          # build.py는 쪽마다 b.page(n)을 부르는 만드는 스크립트
 
@@ -17,6 +18,7 @@ if len(sys.argv) < 3: sys.exit(__doc__)
 script, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 FIT = out + '.fit.json'
 LOW = 0.80
+HIGH = 0.97      # 억지 쪽 나눔 앞 쪽이 이만큼 차면 어림 오차(±7%)로 넘칠 수 있다: 넘치면 다음 쪽이 한두 줄만 남고 비므로 쪽 나눔을 푼다
 st = json.load(open(FIT, encoding='utf8')) if os.path.exists(FIT) else {}
 st.setdefault('join', [])
 norm = lambda t: (t or '').replace(' ', '')
@@ -40,7 +42,7 @@ for it in range(30):
     by_order = dict(zip(starts, active)) if len(starts) == len(active) else {}      # 쪽 나눔 수가 쪽 표지 수와 같으면 차례대로 짝짓는다
     cand = None
     for i, p in enumerate(pgs[:-1]):
-        if p['kind'] or p['fill'] >= LOW: continue
+        if p['kind'] or LOW <= p['fill'] < HIGH: continue
         nx = pgs[i + 1]
         if not nx['forced']: continue
         n = by_order.get(i + 1) or next((k for k in active if norm(marks[k])[:12] and norm(marks[k])[:12] in norm(nx['top'])), None)

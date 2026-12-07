@@ -23,9 +23,9 @@ def files():
     except Exception:
         res = []
         for d, ds, fs in os.walk(ROOT):
-            ds[:] = [x for x in ds if x not in ('.git', 'dist', 'out', '__pycache__', 'images') and not x.endswith('.render')]
-            res += [os.path.relpath(os.path.join(d, f), ROOT) for f in fs if not f.endswith('.pyc')]
-        return res
+            ds[:] = [x for x in ds if x not in ('.git', 'dist', 'out', '__pycache__', 'images', 'rhwp_www', 'node_modules', '.venv') and not x.endswith('.render')]
+            res += [os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, '/') for f in fs if not f.endswith('.pyc')]
+        return [f for f in res if not f.startswith(SKIP) and not f.startswith('.git/')]   # git이 없는 복사본(설치한 스킬 폴더)에서도 같은 것을 뺀다
 
 
 def zipit(path, extra=()):

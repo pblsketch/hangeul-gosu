@@ -246,6 +246,7 @@ class Book(Deco, Blocks, Show):
         self.C, self.Z = self.T['color'], self.T['size']
         self.C.setdefault('pop', self.T.get('pop', '#C8651B'))      # 강조색: 핵심 숫자, 비교 계열, 이름표, 장 색인 탭에 쓴다
         self.tabs = self.T.get('tabs', False) if tabs is None else tabs      # 장 색인 탭(쪽 바깥 여백에 장 번호)
+        self._tabs_set = tabs is not None      # 프리셋 기본값이면 차례가 있는 긴 문서에만 단다(짧은 문서의 탭은 꾸밈으로 보인다)
         self.look = self.T.get('look', 'formal')      # 디자인 말투: formal | refined | casual (부품이 이걸 보고 생김새를 고른다)
         f = self.T.get('font', {})
         self.F = {'body': f.get('body', '고딕'), 'head': f.get('head', '고딕')}      # 글꼴 구실: 본문, 제목·이름 칸, 표지·큰 제목, 숫자, 표
@@ -349,7 +350,7 @@ class Book(Deco, Blocks, Show):
                 xml = xml[:i] + self._ctrl(renumber=True) + xml[i:]
                 self._need_ctrl = False
             self._pb_pending = False
-            if self.tabs and getattr(self, '_cur_ch', None):      # 장 색인 탭: 쪽의 첫 문단에 종이 기준으로 띄운 도형(장 번호)을 단다
+            if self.tabs and (self._tabs_set or getattr(self, '_toc', None)) and getattr(self, '_cur_ch', None):      # 장 색인 탭: 쪽의 첫 문단에 종이 기준으로 띄운 도형(장 번호)을 단다
                 i = xml.index('>', xml.index('<hp:p ')) + 1
                 xml = xml[:i] + self._tab_run() + xml[i:]
         if self._mark_n is not None:
@@ -662,6 +663,7 @@ class Book(Deco, Blocks, Show):
             lab = lab + ('' if not lab or lab[-1] in '.)' else '.')
             self.add(d.p(f'{lab} {title}'.strip(), pp=d.pp(align='LEFT', line=130, prev=0 if top else 5.0 + fx, nxt=1.6, keep_next=True, keep_word=True),
                          size=Z['chapter'], bold=True, font=F['head'], color=C['ink'], page_break=page_break, extra_runs=self._before(page_break)))
+            self._lede(lede)
             return
         if style == 'plate':
             tp = d.p(title, pp=d.pp(align='CENTER', line=100), size=Z['chapter'], bold=True, font=F['head'], color=C['ink'])
@@ -684,8 +686,6 @@ class Book(Deco, Blocks, Show):
                 ws_ = [16, round(self.W - 16 - mw, 2), round(mw, 2)]
             t = d.table(ws_, [cells_], heights=[11.5], grid=False)
             self._obj(t, prev=0 if top else 3.6 + fx, nxt=2.0, page_break=page_break, keep_next=True)
-            if lede:
-                self.add(d.p(lede, pp=d.pp(align='LEFT', line=135, nxt=1.6, keep_word=True), size=Z['body'] - 0.2, color=C['muted'], font=F['body']))
         elif style == 'bar':
             t = d.table([13, self.W - 13],
                         [[Cell(str(num), bfid=d.bf(fill=C['accent']), align='CENTER', va='CENTER', size=Z['chapter'], bold=True, font=F['head'], color='#FFFFFF', line=100,
@@ -738,21 +738,29 @@ class Book(Deco, Blocks, Show):
             rb = self.G.poly(S.g_ribbon(rw, 11, 3.2), text=tp, fill=C['accent'], line=S.NOLINE, margin=(5.0, 6.0, 0, 0))
             self.add(d.p_obj(rb, pp=d.pp(align='LEFT', line=100, prev=0 if top else 3.0 + fx, nxt=1.6, keep_next=True), page_break=page_break,
                              before=self._before(page_break)))
-        if lede and style != 'opener':
-            self.add(d.p(lede, pp=d.pp(align='LEFT', line=140, nxt=1.0, keep_word=True), size=Z['body'], color=C['muted'], font=F['body']))
+        if style != 'opener':
+            self._lede(lede)
+
+    def _lede(self, lede):
+        """장 첫머리 한 줄 요약(그 장의 결론). 옅은 회색 작은 글은 하위 글보다 약해 보이므로 주색 굵은 글로 둔다(rules/design.md). 한 번만 찍는다."""
+        if not lede:
+            return
+        d, C, Z, F = self.D, self.C, self.Z, self.F
+        self.add(d.p(lede, pp=d.pp(align='LEFT', line=140, nxt=1.4, keep_word=True), size=Z['body'] + 0.5, bold=True, color=_shade(C['accent'], 0.28),
+                     font=F['head']))
 
     def _tab_run(self):
         """장 색인 탭(쪽 바깥 여백의 색 띠에 장 번호). 한글 도형이라 글자를 고칠 수 있고, 장마다 내려가며 놓인다."""
         d, C = self.D, self.C
         k, num = self._cur_ch
-        w, h = 6.0, 22.0      # 종이 끝에서 3.5mm 안쪽에 두고(프린터가 찍지 못하는 가장자리에 걸리지 않게), 본문 끝과는 5mm 넘게 띄운다
+        w, h = 6.0, 22.0      # 종이 끝에서 5mm 안쪽에 두고(사무실 프린터가 못 찍는 가장자리 4~5mm를 피한다)(프린터가 찍지 못하는 가장자리에 걸리지 않게), 본문 끝과는 5mm 넘게 띄운다
         y = 36.0 + (k - 1) * (h + 4.0)
         if y + h > 270:
             y = 36.0 + ((k - 1) % 8) * (h + 4.0)
         tp = d.p(num, pp=d.pp(align='CENTER', line=100), size=9.5, bold=True, font=self.F['num'], color='#FFFFFF')
         col = C['accent']      # 장 색인 탭은 주색 하나(과제 색과 겹쳐 뜻이 둘이 되지 않게)
         shp = self.G.el('rect', w, h, text=tp, fill=col, line=S.NOLINE, round_=40, margin=(0, 0, 0, 0),
-                        float_={'x': 210.0 - 3.5 - w, 'y': y, 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'}, valign='CENTER')
+                        float_={'x': 210.0 - 5.0 - w, 'y': y, 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'}, valign='CENTER')
         return f'<hp:run charPrIDRef="{d.cp(1.0)}">{shp}<hp:t/></hp:run>'
 
     def section(self, num, title, page_break=False):
@@ -780,7 +788,7 @@ class Book(Deco, Blocks, Show):
         if style == 'boxnum':
             ul = ('SOLID', 0.5, C['accent2'])
             t = d.table([7.6, self.W - 7.6],
-                        [[Cell(str(num), bfid=d.bf(fill=C['accent2'], b=ul), align='CENTER', va='CENTER', size=Z['section'], color='#FFFFFF', bold=True, font=F['head'], line=110,
+                        [[Cell(str(num), bfid=d.bf(fill=_deepen(C['accent2']), b=ul), align='CENTER', va='CENTER', size=Z['section'], color='#FFFFFF', bold=True, font=F['head'], line=110,
                                margin=(0, 0, 0.35, 0.35)),
                           Cell(title, bfid=d.bf(b=ul), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110, margin=(2.4, 1, 0.35, 0.35))]],
                         heights=[6.4], grid=False)
@@ -810,7 +818,7 @@ class Book(Deco, Blocks, Show):
             self._obj(t, prev=prev, nxt=1.2, page_break=page_break, keep_next=True)
         else:      # tag
             tp = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['section'], bold=True, font=F['head'], color='#FFFFFF')
-            tag = self.G.poly(S.g_home(11, 6.6, 2.6), text=tp, fill=C['accent2'], line=S.NOLINE, margin=(0.2, 2.4, 0, 0))
+            tag = self.G.poly(S.g_home(11, 6.6, 2.6), text=tp, fill=_deepen(C['accent2']), line=S.NOLINE, margin=(0.2, 2.4, 0, 0))
             t = d.table([13, self.W - 13],
                         [[Cell([d.p_obj(tag, pp=d.pp(align='LEFT', line=100))], va='CENTER', margin=(0, 0, 0, 0)),
                           Cell(title, bfid=d.bf(), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110, margin=(1.2, 0, 0.2, 0.2))]],

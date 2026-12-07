@@ -336,6 +336,28 @@ open(fb, 'w', encoding='utf8').write(
 o, rc = run(T('flowfit.py'), fb, os.path.join(tmp, 'flow.hwpx'))
 o2, _ = run(T('estimate.py'), os.path.join(tmp, 'flow.hwpx'))
 check('렌더러 없이 쪽 채우기(flowfit): 많이 빈 쪽이 남지 않음', rc == 0 and '이어 쓴 쪽' in o and '많이 빔' not in o2 and '아래가 빔' not in o2, (o + o2)[-400:])
+# 3.6.1에서 고친 것이 되돌아오지 않게: 묶음 빈칸 뒤 글도 쪽 어림에 넣는다, 차례 없는 표지, 장 한 줄 요약은 한 번만, 절 번호 칸 대비
+sys.path.insert(0, os.path.join(ROOT, 'engine')); sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from gosu import Book as _B361
+import estimate as _est361, zipfile as _zf361
+_long = '축제는 옛도심 골목 1.2km 구간에서 열리고 거리 공연과 야간 장터, 골목 조명 전시, 시민 참여 무대가 함께 열린다. ' * 3
+_hs = []
+for _txt in ('2027. 5. 14.(금)부터 ' + _long, '오는 금요일부터 ' + _long):      # 앞 문단은 날짜를 묶음 빈칸으로 묶는다
+    _b = _B361(preset='formal'); _b.page(1); _b.para(_txt); _f = os.path.join(tmp, f'est{len(_hs)}.hwpx'); _b.save(_f)
+    _hs.append(_est361.estimate(_f)[1][0])
+check('쪽 어림: 묶음 빈칸(날짜) 뒤 글까지 센다', _hs[0] > _hs[1] * 0.9, str(_hs))
+_h2 = []
+for _txt in ('가' * 28, '가' * 28 + '↵' + '나' * 28):      # 줄 바꿈은 줄 하나로만 센다(두 번 세지 않는다)
+    _b = _B361(preset='formal'); _b.page(1); _b.para(_txt); _f = os.path.join(tmp, f'lb{len(_h2)}.hwpx'); _b.save(_f)
+    _h2.append(_est361.estimate(_f)[1][0])
+check('쪽 어림: 줄 바꿈 문단을 두 번 세지 않는다', _h2[1] < _h2[0] * 2.3, str(_h2))
+_b = _B361(preset='formal'); _b.cover('2027 사업 계획서', org='한글시'); _b.page(1); _b.chapter('Ⅰ', '개요', lede='세사업을한업체에이어붙인다'); _b.section('1', '추진 방향')
+_b.para('본문'); _f = os.path.join(tmp, 'cover361.hwpx'); _b.save(_f)
+_x = _zf361.ZipFile(_f).read('Contents/section0.xml').decode('utf8')
+check('차례 없는 표지를 표지로 본다(많이 빔으로 치지 않음)', _est361.estimate(_f)[2][0] == '표지', str(_est361.estimate(_f)[2]))
+check('장 한 줄 요약은 한 번만 찍힌다(격식형 띠 장 제목)', _x.count('세사업을한업체에이어붙인다') == 1)
+o, rc = run(T('check_print.py'), _f)
+check('격식형 절 번호 칸: 흰 글자 대비 고칠 것 0', '대비 고칠 것 0' in o, o[-300:])
 cfg = os.path.join(tmp, 'doc.json')
 json.dump({'max_pages': 10, 'locked': 'locked.txt', 'required': ['운영 개요', '참고문헌'], 'criteria': [{'name': '결과 분석', 'find': ['운영 결과', '결론과 다음 해 계획']},
                                                                                               {'name': '없는 기준', 'find': ['국제 교류']}]},
@@ -347,6 +369,13 @@ sys.path.insert(0, T()); import make_bundle as _mb
 _bf = _mb.files()
 check('배포 묶음: SKILL.md 있음, 플러그인 설정·README 그림 없음(Claude 앱이 받는 꼴)', 'SKILL.md' in _bf and not any(f.startswith(('.claude-plugin/', 'docs/images/')) for f in _bf),
       ', '.join(f for f in _bf if f.startswith(('.claude-plugin/', 'docs/images/')))[:200])
+
+try:
+    import cmarkgfm   # 있을 때만: GitHub에서 물결표(~) 두 개가 한 문단에 있으면 그 사이가 취소선이 된다
+    _md = [f for f in _bf if f.endswith('.md') and '<del>' in cmarkgfm.github_flavored_markdown_to_html(open(os.path.join(ROOT, f), encoding='utf8').read())]
+    check('설명 문서(md): 물결표가 취소선으로 바뀌는 곳 없음(범위는 \\~)', not _md, ', '.join(_md))
+except ImportError:
+    pass
 
 if '--render' in sys.argv:
     print('5. 렌더러')

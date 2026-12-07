@@ -4,7 +4,7 @@
 
 ## 색·글꼴·도식 한눈에
 
-주제 색은 `Book(theme=...)`: 32가지 이름(`THEMES`, 무리와 쓰임은 `THEME_INFO`, 견본 `samples/make_themes.py`)이나 `('#주색', '#강조색')`. 무리는 단정(`navy-amber`, `monochrome-blue`), 세련(`graphite-mint`, `nordic-sand`), 2026 흐름(`cool-persimmon`, `mocha-mousse`), 젊은(`mint-coral`, `citrus-pop`, `neo-mint`), 따뜻·자연(`forest`, `terracotta-sage`), 한국의 색(`dancheong`, `hanji-seal`). 두 색에서 표 머리·옅은 바탕·선·그래프·장 색인 탭 색을 끌어낸다. 장이 있는 격식형·정제형 문서는 쪽 바깥 여백에 장 번호 탭(한글 도형)이 붙는다(`tabs=False`로 끔).
+주제 색은 `Book(theme=...)`: 32가지 이름(`THEMES`, 무리와 쓰임은 `THEME_INFO`, 견본 `samples/make_themes.py`)이나 `('#주색', '#강조색')`. 무리는 단정(`navy-amber`, `monochrome-blue`), 세련(`graphite-mint`, `nordic-sand`), 2026 흐름(`cool-persimmon`, `mocha-mousse`), 젊은(`mint-coral`, `citrus-pop`, `neo-mint`), 따뜻·자연(`forest`, `terracotta-sage`), 한국의 색(`dancheong`, `hanji-seal`). 두 색에서 표 머리·옅은 바탕·선·그래프·장 색인 탭 색을 끌어낸다. 차례가 있는 격식형·정제형 문서는 쪽 바깥 여백에 장 번호 탭(한글 도형)이 붙는다(짧은 문서에도 달려면 `tabs=True`, 끄려면 `tabs=False`).
 글꼴 짝은 `Book(fonts=...)`: 13가지(`FONT_SETS`, 견본 `samples/make_fonts.py`)나 (본문, 제목, 표지, 숫자, 표) 다섯 글꼴. 모두 윈도용 한글에 딸려 오는 글꼴이고(`hwpx.HANGUL_FONTS`), 없는 곳에서는 함초롬으로 바뀌게 대체 글꼴을 적는다. 한컴독스 웹·맥·모바일에서 볼 문서는 `fonts='basic'`.
 과제·영역은 4색으로 나눈다(`b.series(i)`): 과제 기둥(`pillars`), SWOT(`swot(style='circle')` 원형 4분할, `style='petal'` 꽃잎), 화살 띠(`chevrons`), 겹친 원(`venn`, 겹친 자리 이름 `overlaps=`), 조각 고리 모형(`ring`), 벌집 모형(`hexagons`), 방사형(`radial`, 설명이 있으면 가운데 원 + 양옆 카드를 화살표로 잇는다), 피라미드(`pyramid`), 결합 모형(`combine`, 색 낱자 로고 `logo=True`), 깔때기와 단계 막대(`funnel(kind='bars')`), 단계 로드맵(`roadmap`), 2×2 매트릭스(`matrix`, 설명을 아래 단으로 `side_pos='below'`), 한글 도형 막대·꺾은선 그래프(`colchart`), 구성비 띠(`stack`), 강조 열 표(`table(..., hl=[열])`), 말풍선 목소리(`voices`), 핵심 문장 띠(`keyline`), 프로그램 로고(`b.logo('READ')`, 표지 로고 `cover(mark=('READ', [뜻…]))`). 단계·과제가 여러 도식에 되풀이되면 `b.color_keys({'실습': 0, '고용': 1, …})`로 낱말마다 색을 문서 끝까지 고정한다. 쓰는 자리와 강조 규칙은 `rules/design.md` 2-1절.
 엔진(`engine/`)이 HWPX를 짜고, 프리셋(`presets/`)이 생김새를 정하고, 점검 도구(`tools/`)가 실수를 잡고, 규칙 문서(`rules/`)가 판단 기준을 준다.
@@ -52,7 +52,7 @@ b.save('out/plan.hwpx')
 - 계획서·보고서 부품(`engine/blocks.py`, 47편 분석에서 자주 나온 형식): `outline`(□ ○ - · 개조식, `numbers='①②③'`), `evidence`(필요성의 근거 숫자 + 출처), `summary`(요약 상자), `swot`(2×2 + SO·ST·WO·WT 전략), `system`(연구 체계도: 비전 → 주제 → 과제 → 실천 과제 → 기대 효과), `acronym`(머리글자 모형), `cycle`(순환 도식, 한글 도형 묶음), `gantt`(월별 추진 일정 막대표, 학기 머리), `likert`(5단계 응답 100% 막대), `prepost`(사전·사후 막대와 차이), `bar_table`(표 + 값 막대), `photo_story`(사진과 제목·설명), `task`(연구과제 머리, 차례에 오른다), `columns(n)`·`column_break()`(소식지 다단), `link_line`(누르면 열리는 주소).
 - `table(..., unit='명, %', source='자료 출처', note='주', total=True, zebra=True, corner=('열 이름', '행 이름'))`: 단위, 자료·주, 합계 줄, 줄무늬, 대각선 머리칸. `header=[[…], […]]`로 두 줄 머리, 칸은 `(글, 가로 합칠 수, 세로 합칠 수)`.
 - 디자인 부품(`engine/deco.py`): `hero`(제호), `tiles`(핵심 숫자), `icon_cards`, `steps`(번호 단계), `timeline`(연표), `compare`(앞뒤 비교), `quote`, `checklist`, `tags`, `donuts`, `linechart`, `info`(일시·장소 같은 안내 줄), `photo`, `gallery`, `spot_text`(그림 + 글), `calendar`, `qr`, `cutline` + `slip`(절취선과 회신서), `approval`(결재란), `sign`(발신 명의), `divider`. 생김새는 프리셋을 따르고 `style=`로 따로 고를 수 있다.
-- 견본: 연구학교 계획서 `samples/make_plan.py`(formal, 표지·차례 + 8쪽: 필요성 근거부터 예산·참고문헌까지), 결과 보고서 `make_report.py`(refined, 표지·차례 + 6쪽), 소식지 `make_news.py`(casual, 두 단 2쪽), 가정통신문 `make_letter.py`(casual, 1쪽), 행사 안내 `make_guide.py`(casual, 표지 + 2쪽), 공문(기안문) `make_official.py`(plain, 1쪽), 계획서 짧은 판 `make_paged.py`(formal, 2쪽), 부품 견본 `make_parts.py <프리셋>`, 과제 색 도식 모음 `make_diagrams.py`(refined, 표지 + 6쪽), 기관 내부 보고서 `make_memo.py`, 주제 색 32가지 `make_themes.py`, 글꼴 짝 13가지 `make_fonts.py`. 새 문서는 갈래가 같은 견본을 복사해 내용만 바꾸는 것이 가장 빠르다.
+- 견본: 공모 계획서 `samples/make_plan.py`(formal, 표지·차례 + 8쪽: 필요성 근거부터 예산·참고문헌까지), 결과 보고서 `make_report.py`(refined, 표지·차례 + 6쪽), 소식지 `make_news.py`(casual, 두 단 2쪽), 한 쪽 안내문(가정통신문) `make_letter.py`(casual, 1쪽), 행사 안내 `make_guide.py`(casual, 표지 + 2쪽), 공문(기안문) `make_official.py`(plain, 1쪽), 계획서 짧은 판 `make_paged.py`(formal, 2쪽), 부품 견본 `make_parts.py <프리셋>`, 과제 색 도식 모음 `make_diagrams.py`(refined, 표지 + 6쪽), 기관 내부 보고서 `make_memo.py`, 주제 색 32가지 `make_themes.py`, 글꼴 짝 13가지 `make_fonts.py`. 새 문서는 갈래가 같은 견본을 복사해 내용만 바꾸는 것이 가장 빠르다.
 - `table(..., caption=, repeat_header=True)`: 캡션 개체, 쪽을 넘는 긴 표의 제목 줄 반복.
 - 더 세밀한 조판(칸 합치기, 도형, 한 표로 묶은 틀)은 `hwpx.Doc`과 `shapes.Shapes`를 직접 쓴다. `Book.D`가 `Doc`, `Book.G`가 `Shapes`다(`samples/make_letter.py`의 신청서 표가 예).
 - 줄 안 표기: `**굵게**`, `{c:RRGGBB:색 글자}`, `{b:RRGGBB:굵은 색 글자}`, `{u:RRGGBB:굵게 + 색 밑줄}`, `{m:RRGGBB:형광펜}`, `{d:RRGGBB:강조점}`, `{g:RRGGBB:고딕 굵은 색 글자(로고)}`, `{h:RRGGBB:바탕색 + 굵게}`, `«이름표»`, `▸⇥`(글머리표 + 내어쓰기 탭), `⇢`(점선 채움 오른쪽 탭), `↵`(강제 줄 바꿈), U+00A0(묶음 빈칸).
@@ -64,10 +64,10 @@ b.save('out/plan.hwpx')
 ## 그림
 
 ```python
-b.art_direction('문서 주제', audience='읽는 사람', setting='한국 초등학교 교실과 도서관', mood='단정하고 차분한')   # 문서 전체 그림 방향
+b.art_direction('문서 주제', audience='읽는 사람', setting='그림에 나올 장소(예: 한국 공공기관 민원실)', mood='단정하고 차분한')   # 문서 전체 그림 방향
 b.cover('제목', ..., scene=('cover', ('scene', 'books'), '표지에 들어갈 장면 한 문장'))     # (자리 이름, 대신할 그림, 주문 글)
 b.timeline([...], art=('roadmap', ('scene', 'growth'), '연표 옆 장면 한 문장'))            # 글이 짧아 비는 오른쪽에 그림
-b.photo_story([('rep-shelf', '제목', '설명', ('spot', 'library-big'))], kind='photo')   # 실적 사진 자리: 학교가 찍은 사진만
+b.photo_story([('rep-shelf', '제목', '설명', ('spot', 'library-big'))], kind='photo')   # 실적 사진 자리: 기관이 직접 찍은 사진만
 b.photo('photos/class.jpg', 80, 55, caption='아침 독서 시간')                             # 받은 사진
 ```
 

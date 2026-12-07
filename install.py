@@ -170,7 +170,7 @@ def main(argv):
     say('')
     say('설치했습니다. 쓰는 AI에서 이렇게 부탁해 보세요.')
     say('  "이 자료로 2027년 사업 계획서를 한글 파일로 만들어 줘"')
-    say('  "가정통신문 한 쪽으로, 회신서 붙여서"')
+    say('  "행사 안내문 한 쪽으로, 참가 신청서 붙여서"')
     say('  "이 보고서 hwpx 점검해 줘"')
     say('Claude Code는 새 대화부터, Codex·Gemini CLI는 다시 실행하면 스킬 목록(/skills)에 보입니다.')
     say('쪽을 아래까지 자동으로 채우려면 한 번만: bash tools/setup_renderer.sh (맥·리눅스, 크로미움을 받습니다)')

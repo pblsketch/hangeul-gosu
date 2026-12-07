@@ -197,7 +197,7 @@ def read_hwpx(path, opt):
             for tr in tbl:
                 if _local(tr.tag) != 'tr':
                     continue
-                rows.append([' '.join(t.text or '' for t in tc.iter() if _local(t.tag) == 't').strip() for tc in tr if _local(tc.tag) == 'tc'])
+                rows.append([' '.join(''.join(t.itertext()) for t in tc.iter() if _local(t.tag) == 't').strip() for tc in tr if _local(tc.tag) == 'tc'])
             k += 1
             r.tables.append({'name': f'표 {k}', 'rows': rows})
     return r

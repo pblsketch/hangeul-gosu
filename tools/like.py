@@ -50,6 +50,15 @@ HEAD = re.compile(r'^(\s*(?:[' + ROMAN + r']+\s*\.|\d{1,2}\s*\.|[가-하]\s*\.|\
                   r'(\([^()]{1,14}\)\s*|[^:：()]{1,12}[:：]\s+)?(.*)$', re.S)
 
 
+
+def _tx(t):
+    """글 요소(hp:t)의 글. 안에 든 묶음 빈칸·탭은 빈칸, 줄 바꿈은 줄 바꿈으로(그 뒤 글까지)."""
+    s = t.text or ''
+    for ch in t:
+        n = ch.tag.split('}')[-1] if isinstance(ch.tag, str) else ''
+        s += ('\n' if n == 'lineBreak' else ' ' if n in ('nbSpace', 'fwSpace', 'tab') else '') + (ch.tail or '')
+    return s
+
 def lname(el):
     return etree.QName(el).localname if isinstance(el.tag, str) else ''
 
@@ -92,13 +101,13 @@ class Ref:
         self.classify()
 
     def size(self, p):
-        r = [r for r in p.findall(HP + 'run') if ''.join(t.text or '' for t in r.findall(HP + 't')).strip()]
+        r = [r for r in p.findall(HP + 'run') if ''.join(_tx(t) for t in r.findall(HP + 't')).strip()]
         if not r: return 0
         c = self.cp.get(r[0].get('charPrIDRef'))
         return int(c.get('height', '1000')) / 100 if c is not None else 10
 
     def font(self, p):
-        r = [r for r in p.findall(HP + 'run') if ''.join(t.text or '' for t in r.findall(HP + 't')).strip()] or p.findall(HP + 'run')
+        r = [r for r in p.findall(HP + 'run') if ''.join(_tx(t) for t in r.findall(HP + 't')).strip()] or p.findall(HP + 'run')
         if not r: return ''
         c = self.cp.get(r[0].get('charPrIDRef'))
         fr = c.find(HH + 'fontRef') if c is not None else None
@@ -169,7 +178,7 @@ class Ref:
 
 def part_cps(p):
     """문단의 (기호, 이름표, 나머지) 자리마다 글자 모양 번호."""
-    runs = [(r.get('charPrIDRef'), ''.join(t.text or '' for t in r.findall(HP + 't'))) for r in p.findall(HP + 'run')]
+    runs = [(r.get('charPrIDRef'), ''.join(_tx(t) for t in r.findall(HP + 't'))) for r in p.findall(HP + 'run')]
     runs = [(c, s) for c, s in runs if s] or [(p.find(HP + 'run').get('charPrIDRef') if p.find(HP + 'run') is not None else '0', '')]
     text = ''.join(s for _, s in runs)
     m = HEAD.match(text)
