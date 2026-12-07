@@ -1,21 +1,43 @@
 # 여러 AI에서 쓰기
 
-엔진은 순수 파이썬이라 파이썬을 돌릴 수 있는 AI라면 어디서든 같은 한글 파일을 만든다. 쓰는 길은 셋이다: 파이썬 견본 복사, JSON 설계서([`spec.md`](spec.md)), MCP 도구(`tools/mcp_server.py`). 아래는 AI마다 가장 손이 덜 가는 방법이다.
+한글 고수는 공개 표준인 Agent Skills 꼴(`SKILL.md`가 든 폴더)이라, 스킬을 읽는 AI라면 같은 폴더를 그대로 씁니다. 엔진은 순수 파이썬이라 어디서 만들어도 같은 한글 파일이 나옵니다.
 
-| AI | 추천 방법 | 쪽 채움(렌더러) |
+## 가장 쉬운 길
+
+| 쓰는 곳 | 설치 | 부탁하는 법 |
 |---|---|---|
-| Claude(claude.ai, 데스크톱 앱) | 스킬로 올리기 | 셸이 있는 환경이면 됨 |
-| Claude Code | 스킬 폴더에 두기 또는 MCP | 됨 |
-| ChatGPT(코드 실행, 맞춤 GPT) | 오프라인 묶음 + 지침 붙여 넣기 | 안 됨(한글에서 확인) |
-| ChatGPT Codex | 저장소 연결(AGENTS.md를 읽는다) | 설치하면 됨 |
-| Gemini CLI | GEMINI.md + MCP | 설치하면 됨 |
-| Gemini 앱, 그 밖의 대화형 AI | JSON 설계서를 받아 내 컴퓨터에서 만들기 | 내 컴퓨터에서 |
-| Cursor, VS Code(Copilot 에이전트) | AGENTS.md + MCP | 설치하면 됨 |
+| Claude 앱(claude.ai, 데스크톱, 모바일) | [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)의 `hangeul-gosu.skill`을 설정의 스킬 메뉴에서 올리기 | "이 자료로 사업 계획서를 한글 파일로 만들어 줘" |
+| Claude Code | 아래 한 줄 설치, 또는 `git clone https://github.com/yoorrard/hangeul-gosu ~/.claude/skills/hangeul-gosu` | 같음(스킬이 저절로 켜짐) |
+| ChatGPT | 스킬 메뉴의 '내 컴퓨터에서 올리기'로 `hangeul-gosu-offline.zip` 올리기 | 같음. 스킬 메뉴가 없으면 [대화에 zip 올리기](#chatgpt) |
+| Codex(CLI, 앱, IDE) | 아래 한 줄 설치, 또는 `git clone https://github.com/yoorrard/hangeul-gosu ~/.agents/skills/hangeul-gosu` | 같음, 또는 `$hangeul-gosu`로 불러 씀 |
+| Gemini CLI | `gemini skills install https://github.com/yoorrard/hangeul-gosu` | 같음 |
+| Cursor, GitHub Copilot, 그 밖의 에이전트 | `npx skills add yoorrard/hangeul-gosu`(설치된 에이전트를 찾아 넣음) 또는 저장소를 열기(`AGENTS.md`를 읽음) | 같음 |
+| Gemini 앱처럼 파이썬을 못 돌리는 대화형 AI | 설치 없음 | [JSON 설계서](spec.md)를 받아 내 컴퓨터에서 만들기 |
+
+**한 줄 설치**(내 컴퓨터의 Claude Code·Codex·Gemini CLI에 한 번에 넣고, 필요한 파이썬 꾸러미도 깝니다)
+
+```bash
+# 맥·리눅스
+curl -fsSL https://raw.githubusercontent.com/yoorrard/hangeul-gosu/main/install.sh | bash
+```
+
+```powershell
+# 윈도(PowerShell)
+irm https://raw.githubusercontent.com/yoorrard/hangeul-gosu/main/install.ps1 | iex
+```
+
+저장소를 이미 받았다면 그 폴더에서 `python3 install.py`만 실행해도 됩니다. `--list`로 넣을 곳을 먼저 보고, `--only claude`처럼 한 곳만 고르고, `--link`로 복사 대신 링크를 걸 수 있습니다. 넣는 곳은 `~/.claude/skills/hangeul-gosu`(Claude Code)와 `~/.agents/skills/hangeul-gosu`(Codex, Gemini CLI 등 공개 표준 폴더)입니다.
+
+| 쓰는 곳 | 쪽을 아래까지 자동으로 채우기(렌더러) |
+|---|---|
+| Claude Code, Codex, Gemini CLI, Cursor(내 컴퓨터) | `bash tools/setup_renderer.sh`를 한 번 실행하면 됨 |
+| Claude 앱 | 셸이 있는 환경이면 됨 |
+| ChatGPT | 안 됨: 한글에서 쪽 끝을 보고 "2쪽이 넘쳐"처럼 다시 부탁 |
 
 ## Claude
 
-- **claude.ai·데스크톱 앱**: [Releases](https://github.com/yoorrard/hangeul-gosu/releases)의 `hangeul-gosu.skill`을 스킬 설정에서 올린다(조직 설정에 따라 다를 수 있다). 부탁하면 `SKILL.md`의 작업 순서를 따른다. Canva 커넥터가 연결되어 있으면 그림까지 자동으로 넣는다.
-- **Claude Code**: `git clone https://github.com/yoorrard/hangeul-gosu ~/.claude/skills/hangeul-gosu` 뒤 `pip install -r ~/.claude/skills/hangeul-gosu/requirements.txt`.
+- **Claude 앱**: `hangeul-gosu.skill`을 설정의 스킬 메뉴에서 올립니다(조직 설정에 따라 메뉴 위치나 사용 여부가 다를 수 있습니다). 부탁하면 `SKILL.md`의 작업 순서를 따릅니다. 이미지 생성 커넥터(Canva 등)가 연결되어 있으면 삽화 자리까지 채웁니다.
+- **Claude Code**: 한 줄 설치를 쓰거나, `git clone https://github.com/yoorrard/hangeul-gosu ~/.claude/skills/hangeul-gosu` 뒤 `pip install -r ~/.claude/skills/hangeul-gosu/requirements.txt`. 한 프로젝트에서만 쓰려면 그 프로젝트의 `.claude/skills/hangeul-gosu`에 둡니다.
 - **MCP로**(Claude Desktop의 `claude_desktop_config.json`, Claude Code의 `claude mcp add`):
 
 ```json
@@ -37,32 +59,34 @@ MCP 도구는 8개다.
 
 ## ChatGPT
 
-### 코드 실행(일반 대화, 맞춤 GPT)
+### 스킬로 올리기
 
-ChatGPT의 코드 실행 환경은 인터넷이 막혀 있어 꾸러미를 받을 수 없다. 그래서 필요한 꾸러미(wheel)를 함께 넣은 **오프라인 묶음**을 쓴다.
+ChatGPT도 같은 꼴의 스킬을 읽습니다. 스킬 메뉴에서 만들기 → 내 컴퓨터에서 올리기를 고르고 `hangeul-gosu-offline.zip`을 올립니다. 이 묶음에는 인터넷이 막힌 코드 실행 환경에서도 설치되는 꾸러미(wheel)가 들어 있습니다. 요금제나 작업 공간 설정에 따라 스킬 메뉴가 없거나 관리자가 올리기를 막아 둘 수 있습니다.
 
-1. [Releases](https://github.com/yoorrard/hangeul-gosu/releases)에서 `hangeul-gosu-offline.zip`을 받는다(직접 만들려면 `python3 tools/make_bundle.py`).
-2. 대화에 zip을 올리고 [`chatgpt-instructions.md`](chatgpt-instructions.md)의 지침을 붙여 넣은 뒤 부탁한다. 자주 쓰면 **맞춤 GPT**를 만들어 zip을 '지식'에 올리고, 지침을 '지침'에 붙이고, '코드 인터프리터'를 켠다.
-3. ChatGPT가 만든 `.hwpx`를 내려받아 한글에서 연다.
+### 대화에 올리기(스킬 메뉴가 없을 때)
 
-렌더러(크롬)가 없어 쪽을 자동으로 채우지 못한다. 쪽 끝을 한글에서 보고, 넘치거나 비면 "2쪽이 넘쳐, 표 하나를 3쪽으로" 처럼 다시 부탁한다.
+1. [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)에서 `hangeul-gosu-offline.zip`을 받습니다(직접 만들려면 `python3 tools/make_bundle.py`).
+2. 대화에 zip을 올리고 [`chatgpt-instructions.md`](chatgpt-instructions.md)의 지침을 붙여 넣은 뒤 부탁합니다. 자주 쓰면 **맞춤 GPT**를 만들어 zip을 '지식'에 올리고, 지침을 '지침'에 붙이고, '코드 인터프리터'를 켭니다.
+3. ChatGPT가 만든 `.hwpx`를 내려받아 한글에서 엽니다.
 
-### Codex
+## Codex
 
-저장소를 Codex에 연결하면 `AGENTS.md`를 읽고 그대로 작업한다. `pip install -r requirements.txt`와 `bash tools/setup_renderer.sh`가 되는 환경이면 쪽 채움까지 한다.
+- **스킬로**: 한 줄 설치를 쓰거나 `git clone https://github.com/yoorrard/hangeul-gosu ~/.agents/skills/hangeul-gosu`. Codex를 다시 실행하면 `/skills` 목록에 보이고, `$hangeul-gosu`로 직접 부를 수도 있습니다. 한 저장소에서만 쓰려면 그 저장소의 `.agents/skills/hangeul-gosu`에 둡니다.
+- **저장소로**: 이 저장소를 Codex에 연결하면 `AGENTS.md`를 읽고 그대로 작업합니다.
 
 ## Gemini
 
-- **Gemini CLI**: 저장소 폴더에서 `gemini`를 실행하면 `GEMINI.md`(안에서 `AGENTS.md`를 불러온다)를 읽는다. MCP 설정은 `GEMINI.md`에 있다.
-- **Gemini 앱**: 파이썬 꾸러미를 설치해 돌리기 어렵다. [`spec.md`](spec.md)를 대화에 붙이고 "이 꼴로 ○○ 계획서의 JSON 설계서를 써 줘"라고 부탁한 뒤, 받은 JSON을 내 컴퓨터에서 `python3 tools/build.py spec.json out.hwpx --check`로 만든다.
+- **Gemini CLI**: `gemini skills install https://github.com/yoorrard/hangeul-gosu`(사용자 범위에 설치, 한 작업 폴더에만 두려면 `--scope workspace`). `/skills`로 켜졌는지 봅니다. 저장소 폴더에서 `gemini`를 실행해도 `GEMINI.md`(안에서 `AGENTS.md`를 부른다)를 읽습니다. MCP 설정은 `GEMINI.md`에 있습니다.
+- **Gemini 앱**: 파이썬 꾸러미를 설치해 돌리기 어렵습니다. [`spec.md`](spec.md)를 대화에 붙이고 "이 꼴로 ○○ 계획서의 JSON 설계서를 써 줘"라고 부탁한 뒤, 받은 JSON을 내 컴퓨터에서 `python3 tools/build.py spec.json out.hwpx --check`로 만듭니다.
 
-## Cursor, VS Code
+## Cursor, GitHub Copilot, 그 밖의 에이전트
 
-저장소를 열면 `AGENTS.md`를 읽는다. MCP로 쓰려면 `.cursor/mcp.json`(Cursor)이나 VS Code의 MCP 설정에 위 Claude Desktop과 같은 꼴로 적는다.
+- `npx skills add yoorrard/hangeul-gosu`: 내 컴퓨터에 설치된 에이전트를 찾아 각자의 스킬 폴더에 넣어 주는 공개 도구입니다.
+- 저장소를 열면 `AGENTS.md`를 읽습니다. MCP로 쓰려면 `.cursor/mcp.json`(Cursor)이나 VS Code의 MCP 설정에 위 Claude Desktop과 같은 꼴로 적습니다.
 
 ## 그 밖의 AI
 
-어떤 AI든 [`spec.md`](spec.md)와 [`parts.md`](parts.md)를 주고 JSON 설계서를 받으면 된다. 만들기와 점검은 내 컴퓨터에서 한다.
+어떤 AI든 [`spec.md`](spec.md)와 [`parts.md`](parts.md)를 주고 JSON 설계서를 받으면 됩니다. 만들기와 점검은 내 컴퓨터에서 합니다.
 
 ```bash
 pip install -r requirements.txt
@@ -71,6 +95,6 @@ python3 tools/build.py spec.json out.hwpx --check
 
 ## 어디서든 같은 것
 
-- 숫자·서지는 받은 자료의 것만 쓰고, 없으면 빨간 `[확인]` 표시로 남긴다.
-- 점검(`tools/check_all.py`)에서 '고칠 것'이 0이 될 때까지 고친다.
-- 마지막 확인은 한글에서 한다.
+- 숫자·서지는 받은 자료의 것만 쓰고, 없으면 빨간 `[확인]` 표시로 남깁니다.
+- 점검(`tools/check_all.py`)에서 '고칠 것'이 0이 될 때까지 고칩니다.
+- 마지막 확인은 한글에서 합니다.

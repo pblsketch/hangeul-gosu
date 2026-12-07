@@ -19,7 +19,7 @@
     b.task(1, '학급 문고를 교육과정에 맞게 정비한다', goal='...')
     b.columns(2) … b.columns(1)
 """
-import math, re
+import math, re, sys
 from xml.sax.saxutils import escape as _esc
 from hwpx import Cell, mm
 import shapes as S
@@ -215,6 +215,8 @@ class Blocks:
         cols = {'S': C['accent'], 'O': C['accent2'], 'W': self.T.get('swot_warm', '#9A5B13'), 'T': self.T.get('swot_risk', '#8A3B2E')}
         if self.look == 'formal':
             cols = {'S': C['accent'], 'O': C['accent2'], 'W': '#5A6577', 'T': '#5A6577'}
+        elif getattr(self, '_ckeys', None):      # 색 열쇠가 있는 문서: 강점·기회는 먹색 계열, 약점·위협은 회갈색(과제 색의 빨강과 겹치지 않게)
+            cols = {'S': C['ink'], 'O': mix(C['ink'], '#5E8FB8', 0.55), 'W': '#9A6A3C', 'T': '#7D4F55'}
         elif self._mh() and not getattr(self, '_ckeys', None):      # 과제 색이 있는 프리셋: 원형·꽃잎 SWOT과 같은 짝(S·W·O·T = 첫째~넷째 색). 색 열쇠가 있으면 기본 짝(과제 색과 뜻이 겹치지 않게)
             cols = {'S': self.series(0), 'W': self.series(1), 'O': self.series(2), 'T': self.series(3)}
         half = round(self.W / 2, 2)
@@ -224,8 +226,8 @@ class Blocks:
             col = cols[k]
             ps = [d.p(f'{{b:{shade(col, 0.18)[1:]}:{k}}}  {labels[k]}', pp=d.pp(align='LEFT', line=110, nxt=1.0), size=size + 2.4, bold=True, font=F['head'], color=C['ink'])]
             for x in xs:
-                ps.append(d.p('·⇥' + x, pp=d.pp(align='LEFT', line=self.T['line']['table'], left=2.6, indent=-2.6, tab=1, keep_word=True), size=size, color=C['text'], font=F['body']))
-            return Cell(ps, bfid=d.bf(fill=tint(col, 0.94), t=('SOLID', 0.3, mix(col, C['line'], 0.4)), b=ln, l=ln if j else None, r=None), va='TOP', margin=(2.6, 2.0, 1.8, 1.4))
+                ps.append(d.p('·⇥' + x, pp=d.pp(align='LEFT', line=self.T['line']['table'], left=2.6, indent=-2.6, tab=1, keep_word=True), size=size, color=C['text'], font=F['table']))
+            return Cell(ps, bfid=d.bf(fill=tint(col, 0.91), t=('SOLID', 0.8, col), b=ln, l=ln if j else None, r=None), va='TOP', margin=(2.6, 2.0, 1.8, 1.4))      # 칸마다 그 색의 굵은 윗선과 옅은 바탕(회색 일색으로 보이지 않게)
 
         def hgt(*lists):      # 표 칸은 글이 넘치면 한글이 줄을 늘리므로, 칸 높이는 넉넉한 어림(1.05배) 대신 실제 글 폭에 가깝게 잰다(칸 아래가 비지 않게)
             nl = lambda x: max(1, int(math.ceil(self.D.est_mm(_plain(x), size) * 0.93 / max(half - 7.4, 1.0))))
@@ -284,10 +286,14 @@ class Blocks:
                        font=F['head'], color='#FFFFFF' if lab_fill else C['accent'], line=118, word=True, margin=(1.0, 1.0, 0.6, 0.6))
             if isinstance(content, str):
                 big = ri < 2
-                c = Cell(content, cs=n, bfid=d.bf(fill=C['tint'] if big else None, all=('SOLID', 0.3, C['accent'] if big else C['line'])), align='CENTER', va='CENTER',
-                         size=size + (1.8 if big else 0.4), bold=big, font=F['head'] if big else F['body'], color=C['ink'], line=128, margin=(3.0, 3.0, 1.0, 1.0), word=True)
+                top_ = ri == 0      # 비전 줄: 체계도에서 가장 크고 짙게
+                cz = size + (2.8 if top_ else (1.6 if big else 0.4))
+                c = Cell(content, cs=n, bfid=d.bf(fill=(tint(C['accent'], 0.82) if top_ else (C['tint'] if big else None)),
+                                                  all=('SOLID', 0.6 if top_ else 0.3, C['accent'] if big else C['line'])), align='CENTER', va='CENTER',
+                         size=cz, bold=big, font=F['head'] if big else F['table'], color=shade(C['accent'], 0.35) if top_ else C['ink'], line=128, margin=(3.0, 3.0, 1.0, 1.0),
+                         word=True)
                 out.append([lab, c])
-                hs.append(round(max(self._th(content, self.W - label_w - 8.0, size + (1.8 if big else 0.4), 128) + 3.0, 8.0 if big else 7.0), 1))
+                hs.append(round(max(self._th(content, self.W - label_w - 8.0, cz, 128) + 3.0, 9.6 if top_ else (8.0 if big else 7.0)), 1))
                 continue
             cells, hmax = [], 0.0
             for j, x in enumerate(content):
@@ -296,13 +302,16 @@ class Blocks:
                     cells.append(Cell(x, bfid=d.bf(fill=col, l=('SOLID', 0.8, '#FFFFFF') if j else None), align='CENTER', va='CENTER', size=size + 0.4, bold=True, font=F['head'],
                                       color='#FFFFFF', line=125, margin=(1.6, 1.6, 0.8, 0.8), word=True))
                     hmax = max(hmax, self._th(x, cw - 3.6, size + 0.4, 125) + 2.0)
-                elif isinstance(x, str):
-                    cells.append(Cell(x, bfid=d.bf(all=('SOLID', 0.2, C['line'])), align='CENTER', va='CENTER', size=size, color=C['text'], line=130, margin=(1.6, 1.6, 0.8, 0.8), word=True))
+                elif isinstance(x, str):      # 과제 열 아래 칸은 그 과제 색을 아주 옅게 깔아 열이 이어져 보이게
+                    tcol = (self.hue(j) if self._mh() else C['accent']) if not first_list else None
+                    cells.append(Cell(x, bfid=d.bf(all=('SOLID', 0.2, C['line']), fill=tint(tcol, 0.94) if tcol else None), align='CENTER', va='CENTER', size=size,
+                                      color=C['text'], line=130, margin=(1.6, 1.6, 0.8, 0.8), word=True))
                     hmax = max(hmax, self._th(x, cw - 3.6, size, 130) + 2.0)
                 else:
-                    ps = [d.p('·⇥' + y, pp=d.pp(align='LEFT', line=self.T['line']['table'], left=2.4, indent=-2.4, tab=1, keep_word=True), size=size - 0.2, color=C['text'], font=F['body'])
+                    ps = [d.p('·⇥' + y, pp=d.pp(align='LEFT', line=self.T['line']['table'], left=2.4, indent=-2.4, tab=1, keep_word=True), size=size - 0.2, color=C['text'], font=F['table'])
                           for y in x]
-                    cells.append(Cell(ps, bfid=d.bf(all=('SOLID', 0.2, C['line']), fill=None), va='TOP', margin=(1.8, 1.4, 1.2, 1.0)))
+                    tcol = (self.hue(j) if self._mh() else C['accent']) if not first_list else None
+                    cells.append(Cell(ps, bfid=d.bf(all=('SOLID', 0.2, C['line']), fill=tint(tcol, 0.94) if tcol else None), va='TOP', margin=(1.8, 1.4, 1.2, 1.0)))
                     hmax = max(hmax, sum(self._th(y, cw - 6.0, size - 0.2, self.T['line']['table']) for y in x) + 2.6)
             if any(isinstance(x, str) for x in content):
                 first_list = False
@@ -313,7 +322,7 @@ class Blocks:
         self._obj(d.table(cols, out, heights=hs, grid=False, margin=(1.2, 1.2, 0.6, 0.6)), prev=1.0, nxt=1.2)
 
     # ------------------------------------------------------------------ 머리글자 모형
-    def acronym(self, items, size=None, node=11.0):
+    def acronym(self, items, size=None, node=11.0, color=None):
         """머리글자 모형: items = [(글자, 낱말, 설명), …](3~6개). 글자는 원 안의 글(고칠 수 있다), 원은 이음선으로 잇는다."""
         d, C, F = self.D, self.C, self.F
         size = size or self.Z['table']
@@ -322,16 +331,16 @@ class Blocks:
         ws = [w] * (n - 1) + [round(self.W - w * (n - 1), 2)]
         r0, r1, r2, bh = [], [], [], 0.0
         for i, (L, word, desc) in enumerate(items):
-            col = self.hue(i) if self._mh() else C['accent']
+            col = color or (self.hue(i) if self._mh() else C['accent'])      # color: 모형이 한 과제에 딸리면 그 과제 색 하나
             img = self.A.node(ws[i], node, color=col, left=i > 0, right=i < n - 1, line=mix(C['line'], C['muted'], 0.3), r=node * 0.46)
             r0.append(Cell(L, bfid=d.bf(img=img), align='CENTER', va='CENTER', size=16, bold=True, color='#FFFFFF', line=100, margin=(0, 0, 0, 0), font=F['display']))
             r1.append(Cell(word, align='CENTER', va='CENTER', size=size + 1.0, bold=True, color=col, line=120, margin=(1.0, 1.0, 1.0, 0.2), font=F['head'], word=True))
-            r2.append(Cell(desc, align='CENTER', va='TOP', size=size, color=C['text'], line=135, margin=(1.6, 1.6, 0.4, 0.6), font=F['body'], word=True))
+            r2.append(Cell(desc, align='CENTER', va='TOP', size=size, color=C['text'], line=135, margin=(1.6, 1.6, 0.4, 0.6), font=F['table'], word=True))
             bh = max(bh, self._th(desc, ws[i] - 3.2, size, 135))
         self._obj(d.table(ws, [r0, r1, r2], heights=[node, self._lh(size + 1.0, 120) + 1.6, round(bh + 1.4, 1)], grid=False), prev=1.0, nxt=1.0)
 
     # ------------------------------------------------------------------ 순환 도식
-    def cycle(self, steps, center='', size=62.0, text_size=None, side=True):
+    def cycle(self, steps, center='', size=62.0, text_size=None, side=True, color=None):
         """순환 도식: 원 둘레에 단계(3~6개)를 놓고 화살표로 잇는다. 모두 한글 도형(묶음)이라 글과 색을 고칠 수 있다.
         steps = [(이름, 설명), …]. side=True면 오른쪽에 단계별 설명을 붙인다."""
         d, C, F = self.D, self.C, self.F
@@ -363,10 +372,18 @@ class Blocks:
                 x0, y0 = min(x1, x2), min(y1, y2)
                 kids.append(G.el('line', max(abs(x2 - x1), 0.2), max(abs(y2 - y1), 0.2), line=('SOLID', 0.45, mix(C['accent'], C['line'], 0.35)),
                                  p1=(x1 - x0, y1 - y0), p2=(x2 - x0, y2 - y0), at=(x0, y0), level=1, tail='ARROW' if k == 1 else 'NORMAL', hsz='MEDIUM_MEDIUM'))
+        # 원 안 이름: 모든 단계가 같은 크기로 한 줄에 드는 가장 큰 크기(ts+0.4에서 ts-0.6까지)를 찾고,
+        # 그래도 길면 그 이름만 어절 자리에서 두 줄로 나눈다. 원 가운데 줄의 폭(지름의 0.86)에서 글 여백을 뺀 자리에 맞춘다.
+        nw = dn * 0.86 - 1.2
+        fit1 = lambda t, s_: self.D.est_mm(t, s_) * 1.03 <= nw
+        ns_ = ts + 0.4
+        while ns_ > ts - 0.6 + 1e-9 and not all(fit1(nm_, ns_) for nm_, _ in steps):
+            ns_ = round(ns_ - 0.2, 2)
         for i, ((name, _), (x, y)) in enumerate(zip(steps, pos)):
-            col = self.hue(i) if self._mh() else C['accent']
+            col = color or (self.hue(i) if self._mh() else C['accent'])
             tp = d.p(f'{i + 1}', pp=d.pp(align='CENTER', line=100), size=ts - 0.6, bold=True, color='#FFFFFF', font=F['num'])
-            tp += d.p(name, pp=d.pp(align='CENTER', line=112), size=ts + 0.4, bold=True, color='#FFFFFF', font=F['head'])
+            nm, nsz = (name, ns_) if fit1(name, ns_) else self._fitname(name, nw * 0.96, ns_, min_size=8.0, maxl=3)
+            tp += d.p(nm, pp=d.pp(align='CENTER', line=108, keep_word=True), size=nsz, bold=True, color='#FFFFFF', font=F['head'])
             kids.append(G.el('ellipse', dn, dn, text=tp, fill=col, line=('SOLID', 0.6, '#FFFFFF'), margin=(0.6, 0.6, 0.3, 0.3), at=(x - dn / 2, y - dn / 2), level=1))
         grp = G.group(size, size, kids)
         if not side:
@@ -374,7 +391,7 @@ class Blocks:
         tw = self.W - size - 6.0
         ps = []
         for i, (name, desc) in enumerate(steps):
-            col = self.hue(i) if self._mh() else C['accent']
+            col = color or (self.hue(i) if self._mh() else C['accent'])
             ps.append(d.p(f'{{b:{col[1:]}:{i + 1}. {name}}}', pp=d.pp(align='LEFT', line=125, prev=0.0 if i == 0 else 1.6, keep_word=True), size=ts + 0.6, bold=True,
                           color=C['ink'], font=F['head']))
             ps.append(d.p(desc, pp=d.pp(align='LEFT', line=138, prev=0.3, keep_word=True), size=ts, color=C['text'], font=F['body']))
@@ -615,14 +632,15 @@ class Blocks:
             self._obj(d.table(widths, [c0, c1, c2], heights=[ih, round(th + 2.2, 1), round(bh + 1.2, 1)], grid=False), prev=1.0, nxt=1.0)
 
     # ------------------------------------------------------------------ 과제 머리
-    def task(self, num, title, goal=None, size=None, label='연구과제', toc=True):
+    def task(self, num, title, goal=None, size=None, label='연구과제', toc=True, hue=True):
         """연구 과제 머리: 꼬리표(연구과제 n) + 과제 이름 + 목표 한 줄. 과제 이름은 체계도·검증 계획과 같은 낱말로.
-        toc=True면 차례에 절과 같은 수준으로 오른다(장 안의 다른 절 번호는 과제 다음 번호부터 쓴다)."""
+        toc=True면 차례에 절과 같은 수준으로 오른다(장 안의 다른 절 번호는 과제 다음 번호부터 쓴다).
+        hue=False면 과제마다 색을 바꾸지 않고 주색 하나로 쓴다(문서에서 과제 색이 다른 뜻, 예: 주의할 수치에 쓰일 때)."""
         d, C, F = self.D, self.C, self.F
         if toc:
             self.heads.append([2, str(num), title])
         size = size or self.Z['section'] + 0.6
-        col = self.hue(int(num) - 1) if (self._mh() and str(num).isdigit()) else C['accent']
+        col = self.hue(int(num) - 1) if (hue and self._mh() and str(num).isdigit()) else C['accent']
         tw = 30.0
         top = self._top()
         if self.look == 'formal':

@@ -76,6 +76,19 @@ _cc = _Book('refined'); _cc.colchart(['2025', '2026', '2027'], [[1, 2, 3], [2, 3
 _cc.colchart(['가', '나', '다'], [[40.1, 38.2, 36.0]], kind='line', ymin=30, unit='천 명'); _cc.funnel([('신청', 300), ('선발', 120), ('정착', 56)], kind='bars', unit='명')
 _cp = os.path.join(tmp, 'charts.hwpx'); _cc.save(_cp)
 o, rc = run(T('lint_hwpx.py'), _cp); check('한글 도형 그래프(묶은 막대·꺾은선·단계 막대) 구조', o.endswith('OK'), o[-300:])
+# 도형 안 글 넘침: 긴 이름을 줘도 엔진이 줄이고 나눠 도형 안에 넣고(점검 통과), 좁은 알약에 억지로 넣은 글은 점검이 잡는다
+_lf = _Book('refined')
+_lf.venn([('학생 자율성과 선택권', '읽을 책을 스스로 고르는 경험'), ('교사 지원과 관계', '친구와 함께 책 이야기'), ('지속 가능한 유능감', '끝까지 해낸 경험')],
+         center='내적 동기와 읽기 습관', dia=40.0)
+_lf.cycle([('계획 세우기와 준비', '설명'), ('실행과 관찰 기록', '설명'), ('평가와 되돌아보기', '설명'), ('공유와 일반화', '설명')], center='운영↵순환')
+_lf.hexagons([('직무 기술과 자격', '설명'), ('협업과 의사소통', '설명'), ('지역 산업 이해', '설명'), ('자기 관리', '설명')], center='청년 역량 모형')
+_lf.voices([('smile', '4학년 학생 대표', '친구가 추천한 책은 끝까지 읽게 돼요. 아침에 못 읽은 쪽은 쉬는 시간과 점심시간에 이어서 읽어요.'), ('user-round', '학부모', '집에서도 아이가 고른 책을 함께 읽습니다.')])
+_lp = os.path.join(tmp, 'longnames.hwpx'); _lf.save(_lp)
+o, rc = run(T('lint_hwpx.py'), _lp); check('긴 이름도 도형 안에(벤 이름표·순환 원·벌집·말풍선)', o.endswith('OK'), o[-400:])
+_bad = _Book('refined'); _bad.add(_bad.D.p_obj(_bad.G.group(30, 10, [_bad.G.el('rect', 15.2, 7.4, text=_bad.D.p('내적 동기와 읽기 습관', size=10, bold=True), round_=50,
+                                                                              margin=(0.4, 0.4, 0, 0), at=(0, 0), level=1, valign='CENTER')])))
+_bp = os.path.join(tmp, 'pill.hwpx'); _bad.save(_bp)
+o, rc = run(T('lint_fit.py'), _bp); check('점검: 좁은 알약 밖으로 넘칠 글을 잡음', '넘칠 수 있는 도형 글 1' in o, o[-300:])
 
 print('2. 만든 문서가 점검을 통과하는가')
 for f in parts + [os.path.join(tmp, x) for x in ('guide.hwpx', 'letter.hwpx', 'report.hwpx', 'plan.hwpx', 'news.hwpx')]:

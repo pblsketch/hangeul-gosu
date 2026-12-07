@@ -62,11 +62,69 @@ class Deco:
         return size * getattr(d, 'fscale', 1.0) * 0.3528 * line * ls / 100.0
 
     def _nlines(self, text, w, size):
-        """글이 너비 w(mm)에서 차지할 줄 수 어림(넉넉하게)."""
+        """글이 너비 w(mm)에서 차지할 줄 수 어림(넉넉하게). 어절 단위로 실제처럼 줄을 채워 센다: 글자 수로만 나누면
+        줄 끝에 들어가지 못한 어절이 남기는 빈자리를 놓쳐, 높이가 고정된 도형(카드·말풍선·알약)에서 글이 아래로 삐져나온다.
+        글자 폭은 글꼴 보정 없이(한글 낱자 0.97em) 넓게 잡는다: 한글의 실제 폭(0.88~0.95em)보다 넓어 줄 수를 모자라게 세지 않는다."""
+        D = self.D
+        sp = D.est_mm(' ', size)
+        cap = max(w, 1.0) * 0.985
         n = 0
         for seg in re.split('[↵\n]', str(text)):
-            n += max(1, int(math.ceil(self.D.est_mm(_plain(seg), size) * 1.05 / max(w, 1.0))))
+            words = [x for x in _plain(seg).split(' ') if x != ''] or ['']
+            lines, lw = 1, 0.0
+            for wd in words:
+                ww = D.est_mm(wd, size)
+                if lw > 0 and lw + sp + ww > cap:
+                    lines += 1; lw = 0.0
+                if ww > cap:      # 칸보다 긴 낱말: 한글이 글자 단위로 꺾는다
+                    extra = int(ww // cap)
+                    lines += extra; lw = ww - extra * cap
+                else:
+                    lw = ww if lw == 0 else lw + sp + ww
+            n += lines
         return n
+
+    def _fitname(self, text, w, size, min_size=None, maxl=2):
+        """좁은 도형(원·알약·이름표) 안 이름을 맞춘다: 한 줄에 들면 그대로, 아니면 글자를 조금(최소 min_size) 줄여 보고,
+        그래도 안 들면 어절 자리에서 나눈다(↵, maxl줄까지, 가장 긴 줄이 가장 짧아지게). (글, 크기)를 돌려준다.
+        너비 어림은 넉넉하게(4% 여유). 끝내 들지 않으면 알린다(이름을 줄여야 한다)."""
+        import itertools, sys as _sys
+        est = lambda t, s_: self.D.est_mm(_plain(t), s_) * 1.04
+        min_size = max(min_size if min_size is not None else size - 1.0, 8.0)
+        if '↵' in text:
+            s_ = size
+            while s_ > min_size and max(est(x, s_) for x in text.split('↵')) > w:
+                s_ = round(s_ - 0.2, 2)
+            return text, s_
+        s_ = size
+        while s_ >= min_size - 1e-9:
+            if est(text, s_) <= w:
+                return text, s_
+            s_ = round(s_ - 0.2, 2)
+        words = text.split(' ')
+
+        def best_split(s_):
+            best = None
+            for k in range(2, min(maxl, len(words)) + 1):
+                for cut in itertools.combinations(range(1, len(words)), k - 1):
+                    parts = [' '.join(words[a:b]) for a, b in zip((0,) + cut, cut + (len(words),))]
+                    mw = max(est(x, s_) for x in parts)
+                    short = min(len(x) for x in parts)
+                    key = (mw > w, k if mw <= w else 0, mw + (3.0 if short <= 1 else 0.0))
+                    if best is None or key < best[0]:
+                        best = (key, parts, mw)
+            return best
+        for s_ in (size, round((size + min_size) / 2, 2), min_size):
+            b_ = best_split(s_)
+            if b_ and b_[2] <= w:
+                return '↵'.join(b_[1]), s_
+        b_ = best_split(min_size)
+        if b_ is None:
+            print(f'△ 도형 안 이름 "{text}"이 도형보다 깁니다. 짧게 줄이세요.', file=_sys.stderr)
+            return text, min_size
+        if b_[2] > w:
+            print(f'△ 도형 안 이름 "{text}"이 도형보다 깁니다. 짧게 줄이세요.', file=_sys.stderr)
+        return '↵'.join(b_[1]), min_size
 
     def _th(self, text, w, size, line):
         return self._nlines(text, w, size) * self._lh(size, line)
@@ -361,7 +419,7 @@ class Deco:
             self._obj(d.table(widths, [cells], heights=[hh], grid=False), prev=1.0 if ri == 0 else 0.0, nxt=1.0 if ri == len(rows) - 1 else (0.0 if style == 'soft' else 2.0))
 
     # ------------------------------------------------------------------ 단계(가로)
-    def steps(self, items, style=None, size=None):
+    def steps(self, items, style=None, size=None, highlight=None):
         """단계. items = [(이름, 글), …] (3~6개). 번호 원을 이음선으로 잇는다. 이음선은 칸 끝에서 끝까지 닿아 틈이 없다.
         style: node(색 원 + 이음선) | ring(테 원 + 이음선) | chevron(화살 머리띠: flow()와 같다)."""
         d, C, F = self.D, self.C, self.F
@@ -376,7 +434,8 @@ class Deco:
         r0, r1, r2 = [], [], []
         bh = 0.0
         for i, (name, body) in enumerate(items):
-            col = (self._kcol(name, i) if getattr(self, '_ckeys', None) else self.hue(i)) if self._mh() else C['accent']
+            # 단계 원은 한 색(색이 뜻 없이 바뀌지 않게). 색 열쇠가 있으면 단계 이름의 뜻 색, highlight=i면 그 단계만 강조색
+            col = self._kcol(name, i) if getattr(self, '_ckeys', None) else (C.get('pop', C['accent']) if highlight == i else C['accent'])
             img = self.A.node(ws[i], nh, color=col, left=i > 0, right=i < n - 1, kind='ring' if style == 'ring' else 'fill', line=mix(C['line'], C['muted'], 0.35), r=nh * 0.44)
             r0.append(Cell(str(i + 1), bfid=d.bf(img=img), align='CENTER', va='CENTER', size=10.5, bold=True, color=col if style == 'ring' else '#FFFFFF',
                            line=100, margin=(0, 0, 0, 0), font=F['num']))

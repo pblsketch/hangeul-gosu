@@ -11,6 +11,10 @@ description: 한글(HWPX) 문서(보고서·계획서·제안서·공문·안내
 과제·영역은 4색으로 나눈다(`b.series(i)`): 과제 기둥(`pillars`), SWOT(`swot(style='circle')` 원형 4분할, `style='petal'` 꽃잎), 화살 띠(`chevrons`), 겹친 원(`venn`, 겹친 자리 이름 `overlaps=`), 조각 고리 모형(`ring`), 벌집 모형(`hexagons`), 방사형(`radial`, 설명이 있으면 가운데 원 + 양옆 카드를 화살표로 잇는다), 피라미드(`pyramid`), 결합 모형(`combine`, 색 낱자 로고 `logo=True`), 깔때기와 단계 막대(`funnel(kind='bars')`), 단계 로드맵(`roadmap`), 2×2 매트릭스(`matrix`, 설명을 아래 단으로 `side_pos='below'`), 한글 도형 막대·꺾은선 그래프(`colchart`), 구성비 띠(`stack`), 강조 열 표(`table(..., hl=[열])`), 말풍선 목소리(`voices`), 핵심 문장 띠(`keyline`), 프로그램 로고(`b.logo('READ')`, 표지 로고 `cover(mark=('READ', [뜻…]))`). 단계·과제가 여러 도식에 되풀이되면 `b.color_keys({'실습': 0, '고용': 1, …})`로 낱말마다 색을 문서 끝까지 고정한다. 쓰는 자리와 강조 규칙은 `rules/design.md` 2-1절.
 엔진(`engine/`)이 HWPX를 짜고, 프리셋(`presets/`)이 생김새를 정하고, 점검 도구(`tools/`)가 실수를 잡고, 규칙 문서(`rules/`)가 판단 기준을 준다.
 
+## 준비(처음 한 번)
+
+엔진은 파이썬 3.10 이상과 꾸러미 몇 개(Pillow, lxml, resvg-py, qrcode, numpy, olefile, pypdf, xlrd)를 쓴다. `python3 -c "import lxml, PIL, resvg_py"`가 실패하면 이 스킬 폴더에서 `pip install -r requirements.txt`를 돌린다. 인터넷이 막힌 코드 실행 환경(ChatGPT 등)에서는 오프라인 묶음의 `pip install --no-index --find-links wheels -r requirements.txt`. 쪽을 아래까지 자동으로 채우는 렌더러는 셸과 인터넷이 있는 곳에서 `bash tools/setup_renderer.sh`로 한 번 준비한다(없으면 쪽 채움을 건너뛰고 한글에서 확인하라고 알린다).
+
 ## 작업 순서
 
 1. **요구 조건을 받는다.** 문서 유형, 쪽수 제한, 정해진 목차·양식, 심사 기준, 글꼴·여백 제한, 제출 형식. 받은 조건은 `templates/doc.json`에 옮겨 적는다. 정해 주지 않은 것은 `refs/doc-profiles.md`의 기본값을 쓰고 무엇을 가정했는지 말한다.

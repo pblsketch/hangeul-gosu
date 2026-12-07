@@ -11,7 +11,7 @@ out = sys.argv[1] if len(sys.argv) > 1 else 'out/letter.hwpx'
 b = Book(preset=os.environ.get('GOSU_PRESET', 'casual'), theme='winter', page_number=False, fit_state=os.path.join(HERE, 'letter.fit.json'), tight_state=os.path.join(HERE, 'letter.tight.json'), images=os.environ.get('GOSU_IMAGES', os.path.join(HERE, 'images')))
 b.page(1)
 b.art_direction('가정통신문(공개의 날 안내)', audience='학부모', setting='한국 초등학교 교실, 겨울', mood='밝고 따뜻한, 겨울 분위기')
-b.hero('「함께 읽는 교실」 공개의 날 안내', '2026. 12. 17.(목) 08:30, 각 학급 교실과 도서관(본관 2층)', tag='가정통신문(견본)', issue='2026. 12. 4. 한글초등학교',
+b.hero('「함께 읽는 교실」 공개의 날 안내', '2026. 12. 17.(목) 08:30, 각 학급 교실과 도서관(본관 2층)', tag='가정통신문(견본)', issue=None,
        art=('letter-head', ('scene', 'books'), '학부모 공개의 날 겨울 교실: 아이들이 책상에서 각자 책을 읽고, 교실 뒤에서 학부모 몇 명이 조용히 지켜보는 장면'))
 b.para('학부모님, 안녕하십니까? 가정에 건강과 평안이 함께하기를 바랍니다. 본교는 올해 학급 문고를 새로 갖추고, 학생들이 읽은 책을 기록하고 이야기를 나누는 「함께 읽는 교실」을 운영하고 있습니다. '
        '아침 함께 읽는 시간에 학생들이 책을 읽고 이야기를 나누는 모습을 보실 수 있도록 **공개의 날**을 마련하였으니, 아래 내용을 살펴보시고 많이 참여해 주시기 바랍니다.')

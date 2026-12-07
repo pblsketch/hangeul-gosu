@@ -35,7 +35,7 @@
  "indent": 0.0,
  "cover": "editorial",
  "chapter": "opener",
- "section": "plain",
+ "section": "badge",
  "sub_mark": "",
  "bullet": "▪",
  "table": "open",
@@ -77,5 +77,6 @@
  "outline_bold_top": true,
  "outline_color": "#0B5C6B",
  "theme": "teal-coral",
- "tabs": true
+ "tabs": true,
+ "wrap": "word"
 }

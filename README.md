@@ -1,51 +1,68 @@
 # 한글 고수 (hangeul-gosu)
 
 [![selftest](https://github.com/yoorrard/hangeul-gosu/actions/workflows/selftest.yml/badge.svg)](https://github.com/yoorrard/hangeul-gosu/actions/workflows/selftest.yml)
-![version](https://img.shields.io/badge/version-3.4.0-1F3A5F)
+![version](https://img.shields.io/badge/version-3.5.0-1F3A5F)
 ![license](https://img.shields.io/badge/license-MIT-2E7D5B)
 ![HWPX](https://img.shields.io/badge/HWPX-%EA%B8%B0%EB%B3%B8%20%ED%98%95%EC%8B%9D-2F6DB5)
 ![한글 2018~2024 · 한컴독스](https://img.shields.io/badge/%ED%95%9C%EA%B8%80-2018~2024%20%C2%B7%20%ED%95%9C%EC%BB%B4%EB%8F%85%EC%8A%A4%20%EB%8C%80%EC%9D%91-1F7A6E)
 
-### 자료와 요청 내용으로 결재·제출용 한글(HWPX) 문서를 작성합니다.
+### 자료를 주면, 결재·제출에 바로 올릴 수 있는 한글(HWPX) 문서를 만듭니다.
 
-보고서, 계획서, 제안서, 공문, 소식지, 가정통신문, 행사 안내문을 한글(HWPX) 파일로 작성하는 AI 도구입니다. 도식·표·그래프를 이미지가 아닌 **한글의 표와 도형**으로 만들기 때문에, 받는 사람이 한글에서 글자와 색을 바로 고칠 수 있습니다. 공공기관, 기업, 학교, 단체 문서에 두루 씁니다.
-
-2026년 11월부터 공공기관 문서의 기본 저장 형식이 HWPX로 바뀌었습니다. 한글 고수는 처음부터 HWPX로 작성합니다.
-
-| 쪽 구성 | 도식과 디자인 | 내용 점검 |
-|---|---|---|
-| 쪽 아래 빈 곳과 한두 글자만 넘어간 줄을 자동으로 정리합니다. 견본은 모두 한글 2022에서 쪽수와 쪽 나눔을 확인했습니다. | 피라미드, 결합 모형, 로드맵, 매트릭스, SWOT, 방사형 구조도와 값에 비례하는 막대·꺾은선 그래프 등 부품 40여 종을 한글 도형으로 그립니다. 색상 테마 32종, 글꼴 조합 13종을 제공합니다. | 받은 자료의 수치만 씁니다. 표 합계, 인용, 개인정보, 인쇄 대비, 글자 겹침, 파일 구조 오류 등 15개 항목을 점검합니다. |
+계획서, 보고서, 제안서, 공문, 소식지, 가정통신문, 행사 안내문을 한글 파일로 쓰고, 디자인하고, 점검하는 AI 스킬입니다. Claude, ChatGPT, Codex, Gemini CLI처럼 스킬을 읽는 AI라면 어디서든 같은 결과를 냅니다. 2026년 11월부터 공공기관 문서의 기본 저장 형식이 된 HWPX로 처음부터 작성합니다.
 
 ![한글 표·도형으로 그린 견본 쪽](docs/images/hero.png)
 
-<sub>한글 고수로 작성한 HWPX 문서의 쪽(정제형·격식형·캐주얼형, 여러 색상 테마). 도식과 그래프는 모두 한글 표·도형이며, 수치는 견본입니다.</sub>
+<sub>한글 고수로 작성한 견본 쪽(정제형·격식형·캐주얼형, 여러 색상 테마). 도식과 그래프는 모두 한글 표·도형이고, 수치는 견본입니다.</sub>
 
-## 3분 만에 써 보기(Claude)
+## 한눈에 보기
 
-1. [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)에서 `hangeul-gosu.skill`을 받습니다.
-2. Claude의 스킬 설정에서 올립니다(조직 설정에 따라 다를 수 있습니다).
-3. 이렇게 부탁합니다.
-   - "이 자료로 2027년 사업 계획서를 한글 파일로 만들어 줘. 색상 테마는 cool-persimmon으로."
-   - "가정통신문 한 쪽으로, 회신서 붙여서."
-   - "이 보고서 hwpx 점검해 줘."
+| 무엇이 다른가 | 쓰는 사람이 얻는 것 |
+|---|---|
+| **고칠 수 있는 도식과 그래프**<br>그림을 붙이지 않고 한글 표·도형으로 그립니다. 그래프 막대 길이도 값에 비례합니다. | 결재 중에 "이 숫자 바꿔 주세요"가 와도 한글에서 그 자리를 고치면 끝납니다. 문서를 다시 만들 필요가 없습니다. |
+| **딱 맞게 끝나는 쪽**<br>쪽 높이를 재서 아래까지 채우고, 한두 글자만 다음 줄로 넘어간 꼬리 줄을 없앱니다. | 쪽 끝을 맞추려고 줄 간격과 글자 크기를 만지는 시간이 사라집니다. 견본은 모두 한글 2022에서 쪽수를 확인했습니다. |
+| **넘치지 않는 글**<br>도형·알약·원 안 글이 도형 밖으로 삐져나오지 않도록 글자 폭을 넉넉하게 재서 줄을 나누고, 저장 전에 한 번 더 점검합니다. | 한글에서 열었을 때 글자가 잘리거나 겹친 도식을 손으로 고칠 일이 없습니다. |
+| **지어내지 않는 숫자**<br>받은 자료의 수치만 쓰고, 엑셀은 코드로 계산하며, 없는 값은 빨간 `○○`로 남깁니다. | 그럴듯한 가짜 통계가 제출 문서에 섞일 걱정이 없습니다. |
+| **내기 전 점검 16가지**<br>표 합계, 인용, 개인정보, 인쇄 대비, 날짜·항목 기호, 한글이 열지 못하는 구조까지 봅니다. | 사람이 눈으로 찾기 어려운 실수를 '고칠 것' 목록으로 받습니다. |
+| **심사 문서다운 짜임**<br>계획서·보고서 49편의 구성을 분석해 쪽마다 서술, 표, 도식, 그래프를 섞습니다. 색상 테마 32종, 글꼴 조합 13종. | 일반 AI가 주는 줄글·글머리표 문서가 아니라, 심사위원과 결재권자가 익숙한 꼴로 나옵니다. |
 
-ChatGPT, Gemini, Cursor 같은 다른 AI에서도 씁니다(아래 [쓰는 곳](#쓰는-곳)).
+### 블라인드 평가
 
-## 무엇이 다른가
+같은 기준 7가지로 세 묶음을 견줬습니다. 심사는 출처를 알리지 않은 AI 평가자(Claude)가 맡았고, 사람 전문가 심사는 아직입니다. 사람이 만든 문서는 실제 기관·학교 문서에서 고른 쪽이라 공개하지 않습니다([REVIEW.md](REVIEW.md)).
 
-| 항목 | 일반 AI에 한글 문서를 요청할 때 | 한글 고수 |
-|---|---|---|
-| 구성 | 제목, 줄글, 글머리표 위주 | 계획서·보고서 49편의 구성을 분석해 쪽마다 서술, 표, 도식, 그래프, 사진을 함께 배치 |
-| 도식 | 이미지로 붙이거나 빠짐 | 한글 표·도형으로 작성: 피라미드, 결합 모형, 로드맵, 2×2 매트릭스, SWOT, 추진 체계도, 방사형 구조도, 벤 다이어그램, 순환 모형, 월별 일정표 |
-| 그래프 | 그림으로 붙여 수치를 고칠 수 없음 | 꺾은선, 묶은 막대, 단계 막대, 구성비 막대를 한글 도형으로 작성. 길이와 높이가 값에 비례하고 한글에서 값을 고칠 수 있음 |
-| 색 | 한 가지 색이거나 의미 없는 여러 색 | 색상 테마 32종. 색 열쇠로 '실습은 파랑'처럼 낱말마다 색을 정하면 모든 도식·일정표·그래프·예산 막대가 같은 색을 씀. 흰 글자 대비를 자동으로 맞춤 |
-| 쪽 | 아래가 비거나 다음 쪽으로 넘침 | 쪽 높이를 재서 아래까지 채우고, 한두 글자만 넘어간 줄을 없앰 |
-| 수치 | 그럴듯한 수치를 만들어 냄 | 받은 자료의 수치만 사용. 엑셀 자료는 코드로 계산하고, 없는 값은 빨간 `○○`로 표시 |
-| 문장 | 번역투, 광고 문구투 | 공공언어 기준으로 번역투, 문장부호, 공문서 날짜·항목 기호 점검 |
-| 한글 호환 | 열어 보기 전에는 알 수 없음 | 한글이 열지 못하는 표 구조, 끝선을 넘는 표, 서로 가리는 글자를 저장 전에 점검 |
-| 자료 읽기 | 붙여 넣은 글만 읽음 | hwp, hwpx, pdf, docx, xlsx, pptx, csv, 그림, zip을 읽음 |
+| 묶음 | 색 | 도식 | 조판 | 위계·강조 | 기술력 | 공들인 느낌 | 전체 인상 | 평균 |
+|---|---|---|---|---|---|---|---|---|
+| **한글 고수** | **8.5** | **9.0** | **8.5** | **8.5** | 7.5 | 7.0 | **8.5** | **8.2** |
+| 사람이 만든 실제 문서 | 6.0 | 8.5 | 5.5 | 6.0 | 9.0 | 8.0 | 7.5 | 7.2 |
+| 일반 AI(지침 없이) | 6.0 | 4.0 | 6.5 | 6.5 | 3.5 | 4.5 | 6.0 | 5.3 |
 
-**다른 HWPX 도구와의 차이**: HWP를 HWPX로 바꾸거나 받은 양식의 글자만 바꾸는 데 강한 도구들이 있습니다. 한글 고수는 문서의 내용과 디자인을 처음부터 작성하고, 쪽을 채우고, 점검하는 데 중점을 둡니다. 받은 양식 채우기(`tools/fill_form.py`)도 지원하며, 다른 도구와 함께 쓸 수 있습니다.
+<sub>10점 만점, 2026. 12. 7. 8차 평가. 같은 날 네 차례(5~8차) 평균은 한글 고수 7.9 → 8.1 → 8.3 → 8.2, 사람 문서 7.1~7.5, 일반 AI 4.9~5.4였습니다. 색, 도식, 조판, 위계에서는 사람 문서보다 앞서고, 화려함과 손맛(생성 삽화, 문서마다 비슷한 틀)은 아직 사람 문서가 앞섭니다.</sub>
+
+## 바로 써 보기
+
+| 쓰는 곳 | 설치 |
+|---|---|
+| Claude 앱(claude.ai, 데스크톱) | [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)의 `hangeul-gosu.skill`을 설정의 스킬 메뉴에서 올립니다(조직 설정에 따라 다를 수 있습니다). |
+| ChatGPT | 스킬 메뉴의 '내 컴퓨터에서 올리기'로 `hangeul-gosu-offline.zip`을 올립니다. 메뉴가 없으면 [대화에 올리는 방법](docs/ai-platforms.md#chatgpt). |
+| Claude Code, Codex, Gemini CLI | 아래 한 줄 설치. Gemini CLI는 `gemini skills install https://github.com/yoorrard/hangeul-gosu`도 됩니다. |
+| Cursor, GitHub Copilot 등 | `npx skills add yoorrard/hangeul-gosu`, 또는 저장소를 열면 `AGENTS.md`를 읽습니다. |
+
+```bash
+# 맥·리눅스: Claude Code·Codex·Gemini CLI의 스킬 폴더에 넣고 파이썬 꾸러미까지 설치
+curl -fsSL https://raw.githubusercontent.com/yoorrard/hangeul-gosu/main/install.sh | bash
+```
+
+```powershell
+# 윈도(PowerShell)
+irm https://raw.githubusercontent.com/yoorrard/hangeul-gosu/main/install.ps1 | iex
+```
+
+설치한 뒤에는 이렇게 부탁합니다.
+
+- "이 자료로 2027년 사업 계획서를 한글 파일로 만들어 줘. 색상 테마는 cool-persimmon으로."
+- "가정통신문 한 쪽으로, 회신서 붙여서."
+- "이 보고서 hwpx 점검해 줘."
+
+AI마다 자세한 설정과 MCP 연결은 [docs/ai-platforms.md](docs/ai-platforms.md)에 있습니다.
 
 ## 견본
 
@@ -55,7 +72,7 @@ ChatGPT, Gemini, Cursor 같은 다른 AI에서도 씁니다(아래 [쓰는 곳](
 
 ![사업 계획 도식 모음 견본](docs/images/parts.png)
 
-<sub>표지 그림과 핵심 수치, 청년 인구 꺾은선, 비전 체계 피라미드, 개요 표, 결합 모형(색 낱자 로고와 목표 수치), 참여 절차, 벌집 역량 모형, 추진 조직도, 방사형 구조도(화살표 연결), 3열 비교표, 강조 열이 있는 분석 표, SWOT과 2×2 전략, 우선순위 매트릭스(칸별 설명), 단계 로드맵, 월별 일정표, 예산 표(합계)와 구성비 막대, 인원에 비례하는 단계 막대, 시범·목표 묶은 막대, 전후 비교, 그림과 글, 면담 인용, 핵심 문장. 실습·고용·정착·멘토를 모든 도식에서 같은 색으로 썼습니다. 시청 사업을 가정한 견본입니다.</sub>
+<sub>표지 그림과 핵심 수치, 청년 인구 꺾은선, 비전 체계 피라미드, 개요 표, 결합 모형(색 낱자 로고와 목표 수치), 참여 절차, 벌집 역량 모형, 추진 조직도, 방사형 구조도(여섯 지원, 화살표 연결), 3열 비교표, 강조 열이 있는 분석 표, SWOT과 2×2 전략, 우선순위 매트릭스(칸별 설명), 단계 로드맵, 월별 일정표, 예산 표(합계)와 구성비 막대, 인원에 비례하는 단계 막대, 시범·목표 묶은 막대, 전후 비교, 그림과 글, 면담 인용, 핵심 문장. 실습·고용·정착·멘토를 모든 도식에서 같은 색으로 썼습니다. 시청 사업을 가정한 견본입니다.</sub>
 
 ### 기관 보고서(격식형, 2쪽)
 
@@ -69,7 +86,7 @@ ChatGPT, Gemini, Cursor 같은 다른 AI에서도 씁니다(아래 [쓰는 곳](
 
 ![연구학교 운영 계획서 견본](docs/images/plan.png)
 
-<sub>연구학교 운영 계획서(격식형, 경기도 서식 목차, 표지·차례 + 본문 10쪽): 프로그램 로고, 장 색인, 벤 다이어그램, 강조 열이 있는 선행 연구 분석, 기초조사(대각선 칸, 5단계 응답 막대, 면담 인용), 꽃잎형 SWOT, 기둥형 실행 목표, 연구 체계도, 추진 절차, 조직도, READ 순환 모형, 단계 화살표, 월별 일정표, 성과 지표, 예산 구성비 막대, 참고문헌.</sub>
+<sub>연구학교 운영 계획서(격식형, 경기도 서식 목차, 표지·차례 + 본문 10쪽): 프로그램 로고, 장 색인, 벤 다이어그램, 강조 열이 있는 선행 연구 분석, 기초조사(대각선 칸, 5단계 응답 막대, 면담 인용), 꽃잎형 SWOT, READ 머리글자 모형, 연구 체계도(2차 연도 목표 줄), 추진 절차, 조직도, 아이콘이 든 연구 도구 표, READ 순환 모형, 단계 화살표, 월별 일정표, 성과 지표, 예산 구성비 막대, 참고문헌.</sub>
 
 ![결과 보고서 견본](docs/images/report.png)
 
@@ -114,16 +131,9 @@ b = Book(preset='casual', theme=('#2A55C8', '#EA7A1E'))  # 두 색만 주면 나
 b = Book(preset='casual', theme='mint-coral', fonts='handwrite')
 ```
 
-## 쓰는 곳
+## 쓰는 곳과 명령
 
-| 쓰는 곳 | 방법 |
-|---|---|
-| Claude(claude.ai, 데스크톱, Claude Code) | 스킬로 올리기, 또는 MCP |
-| ChatGPT | 오프라인 묶음 zip을 올리고 [지침](docs/chatgpt-instructions.md) 붙여 넣기(맞춤 GPT로 만들면 편함), Codex는 저장소 연결 |
-| Gemini | Gemini CLI가 `GEMINI.md`를 읽음, MCP 연결 가능. Gemini 앱은 [JSON 설계서](docs/spec.md)를 받아 내 컴퓨터에서 만들기 |
-| Cursor, VS Code, 그 밖의 에이전트 | `AGENTS.md`를 읽음, MCP 연결 가능 |
-
-자세한 설정은 [docs/ai-platforms.md](docs/ai-platforms.md)에 있습니다.
+설치는 위 [바로 써 보기](#바로-써-보기)에 있습니다. AI마다 자세한 설정과 MCP 연결은 [docs/ai-platforms.md](docs/ai-platforms.md)에 있습니다.
 
 <details>
 <summary><b>명령으로 쓰기</b></summary>
@@ -204,7 +214,7 @@ b.save('out/plan.hwpx')
 python3 tools/check_all.py out/plan.hwpx doc.json
 ```
 
-- 한글이 열지 못하는 표 구조(시작하는 칸이 없는 줄), 본문 끝선을 넘는 표, 서로 가리는 도형 글, 표 안의 표, 꼬리 줄, 어긋난 표 세로선
+- 한글이 열지 못하는 표 구조(시작하는 칸이 없는 줄), 본문 끝선을 넘는 표, 서로 가리는 도형 글, 도형(알약·원·카드·말풍선) 밖으로 넘칠 글, 표 안의 표, 꼬리 줄, 어긋난 표 세로선
 - AI 말투·번역 투·풀어쓴 표현, 줄표·이모지, 날짜·시간·항목 기호, 용어 흔들림
 - 인원과 비율의 짝, 표 합계, 채우지 않은 자리(`○○`)
 - 참고문헌에 없는 인용, 바뀐 확정 문구, 빠진 심사 기준, 쪽수 초과
@@ -219,7 +229,8 @@ python3 tools/check_all.py out/plan.hwpx doc.json
 - 쪽 채움은 렌더러(rhwp)로 잽니다. 한글과 줄 나눔이 조금 다를 수 있어 마지막에 한글에서 쪽수를 확인합니다.
 - HWP(바이너리)로 직접 저장하지 않습니다. 배포용·암호 HWP와 한셀·한쇼 파일은 읽지 못합니다.
 - 그림 생성은 연결된 도구(Canva 등)의 한도를 따릅니다. 도구가 없으면 내장 삽화가 들어갑니다.
-- 디자인 비교와 검토는 AI 평가자로 했습니다. 사람 전문가의 검토는 아직입니다([REVIEW.md](REVIEW.md)).
+- 디자인 비교와 검토는 AI 평가자(Claude)로 했습니다. 사람 전문가의 검토는 아직입니다([REVIEW.md](REVIEW.md)).
+- 도형 안 글 넘침 점검은 글자 폭을 넉넉하게 어림한 값으로 봅니다. 한글에서 처음 열 때 도식의 글자가 도형 안에 드는지 한 번 봐 주세요.
 
 ## 지키는 원칙
 
@@ -231,7 +242,8 @@ python3 tools/check_all.py out/plan.hwpx doc.json
 ## 폴더
 
 ```text
-SKILL.md        Claude가 따르는 작업 순서와 쓰는 법
+SKILL.md        AI가 따르는 작업 순서와 쓰는 법(Agent Skills 표준)
+install.py      스킬 폴더에 넣기와 꾸러미 설치(install.sh·install.ps1은 한 줄 설치)
 AGENTS.md       다른 AI 에이전트의 작업 지침(GEMINI.md는 이것을 불러온다)
 docs/           JSON 설계서, 부품 목록, 여러 AI에서 쓰기, ChatGPT 지침
 engine/         HWPX 엔진(hwpx.py), 문서 만들기(gosu.py), 디자인 부품(deco.py), 계획서·보고서 부품(blocks.py), 과제 색 도식(show.py), 도형(shapes.py), 그림 재료(art.py)
@@ -251,7 +263,7 @@ samples/        견본 만드는 스크립트와 쪽 채움 상태
 
 ## In English
 
-**hangeul-gosu** is an open-source AI toolkit (a Claude skill, also usable from ChatGPT, Gemini, Cursor and any MCP client) that writes Korean Hangul documents (HWPX) you can actually submit: reports, plans, proposals, official letters, newsletters and notices. HWPX became the default format for Korean public documents in November 2026. Every diagram and chart is drawn as native Hangul tables and shapes, so recipients can edit every word: pyramids, funnels, milestone roadmaps, 2×2 priority matrices, combination models, Venn diagrams with labelled overlaps, ring models, hub-and-spoke diagrams with arrow connectors, SWOT, honeycomb models, Gantt charts, 100% stacked bars and more than 40 parts in all, with 32 four-colour themes (formal, refined, 2026 trend, youthful, natural, Korean traditional) and 13 font pairings that use only fonts bundled with Hangul, falling back to Hamchorom where a font is missing (Hancom Docs web, Mac, mobile). A renderer-driven autofit fills every page to the bottom and removes one-word widow lines; 15 checkers catch structures Hangul cannot open, tables crossing the margin, overlapping text in shapes, number and citation errors, print contrast and privacy problems. Numbers are never invented. All samples were opened and verified in Hangul 2022; files use only structures shared by Hangul 2018 to 2024 and Hancom Docs, the last boxed edition being Hangul 2024. MIT licensed.
+**hangeul-gosu** is an open-source AI toolkit packaged as an Agent Skill (Claude, ChatGPT, Codex, Gemini CLI, Cursor and any MCP client; one-line installers for macOS, Linux and Windows) that writes Korean Hangul documents (HWPX) you can actually submit: reports, plans, proposals, official letters, newsletters and notices. HWPX became the default format for Korean public documents in November 2026. Every diagram and chart is drawn as native Hangul tables and shapes, so recipients can edit every word: pyramids, funnels, milestone roadmaps, 2×2 priority matrices, combination models, Venn diagrams with labelled overlaps, ring models, hub-and-spoke diagrams with arrow connectors, SWOT, honeycomb models, Gantt charts, 100% stacked bars and more than 40 parts in all, with 32 four-colour themes (formal, refined, 2026 trend, youthful, natural, Korean traditional) and 13 font pairings that use only fonts bundled with Hangul, falling back to Hamchorom where a font is missing (Hancom Docs web, Mac, mobile). A renderer-driven autofit fills every page to the bottom and removes one-word widow lines; 15 checkers catch structures Hangul cannot open, tables crossing the margin, overlapping text in shapes, number and citation errors, print contrast and privacy problems. Numbers are never invented. All samples were opened and verified in Hangul 2022; files use only structures shared by Hangul 2018 to 2024 and Hancom Docs, the last boxed edition being Hangul 2024. MIT licensed.
 
 ## 기여
 

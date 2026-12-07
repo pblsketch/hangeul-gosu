@@ -12,7 +12,7 @@ from hwpx import Cell
 from art import ink_on, tint
 
 out = sys.argv[1] if len(sys.argv) > 1 else 'out/themes.hwpx'
-b = Book(preset='refined', theme='graphite-mint', running_head='한글 고수 주제 색 견본',
+b = Book(preset='refined', theme='graphite-mint', running_head='한글 고수 주제 색 견본', overrides={'section': 'plain'},      # 색 견본표: 절 제목을 가는 선으로 줄여 색 칸에 자리를 준다
          fit_state=os.path.join(HERE, 'themes.fit.json'), tight_state=os.path.join(HERE, 'themes.tight.json'))
 d = b.D
 groups = []

@@ -4,6 +4,7 @@
 5) 시작하는 칸이 없는 표 줄(한글이 '파일을 읽거나 저장하는데 오류'로 파일을 열지 못한다)
 6) 좌우 여백이 칸 너비보다 넓은 칸(한글이 칸을 넓혀 표가 오른쪽 끝선을 넘는다)
 7) 묶음 도형 안에서 글이 든 도형끼리 겹치거나 묶음 밖으로 나간 것(글이 서로 가린다)
+8) 도형(사각형·알약·원·말풍선) 안 글이 도형보다 커서 밖으로 삐져나올 것(lint_fit.py, 글자 폭을 넉넉하게 어림)
 python3 lint_hwpx.py file.hwpx"""
 import sys, zipfile, re
 from lxml import etree
@@ -105,4 +106,8 @@ for shp in x.iter():      # 원·다각형 안 글, 사각형 안 한 문단 글
     if txt and sl is not None and sl.get('vertAlign', 'TOP') == 'TOP' and (tag != 'rect' or nps <= 1):
         top += 1; print('  위쪽에 붙은 도형 글:', repr(txt[:14]))
 print('위쪽에 붙은 도형 글', top); bad += top
+import os as _os
+sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import lint_fit      # noqa: E402
+bad += lint_fit.main(sys.argv[1])
 print('OK' if not bad else 'FAIL')

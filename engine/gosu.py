@@ -611,11 +611,13 @@ class Book(Deco, Blocks, Show):
             if lede:      # 한 줄 요약은 그 장의 결론: 본문보다 크고 굵게(제목 글꼴), 주색으로. 하위 글보다 먼저 읽힌다
                 ps.append(d.p(lede, pp=d.pp(align='LEFT', line=135, prev=1.2, keep_word=True), size=Z['body'] + 0.4, bold=True, color=_shade(C['accent'], 0.2),
                               font=F['head']))
-                hh += self._th(lede, self.W - nw - 2, Z['body'] + 0.4, 135) + 1.2
+                hh += self._th(lede, self.W - nw - 5.6, Z['body'] + 0.4, 135) + 1.2
+            # 장 머리 블록: 주색 번호 칸(흰 숫자) + 옅은 주색 바탕의 제목 칸. 가는 선만 두던 머리보다 장이 바뀌는 자리가 또렷하다
             top_ln, bot_ln = ('SOLID', 1.0, C['ink']), ('SOLID', 0.2, C['ink'])
             t = d.table([nw, self.W - nw],
-                        [[Cell(str(num), bfid=d.bf(t=top_ln, b=bot_ln), align='LEFT', va='CENTER', size=27, font=F['num'], color=C['accent'], line=100, margin=(0.3, 0, 1.6, 1.2)),
-                          Cell(ps, bfid=d.bf(t=top_ln, b=bot_ln), va='CENTER', margin=(0.5, 0, 1.8, 1.4))]], heights=[round(hh, 1)], grid=False)
+                        [[Cell(str(num), bfid=d.bf(fill=C['accent'], t=top_ln, b=bot_ln), align='CENTER', va='CENTER', size=27, font=F['num'], color='#FFFFFF', line=100,
+                               margin=(0.3, 0.3, 1.6, 1.2)),
+                          Cell(ps, bfid=d.bf(fill=_tint2(C['accent'], 0.93), t=top_ln, b=bot_ln), va='CENTER', margin=(3.6, 1.0, 1.8, 1.4))]], heights=[round(hh, 1)], grid=False)
             self._obj(t, prev=0 if top else 5.0 + fx, nxt=2.6, page_break=page_break, keep_next=True)
         elif style == 'pill':
             col = self.hue()
@@ -638,21 +640,22 @@ class Book(Deco, Blocks, Show):
         """장 색인 탭(쪽 바깥 여백의 색 띠에 장 번호). 한글 도형이라 글자를 고칠 수 있고, 장마다 내려가며 놓인다."""
         d, C = self.D, self.C
         k, num = self._cur_ch
-        w, h = 6.6, 22.0      # 종이 끝에서 4mm 안쪽에 두고(프린터가 찍지 못하는 가장자리에 걸리지 않게), 본문 끝과는 4mm 넘게 띄운다
+        w, h = 6.0, 22.0      # 종이 끝에서 3.5mm 안쪽에 두고(프린터가 찍지 못하는 가장자리에 걸리지 않게), 본문 끝과는 5mm 넘게 띄운다
         y = 36.0 + (k - 1) * (h + 4.0)
         if y + h > 270:
             y = 36.0 + ((k - 1) % 8) * (h + 4.0)
         tp = d.p(num, pp=d.pp(align='CENTER', line=100), size=9.5, bold=True, font=self.F['num'], color='#FFFFFF')
         col = C['accent']      # 장 색인 탭은 주색 하나(과제 색과 겹쳐 뜻이 둘이 되지 않게)
         shp = self.G.el('rect', w, h, text=tp, fill=col, line=S.NOLINE, round_=40, margin=(0, 0, 0, 0),
-                        float_={'x': 210.0 - 4.0 - w, 'y': y, 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'}, valign='CENTER')
+                        float_={'x': 210.0 - 3.5 - w, 'y': y, 'rel': 'PAPER', 'wrap': 'IN_FRONT_OF_TEXT'}, valign='CENTER')
         return f'<hp:run charPrIDRef="{d.cp(1.0)}">{shp}<hp:t/></hp:run>'
 
     def section(self, num, title, page_break=False):
-        """절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선)."""
+        """절 제목. 프리셋의 section: boxnum(번호 칸 + 밑줄) | badge(주색 둥근 번호 배지 + 굵은 제목 + 가는 밑줄) | plain(번호. 제목 + 가는 선) | tag(오각 이름표) | dot(색 원 번호 + 점선)."""
         d, C, Z = self.D, self.C, self.Z
         style = self.T['section']
         self.heads.append([2, str(num), title])
+        self._sub_n = 0      # 소제목(가. 나.)은 절마다 다시 센다
         prev = 0 if self._top(page_break) else self.T['gap']['section'] + self._fx(1.0)
         keep = (getattr(d, 'fscale', 1.0), getattr(d, 'lscale', 1.0))
         d.fscale = d.lscale = 1.0
@@ -671,6 +674,15 @@ class Book(Deco, Blocks, Show):
                           Cell(title, bfid=d.bf(b=ul), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110, margin=(2.4, 1, 0.35, 0.35))]],
                         heights=[6.4], grid=False)
             self._obj(t, prev=prev, nxt=1.0, page_break=page_break, keep_next=True)
+        elif style == 'badge':      # 주색 번호 배지(흰 굵은 숫자) + 굵은 제목 + 가는 밑줄: 번호가 먼저 눈에 들어온다
+            ul = ('SOLID', 0.25, C['line'])
+            nump = d.p(str(num), pp=d.pp(align='CENTER', line=100), size=Z['section'] - 1.6, bold=True, font=F['num'], color='#FFFFFF')
+            badge = self.G.el('rect', 6.4, 6.4, text=nump, fill=C['accent'], line=S.NOLINE, round_=22, margin=(0, 0, 0, 0), valign='CENTER')
+            t = d.table([8.6, self.W - 8.6],
+                        [[Cell([d.p_obj(badge, pp=d.pp(align='LEFT', line=100))], bfid=d.bf(b=ul), va='CENTER', margin=(0, 0, 0.5, 0.6)),
+                          Cell(title, bfid=d.bf(b=ul), va='CENTER', size=Z['section'], color=C['ink'], bold=True, font=F['head'], line=110, margin=(0.6, 0, 0.5, 0.6))]],
+                        heights=[8.0], grid=False)
+            self._obj(t, prev=prev, nxt=1.4, page_break=page_break, keep_next=True)
         elif style == 'plain':
             t = d.table([self.W], [[Cell(f'{{b:{C["accent"][1:]}:{num}.}} {title}', bfid=d.bf(b=('SOLID', 0.25, C['line'])), va='CENTER', size=Z['section'],
                                          color=C['ink'], bold=True, font=F['head'], line=110, margin=(0.3, 0, 0.3, 0.9))]], heights=[6.6], grid=False)
@@ -706,6 +718,9 @@ class Book(Deco, Blocks, Show):
         """소제목(가. 나. …)."""
         d, C = self.D, self.C
         mark = self.T['sub_mark']
+        if mark == '가.':      # 공문서 위계(Ⅰ. → 1. → 가.): 절마다 가·나·다로 다시 센다
+            self._sub_n = getattr(self, '_sub_n', 0) + 1
+            mark = '가나다라마바사아자차카타파하'[(self._sub_n - 1) % 14] + '.'
         mc = self.hue() if self.T.get('hue_cycle') else C['accent2']
         self.add(d.p((f'{{c:{mc[1:]}:{mark}}} ' if mark else '') + text,
                      pp=d.pp(align='LEFT', line=140, prev=0 if self._top(page_break) else 2.4 + self._fx(0.5), nxt=0.5, keep_next=True),
@@ -746,7 +761,7 @@ class Book(Deco, Blocks, Show):
 
     def caption(self, text):
         d = self.D
-        self.add(d.p(text, pp=d.pp(align='CENTER', line=130, prev=0.6, nxt=1.6), size=self.Z['table'], color=self.C['muted'], bold=True, font=self.F['head']))      # 그림 캡션 아래는 띄운다(바로 다음 표 캡션과 붙지 않게)
+        self.add(d.p(text, pp=d.pp(align='CENTER', line=130, prev=0.6, nxt=2.6), size=self.Z['table'], color=self.C['muted'], bold=True, font=self.F['head']))      # 그림 캡션 아래는 띄운다(바로 다음 표 캡션과 붙지 않게)
 
     def figure(self, path, width, caption=''):
         d = self.D
@@ -1092,9 +1107,10 @@ class Book(Deco, Blocks, Show):
         self._obj(d.table([label_w, self.W - label_w], out, heights=[(bar_h + 1.0) * ns + 1.6] * n, grid=False),
                   prev=0.4 if series else 0.8, nxt=0.8)
 
-    def org(self, top, children, gap=None, size=None, body_h=11.0):
+    def org(self, top, children, gap=None, size=None, body_h=11.0, colors=None, icons=None):
         """조직도(2단). top='이름' 또는 (이름, 설명), children=[(이름, 설명), ...](1~5개).
-        한 표로 만들고 잇는 선은 칸 테두리로 그린다. 상자 너비는 아래 상자 수에 따라 정해진다."""
+        한 표로 만들고 잇는 선은 칸 테두리로 그린다. 상자 너비는 아래 상자 수에 따라 정해진다.
+        colors=[i 또는 '#색' 또는 None, …]이면 팀 머리를 그 과제 색으로(팀이 맡은 목표와 같은 색), icons=['users', …]이면 팀 이름 앞에 아이콘."""
         d, C = self.D, self.C
         size = size or self.Z['table']
         n = len(children)
@@ -1128,8 +1144,12 @@ class Book(Deco, Blocks, Show):
         has_body = any((c[1] if not isinstance(c, str) else '') for c in children)
         for i, c in enumerate(children):
             name, body = (c, '') if isinstance(c, str) else c
-            rD.append(Cell(name, cs=2, bfid=d.bf(fill=C['head_fill'], t=box, l=ln, r=ln, b=ln), align='CENTER', va='CENTER', size=size + 0.3, bold=True, font=self.F['head'],
-                           color=C['ink'], line=122, word=True))
+            cc = colors[i] if colors and i < len(colors) else None
+            cc = self.series(cc) if isinstance(cc, int) else cc
+            ic = icons[i] if icons and i < len(icons) else None
+            nm_ = (self.ico(ic, _shade(cc, 0.1) if cc else C['accent']) + ' ' if ic else '') + name
+            rD.append(Cell(nm_, cs=2, bfid=d.bf(fill=_tint2(cc, 0.86) if cc else C['head_fill'], t=('SOLID', 0.8, cc) if cc else box, l=ln, r=ln, b=ln), align='CENTER',
+                           va='CENTER', size=size + 0.3, bold=True, font=self.F['head'], color=_shade(cc, 0.3) if cc else C['ink'], line=122, word=True))
             rE.append(Cell(body, cs=2, bfid=d.bf(l=ln, r=ln, b=ln), va='CENTER', size=size, color=C['text'], line=self.T['line']['table'],
                            margin=(1.6, 1.4, 1.2, 1.2), bullet=self.pp_cell_bul))
             if i < n - 1:

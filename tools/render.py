@@ -14,13 +14,27 @@ os.makedirs(out, exist_ok=True)
 PORT = os.environ.get('RHWP_PORT', '8765')      # 렌더러를 여러 개 함께 돌릴 때 서로 다른 번호를 준다
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', PORT, '-d', www], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
-# 쪽 그림에서 굵은 제목 글꼴(한글에만 있는 글꼴)이 보통 굵기로 대신 그려지지 않게, 굵은 글꼴 이름은 굵은 화면 글꼴(ng700)로 잇는다.
-# 렌더러의 줄 나눔·쪽 나눔은 글꼴과 상관없이 같다(그림의 글자 굵기만 한글에 가까워진다).
-_HEAVY = ['한컴 윤고딕 250', '한컴 말랑말랑 Bold', '한컴 윤체 B', 'HY견고딕', 'HY헤드라인M', '휴먼둥근헤드라인', '휴먼엑스포',
-          'HY울릉도B', '양재튼튼체B', 'HY엽서M', 'HY궁서B', 'HY견명조']
-_LIGHT = ['한컴 윤고딕 230', '한컴 윤고딕 240', '한컴 윤고딕 720', '한컴 윤고딕 740', '한컴 윤고딕 760', '한컴산뜻돋움', '한컴 말랑말랑 Regular', '한컴 윤체 L', 'HY중고딕']
-HEAVY_CSS = ''.join('@font-face{font-family:"%s";src:url(http://localhost:' % f + os.environ.get('RHWP_PORT', '8765') + '/ng700.woff2)}' for f in _HEAVY) + \
-            ''.join('@font-face{font-family:"%s";src:url(http://localhost:' % f + os.environ.get('RHWP_PORT', '8765') + '/ng400.woff2)}' for f in _LIGHT)
+# 쪽 그림(PNG)의 글꼴: 한글에만 있는 글꼴(한컴 윤고딕, HY헤드라인 등)은 화면에 없어 대신 그려진다. 생김새와 굵기가 가까운 화면 글꼴로 잇는다.
+# 렌더러가 글자마다 자리와 폭을 정해 두므로(textLength) 줄 나눔·쪽 나눔은 글꼴과 상관없이 같고, 그림의 글자 모양만 한글에 가까워진다.
+# Pretendard(OFL, tools/setup_renderer.sh가 내려받음)가 있으면 굵기별로, 없으면 ng400/ng700(굵기 둘)으로 잇는다.
+_PORT = os.environ.get('RHWP_PORT', '8765')
+_HAS_PRET = os.path.exists(os.path.join(www, 'pret-Regular.woff2'))
+_W = {'L': 'Light', 'R': 'Regular', 'M': 'Medium', 'S': 'SemiBold', 'B': 'Bold', 'X': 'ExtraBold'}
+# 글꼴 이름: (보통일 때, 굵게일 때)
+_MAP = {'한컴 윤고딕 230': 'RB', '한컴 윤고딕 240': 'MB', '한컴 윤고딕 250': 'BX', '한컴 윤고딕 720': 'LS', '한컴 윤고딕 740': 'RS', '한컴 윤고딕 760': 'MB',
+        'HY헤드라인M': 'XX', 'HY견고딕': 'BX', 'HY중고딕': 'MB', '휴먼둥근헤드라인': 'XX', '휴먼엑스포': 'XX', '한컴 말랑말랑 Bold': 'BX', '한컴 말랑말랑 Regular': 'MB',
+        '한컴산뜻돋움': 'RB', '한컴 윤체 B': 'BX', '한컴 윤체 L': 'RB', 'HY울릉도B': 'BX', '양재튼튼체B': 'XX', 'HY엽서M': 'MB', '맑은 고딕': 'RB', 'Malgun Gothic': 'RB'}
+
+
+def _face(fam, wt, key):
+    if _HAS_PRET:
+        src = f'http://localhost:{_PORT}/pret-{_W[key]}.woff2'
+    else:
+        src = f'http://localhost:{_PORT}/' + ('ng700.woff2' if key in 'SBX' else 'ng400.woff2')
+    return '@font-face{font-family:"%s";font-weight:%s;src:url(%s)}' % (fam, wt, src)
+
+
+HEAVY_CSS = ''.join(_face(f, 400, k[0]) + _face(f, 700, k[1]) for f, k in _MAP.items())
 
 
 async def main():

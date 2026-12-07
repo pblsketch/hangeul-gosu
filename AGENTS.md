@@ -5,7 +5,8 @@
 ## 준비
 
 ```bash
-pip install -r requirements.txt        # Pillow, lxml, resvg-py, qrcode, numpy, olefile, pypdf, xlrd (파이썬 3.10 이상)
+python3 install.py                     # 꾸러미 설치 + Claude Code(~/.claude/skills)·Codex·Gemini CLI(~/.agents/skills) 스킬 폴더에 넣기
+pip install -r requirements.txt        # 꾸러미만: Pillow, lxml, resvg-py, qrcode, numpy, olefile, pypdf, xlrd (파이썬 3.10 이상)
 python3 tools/selftest.py              # 자체 시험
 # 인터넷이 없으면: pip install --no-index --find-links wheels -r requirements.txt (오프라인 묶음의 wheels 폴더)
 ```
@@ -32,7 +33,7 @@ python3 tools/selftest.py              # 자체 시험
 4. 쪽마다 무엇을 넣을지 짠다. 한 쪽에 형식 두 가지 이상(서술 + 표, 개조식 + 도식, 표 + 그래프), 그래프·표 뒤에 해석 한두 줄. 갈래별 짜임은 [`rules/content.md`](rules/content.md).
 5. 만든다. 쪽 구성을 정한 문서는 쪽마다 `b.page(n)`을 부르고, 렌더러가 있으면 `python3 tools/autofit.py build.py out.hwpx --tails`로 쪽을 채운 뒤 `tools/toc.py`로 차례 쪽 번호를 채운다.
 6. 그림: 사용자가 준 그림 → 연결된 이미지 생성 도구(문서 그림 방향 `b.art_direction()` + `tools/images.py prompts`) → 내장 삽화 차례. 실적 사진 자리(`kind='photo'`)는 생성 그림으로 채우지 않는다.
-7. 점검: `python3 tools/check_all.py out.hwpx --no-render`. '고칠 것'이 0이 될 때까지 고친다.
+7. 점검: `python3 tools/check_all.py out.hwpx --no-render`. '고칠 것'이 0이 될 때까지 고친다. 도형(알약·원·카드·말풍선) 안 글이 밖으로 넘칠 수 있으면 구조 점검이 '도형 밖으로 넘칠 글'로 잡는다: 이름을 줄이거나 도형을 키운다.
 8. 한글에서 열어 쪽수와 쪽 시작을 확인하라고 사용자에게 알린다(렌더러로 본 것은 확인이 아니다).
 
 ## 지킬 것
