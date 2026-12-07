@@ -11,7 +11,9 @@
 import os, sys, subprocess, zipfile, tempfile, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, 'dist')
-SKIP = ('docs/images/', '.github/', 'samples/images/')      # README 그림, 저장소 설정, 견본 그림은 묶음에 넣지 않는다(스킬 크기를 줄인다. 견본은 그림 없이도 내장 삽화로 만들어진다)
+SKIP = ('docs/images/', '.github/', 'samples/images/', '.claude-plugin/')
+# README 그림, 저장소 설정, 견본 그림은 묶음에 넣지 않는다(스킬 크기를 줄인다. 견본은 그림 없이도 내장 삽화로 만들어진다).
+# Claude Code 플러그인 설정(.claude-plugin)은 저장소에서만 쓴다. 묶음에 있으면 Claude 앱이 스킬로 받지 않는다.
 
 
 def files():

@@ -343,6 +343,11 @@ json.dump({'max_pages': 10, 'locked': 'locked.txt', 'required': ['운영 개요'
 o, rc = run(T('check_all.py'), rep, cfg, '--no-render')
 check('한 번에 점검: 고칠 것 0, 빠진 심사 기준 1', '고칠 것 0' in o and '대응이 빈 기준: 없는 기준' in o, o[-400:])
 
+sys.path.insert(0, T()); import make_bundle as _mb
+_bf = _mb.files()
+check('배포 묶음: SKILL.md 있음, 플러그인 설정·README 그림 없음(Claude 앱이 받는 꼴)', 'SKILL.md' in _bf and not any(f.startswith(('.claude-plugin/', 'docs/images/')) for f in _bf),
+      ', '.join(f for f in _bf if f.startswith(('.claude-plugin/', 'docs/images/')))[:200])
+
 if '--render' in sys.argv:
     print('5. 렌더러')
     www = os.environ.get('RHWP_WWW', T('rhwp_www'))

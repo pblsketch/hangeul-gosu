@@ -38,6 +38,7 @@
 
 **설치**
 - Claude Code 플러그인, Gemini CLI 확장, `install.py --check`, 윈도 한 줄 설치에서 파이썬 설치 안내.
+- `hangeul-gosu.skill`과 오프라인 묶음에서 Claude Code 플러그인 설정(`.claude-plugin`)을 뺐다. 이 설정이 든 묶음은 Claude 앱이 스킬로 받지 않는다(플러그인 설치는 저장소에서 그대로 된다).
 
 ## 3.5.0 (2026-12-07)
 
