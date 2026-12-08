@@ -4,7 +4,9 @@ python3 tools/calib_measure.py out/calib.hwpx   → out/calib.hwpx.rhwp.json"""
 import sys, os, re, json, glob, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = os.path.abspath(sys.argv[1]); d = src + '.render'
-subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), src, d], capture_output=True, text=True)
+r = subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), src, d], capture_output=True, text=True)
+if not glob.glob(os.path.join(d, 'r*.svg')):
+    sys.exit('렌더러가 쪽 그림을 만들지 못했습니다. refs/external-tools.md의 렌더러 준비를 확인하세요.\n' + (r.stdout + r.stderr)[-600:])
 PX = 3.7795
 parts = json.load(open(src + '.parts.json', encoding='utf8'))
 bars = []
