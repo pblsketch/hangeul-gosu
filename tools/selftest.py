@@ -380,6 +380,20 @@ check('다른 명령으로 쪽 그림: pages 2, r00.svg·r01.svg와 PNG', rc == 
       f'{rc} {o[-300:]}')
 o, rc = run(T('render.py'), files[0], os.path.join(tmp, 'ext_bad'), env={'GOSU_RENDER_CMD': '[나쁜 JSON'})
 check('GOSU_RENDER_CMD가 JSON 배열이 아니면 알리고 멈춤', rc != 0 and 'GOSU_RENDER_CMD' in o and 'Traceback' not in o, f'{rc} {o[-300:]}')
+_envchk = os.path.join(tmp, 'env_render.py')      # 객체 꼴: env가 그 명령에 닿는지 본다. 앞에 빈 줄을 찍는다(Windows의 Electron처럼)
+open(_envchk, 'w', encoding='utf8').write(
+    'import sys, os\nos.makedirs(sys.argv[2], exist_ok=True)\n'
+    'if os.environ.get("GOSU_T_ENV") != "ok": sys.exit(5)\n'
+    'open(os.path.join(sys.argv[2], "r00.svg"), "w", encoding="utf8").write(\'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\')\n'
+    'sys.stdout.write("\\r\\n\\npages 1\\r\\n")\n')
+o, rc = run(T('render.py'), files[0], os.path.join(tmp, 'ext_env'), env={'GOSU_RENDER_CMD': json.dumps({'cmd': [sys.executable, _envchk], 'env': {'GOSU_T_ENV': 'ok'}})})
+check('객체 꼴 {"cmd", "env"}: env가 그 명령에 닿고, 빈 줄 뒤의 pages 1을 읽음', rc == 0 and 'pages 1' in o, f'{rc} {o[-300:]}')
+o, rc = run(T('render.py'), files[0], os.path.join(tmp, 'ext_noenv'), env={'GOSU_RENDER_CMD': json.dumps([sys.executable, _envchk])})
+check('env를 주지 않으면 그 명령에 닿지 않음(배열 꼴)', rc != 0 and '쪽 그림을 만들지 못했습니다' in o, f'{rc} {o[-300:]}')
+for _why, _bad in (('cmd가 빔', {'cmd': []}), ('env 값이 문자열이 아님', {'cmd': [sys.executable, _envchk], 'env': {'GOSU_T_ENV': 1}}),
+                   ('cmd 없음', {'env': {'A': 'b'}}), ('cmd가 배열이 아님', {'cmd': 'python', 'env': {}})):
+    o, rc = run(T('render.py'), files[0], os.path.join(tmp, 'ext_badobj'), env={'GOSU_RENDER_CMD': json.dumps(_bad)})
+    check(f'나쁜 객체 꼴({_why})이면 알리고 멈춤', rc != 0 and '쪽 그림을 만들지 못했습니다' in o and 'Traceback' not in o, f'{rc} {o[-300:]}')
 _failcmd = json.dumps([sys.executable, '-c', 'import sys; sys.exit(3)'])
 o, rc = run(T('render.py'), files[0], os.path.join(tmp, 'ext_fail'), env={'GOSU_RENDER_CMD': _failcmd})
 check('다른 명령이 실패하면 알리고 멈춤', rc != 0 and '쪽 그림' in o and 'Traceback' not in o, f'{rc} {o[-300:]}')

@@ -3,7 +3,7 @@
 python3 render.py file.hwpx outdir
 준비: tools/rhwp_www 폴더에 @rhwp/core의 rhwp.js와 rhwp_bg.wasm, 그리고 화면용 글꼴 woff를 넣는다(refs/external-tools.md).
 준비는 bash tools/setup_renderer.sh. 환경 변수: RHWP_WWW(기본 tools/rhwp_www), SCALE(쪽 그림 배율, 기본 1), CHROME(크롬 실행 파일. 없으면 playwright의 chromium). 한글과 줄 높이가 조금 다르므로 마지막 확인은 한글에서 한다.
-GOSU_RENDER_CMD: 크롬 대신 쪽 그림을 그리는 다른 명령(JSON 배열, 예: ["node", "render.mjs"]). 셸 없이 <명령> <hwpx> <outdir>로 부르고,
+GOSU_RENDER_CMD: 크롬 대신 쪽 그림을 그리는 다른 명령(JSON 배열, 예: ["node", "render.mjs"], 또는 {"cmd": [...], "env": {"이름": "값"}}). 셸 없이 <명령> <hwpx> <outdir>로 부르고,
 그 명령은 'pages N'을 찍고 outdir에 r00.svg, r01.svg …를 쓴다. PNG=1이면 PNG는 여기서 resvg-py로 만든다(크롬·playwright가 필요 없다)."""
 import sys, os, json, asyncio, shutil, subprocess, time
 
@@ -12,17 +12,27 @@ def _external(raw, src, out, www):
     """GOSU_RENDER_CMD의 명령으로 쪽 그림(SVG)을 만들고, PNG=1이면 resvg-py로 PNG를 만든다. 실패하면 알릴 말을, 되면 None을 돌려준다."""
     import re
     try:
-        cmd = json.loads(raw)
+        val = json.loads(raw)
     except ValueError:
-        cmd = None
+        val = None
+    env = None
+    if isinstance(val, dict):      # {"cmd": [...], "env": {...}}: 그 명령에만 환경 변수를 더한다(예: ELECTRON_RUN_AS_NODE=1)
+        cmd, extra = val.get('cmd'), val.get('env', {})
+        if not (set(val) <= {'cmd', 'env'} and isinstance(extra, dict) and all(isinstance(k, str) and k and isinstance(v, str) for k, v in extra.items())):
+            cmd = None
+        else:
+            env = dict(os.environ, **extra)
+    else:
+        cmd = val
     if not (isinstance(cmd, list) and cmd and all(isinstance(x, str) and x for x in cmd)):
-        return f'GOSU_RENDER_CMD는 명령과 인자를 담은 JSON 배열이어야 합니다(예: ["node", "render.mjs"]). 지금 값: {raw[:200]}'
+        return ('GOSU_RENDER_CMD는 명령과 인자를 담은 JSON 배열(예: ["node", "render.mjs"])이거나 '
+                f'{{"cmd": [...], "env": {{"이름": "값"}}}} 꼴이어야 합니다. 지금 값: {raw[:200]}')
     os.makedirs(out, exist_ok=True)
     pat = re.compile(r'r\d{2,}\.(svg|png)$')
     for f in os.listdir(out):      # 지난번 쪽 그림이 남아 있으면 그리지 못한 것을 알아채지 못한다
         if pat.match(f): os.remove(os.path.join(out, f))
     try:
-        r = subprocess.run(cmd + [os.path.abspath(src), os.path.abspath(out)], capture_output=True, timeout=600)      # 셸 없이: 빈칸이 든 경로도 그대로 넘어간다
+        r = subprocess.run(cmd + [os.path.abspath(src), os.path.abspath(out)], capture_output=True, timeout=600, env=env)      # 셸 없이: 빈칸이 든 경로도 그대로 넘어간다
     except (OSError, subprocess.TimeoutExpired) as e:
         return f'GOSU_RENDER_CMD의 명령을 실행하지 못했습니다({e.__class__.__name__}: {e}). 명령: {cmd}'
     o, er = r.stdout.decode('utf8', 'replace'), r.stderr.decode('utf8', 'replace')
@@ -30,7 +40,7 @@ def _external(raw, src, out, www):
     if r.returncode or not svgs:
         return (f'GOSU_RENDER_CMD의 명령이 쪽 그림을 만들지 못했습니다(종료 코드 {r.returncode}, 쪽 그림 {len(svgs)}개). 명령: {cmd}\n'
                 + (o + er).strip()[-600:])
-    m = re.search(r'^pages (\d+)\s*$', o, re.M)
+    m = next((re.match(r'pages (\d+)$', ln.strip()) for ln in o.splitlines() if ln.strip().startswith('pages ')), None)      # 빈 줄은 넘긴다(Windows의 Electron은 먼저 빈 줄을 찍는다)
     print('pages', m.group(1) if m else len(svgs))
     if not os.environ.get('PNG'):
         return None
