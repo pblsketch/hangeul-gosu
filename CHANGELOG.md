@@ -5,6 +5,7 @@
 - README·여러 AI 안내: `.skill`과 오프라인 zip을 한 번에 받는 링크, 셸을 쓰는 AI에게 저장소 주소만 주고 설치를 맡기는 말, ChatGPT 대화에서 zip을 올린 뒤 첫마디("올린 zip을 풀고 hangeul-gosu/SKILL.md를 읽은 뒤 그대로 해 줘")를 적었다. 이 첫마디만으로 새 대화에서 사내 공지를 끝까지 만드는 것을 시험했다(점검 고칠 것 0).
 - hwp2hwpx: python-hwpx가 없을 때 인터넷이 없는 곳의 설치 명령도 알려 준다.
 - SKILL.md: '쪽 아래를 비워 두지 않는다'가 한 장짜리 문서의 예외와 부딪쳐 보이던 것을 한 문장으로 맞췄다. 사내·기관 공지를 격식형으로 만들 때 부품 꼴이 어떻게 바뀌는지 적었다. `b.unsure()`가 표시를 어떻게 남기는지 docs/engine.md에 적었다.
+- 학교 학습 자료 두 갈래: 활동지(학습지)와 형성평가지. 학습지형 프리셋 `school`, 부품 `sheet_head`·`goal`·`tag_box`·`step_head`·`step_band`·`mini_head`·`poem`·`rule_table`·`question`·`write_area`·`self_check`·`key_title`·`answer_key`(engine/school.py), 견본 `make_worksheet.py`·`make_formative.py`와 같은 내용의 JSON 설계서. 선택지가 한 줄에 하나씩 제 문단이 되고, 쓰는 자리는 머리 줄 꼴이 아닌 위아래 굵은 선 칸이다. 활동마다 새 쪽인 문서는 쪽 어림이 쪽 아래 빈 곳을 탓하지 않고, 공문서 표기 점검은 물음 아래 선택지(①~⑤)를 항목 차례로 치지 않는다. JSON 설계서에 `margins`·`fonts`를 쓸 수 있다.
 
 ## 3.6.1 (2026-12-07)
 
